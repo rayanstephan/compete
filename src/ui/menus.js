@@ -1,8 +1,9 @@
-// Menu screens. Each function fills the #menu element; `app` (main.js) holds the choices and moves between them.
+// Menu screens (choosing teams and players is in pick.js). Each function fills the #menu element; `app` (main.js) holds the choices and moves between them.
 import { h, wipe } from './dom.js';
 import { badge } from './badge.js';
-import { loadIndex, loadLeague, pickLineup, SKINS } from '../data/teams.js';
-import { FORMATIONS, requestSub, subsLeft } from '../sim/index.js';
+import { commons, photoList, photoTeams } from './faces.js';
+import { loadIndex, loadLeague, SKINS } from '../data/teams.js';
+import { requestSub, subsLeft } from '../sim/index.js';
 
 export const back = (app, to) => h('button.back', { onclick: () => app.go(to), 'aria-label': 'Back' }, '‹');
 const logo = () => h('h1.logo', { 'aria-label': 'ComPete' }, h('span', 'Com'), h('b', 'Pete'));
@@ -12,72 +13,15 @@ export const seg = (label, opts, value, set) => {
   draw(value); return h('div.field', h('label', label), row);
 };
 
+export const musicButton = (app) => h('button.small.music', { onclick: (e) => { app.music.setOn(!app.music.on); e.target.textContent = app.music.on ? 'Music on' : 'Music off'; e.target.classList.toggle('off', !app.music.on); } }, app.music.on ? 'Music on' : 'Music off');
+
 export function home(app, el) {
   const s = app.star;
   wipe(el, h('div.homebox', logo(), h('p.tag', `${s.name}, number ${s.number}. Your pitch.`),
     h('button.big', { onclick: () => app.go('setup') }, 'Play'),
     app.canPlayOnline() && h('button.mid', { onclick: () => app.go('online') }, 'Play with friends'),
     h('button.mid', { onclick: () => app.go('star') }, 'My player'),
-    h('div.row', h('button.small', { onclick: () => app.go('help') }, 'Controls'), h('button.small', { onclick: () => app.toggleSound() }, app.sound.on ? 'Sound on' : 'Sound off'), h('button.small', { onclick: () => app.go('credits') }, 'Credits'))));
-}
-
-export function setup(app, el) {
-  const o = app.opts, [mine, theirs] = app.teams;
-  const card = (t, label, i) => h('button.team', { onclick: () => app.go('teams', i) }, h('small', label), badge(t, 68), h('strong', t.name), h('span.change', 'Change'));
-  wipe(el, h('div.panel.new', h('header', back(app, 'home'), h('h2', 'New match')),
-    h('div.versus', card(mine, 'You', 0), h('i', 'v'), card(theirs, 'Computer', 1)),
-    seg('Style', [['real', 'Realistic'], ['arcade', 'Arcade']], o.mode, (v) => { app.set({ mode: v }); setup(app, el); }),
-    seg('Difficulty', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']], o.difficulty, (v) => app.set({ difficulty: v })),
-    o.mode === 'arcade' ? h('p.note', 'Three a side plus keepers, inside walls. No fouls. Score three in a row and the ball catches fire.') : seg('Players a side', [[5, '5'], [7, '7'], [11, '11']], o.format, (v) => app.set({ format: v })),
-    seg('Match length', [[60, '2 min'], [120, '4 min'], [240, '8 min']], o.half, (v) => app.set({ half: v })),
-    h('div.row.end', h('button.mid', { onclick: () => app.go('lineup') }, 'Line-up'), h('button.big', { onclick: () => app.play() }, 'Kick off'))));
-}
-
-export async function teams(app, el, side) {
-  const ix = await loadIndex(), room = app.friends?.room, to = room ? 'room' : 'setup', now = room ? app.roomSettings().clubs[side] : app.teams[side].id, grid = h('div.grid'), tabs = h('div.tabs', { role: 'group', 'aria-label': 'League' });
-  const cell = (t) => h('button.club' + (now === t.id ? '.on' : ''), { onclick: () => { if (room) app.setRoom({ club: [side, t.id] }); else app.setTeam(side, t); app.go(to); } }, badge(t, 50), h('span', t.name));
-  const show = async (id) => {
-    app.tab = id;
-    wipe(tabs, [['fav', 'Favourites'], ...ix.leagues.map((l) => [l.id, l.name])].map(([k, n]) => h('button' + (k === id ? '.on' : ''), { onclick: () => show(k) }, n)));
-    wipe(grid, h('p.note', 'Loading…'));
-    try {
-      let list;
-      if (id === 'fav') { const all = (await Promise.all(ix.leagues.map((l) => loadLeague(l.id)))).flatMap((l) => l.teams); list = ix.favourites.map((f) => all.find((t) => t.id === f)); }
-      else list = [...(await loadLeague(id)).teams].sort((a, b) => a.name.localeCompare(b.name));
-      if (app.tab === id) { wipe(grid, list.map(cell)); grid.scrollTop = 0; }
-    } catch { wipe(grid, h('p.note', 'Those teams did not load. Check the internet connection and tap the league again.')); }
-  };
-  wipe(el, h('div.panel.wide', h('header', back(app, to), h('h2', room ? 'Choose a team' : side ? 'Choose who to play' : 'Choose your team')), tabs, grid));
-  await show(app.tab ?? 'fav');
-}
-
-export function lineup(app, el) {
-  const f = app.format, team = app.teams[0], line = app.lineup(0);
-  let pick = null; const pitch = h('div.pitch'), bench = h('div.bench');
-  const chip = (p, on, at) => h('button.chip' + (on ? '.on' : '') + (p.star ? '.star' : ''), { style: at, onclick: () => tap(p) }, h('b', String(p.n)), h('span', p.star ? p.name : p.name.split(' ').slice(-1)[0]), h('small', String(p.overall)));
-  const tap = (p) => {
-    if (!pick || pick === p) pick = pick === p ? null : p;
-    else {
-      const a = line.indexOf(pick), b = line.indexOf(p);
-      if (a < 0 && b < 0) pick = p;
-      else {
-        const other = a < 0 ? pick : b < 0 ? p : null, spot = a < 0 ? b : a;
-        if (other && (other.pos === 'GK') !== (FORMATIONS[f][spot].pos === 'GK')) { say(FORMATIONS[f][spot].pos === 'GK' ? 'Only a goalkeeper can go in goal.' : 'Goalkeepers stay in goal.'); pick = null; draw(); return; }
-        if (!other && (FORMATIONS[f][a].pos === 'GK' || FORMATIONS[f][b].pos === 'GK')) { say('Goalkeepers stay in goal.'); pick = null; draw(); return; }
-        if (other) line[spot] = other; else [line[a], line[b]] = [line[b], line[a]];
-        app.setLineup(line); pick = null;
-      }
-    }
-    draw();
-  };
-  const note = h('p.note'), say = (t) => { note.textContent = t; };
-  const draw = () => {
-    wipe(pitch, line.map((p, i) => { const s = FORMATIONS[f][i]; return chip(p, p === pick, { left: 50 + s.z * 39 + '%', top: 92 - s.x * 100 * 0.94 + '%' }); }));
-    const all = [...team.squad, ...(app.opts.star ? [app.starInfo()] : [])], out = all.filter((p) => !line.some((q) => q.id === p.id)).sort((a, b) => b.overall - a.overall);
-    wipe(bench, out.map((p) => chip(p, p === pick)));
-  };
-  say('Tap a player on the pitch, then someone to swap with.');
-  wipe(el, h('div.panel.wide', h('header', back(app, 'setup'), h('h2', team.name), h('button.small', { onclick: () => { app.setLineup(null); app.go('lineup'); } }, 'Reset')), note, h('div.squad', pitch, bench))); draw();
+    h('div.row', h('button.small', { onclick: () => app.go('help') }, 'Controls'), h('button.small', { onclick: () => app.toggleSound() }, app.sound.on ? 'Sound on' : 'Sound off'), musicButton(app), h('button.small', { onclick: () => app.go('credits') }, 'Credits'))));
 }
 
 export function star(app, el) {
@@ -118,8 +62,18 @@ export function credits(app, el) {
   wipe(el, h('div.panel.wide', h('header', back(app, 'home'), h('h2', 'Credits')), h('div.scroll.prose',
     h('p', 'ComPete is a free family game. It is not connected to any club, league or player. Faces and badges are made up, and player ratings are our own.'),
     h('p', 'Squads, heights and most kit colours come from Wikipedia contributors, shared under ', a('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'), '. We reformatted them and measured colours from kit drawings. The data files are shared under the same licence.'),
-    h('p', '3D drawing uses ', a('https://threejs.org', 'three.js'), ' (MIT licence).'),
-    h('p', 'Your player and settings are saved only on this device. The game collects nothing. When you play with friends, the game sends your player’s look and your moves through our server to the others in the room. Nothing is kept once the room closes.'))));
+    h('p', '3D drawing uses ', a('https://threejs.org', 'three.js'), ' (MIT licence). Lettering is ', a('https://github.com/lettersoup/Sofia-Sans', 'Sofia Sans'), ' (SIL Open Font Licence). The menu music, “Seven Up Front”, was written for ComPete.'),
+    h('p', 'Your player and settings are saved only on this device. The game collects nothing. When you play with friends, the game sends your player’s look and your moves through our server to the others in the room. Nothing is kept once the room closes.'),
+    h('p', 'Player photos come from Wikimedia Commons, each under the licence shown. We cut out the background and cropped them, and the CC BY-SA ones stay under the same licence. The players and photographers have no part in this game.'), photoCredits(a))));
+}
+// One closed list for each club, filled when it is opened.
+function photoCredits(a) {
+  const box = h('div.photo-credits');
+  (async () => {
+    const have = await photoTeams(), all = (await Promise.all((await loadIndex()).leagues.map((l) => loadLeague(l.id)))).flatMap((l) => l.teams);
+    wipe(box, all.filter((t) => have.includes(t.id)).map((t) => { const d = h('details', h('summary', t.name)); d.addEventListener('toggle', async () => { if (d.children.length > 1) return; d.append(h('ul', Object.entries(await photoList(t.id)).map(([n, [, by, lic, file]]) => h('li', a(commons(file), n), `: ${by || 'see the photo’s page'}, ${lic}`)))); }); return d; }));
+  })().catch(() => {});
+  return box;
 }
 
 export function pause(app, el) {
