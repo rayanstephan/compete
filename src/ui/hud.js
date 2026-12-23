@@ -13,7 +13,7 @@ export class Hud {
     this.teams = teams; this.last = {}; this.capT = 0; this.el.classList.add('show');
   }
   hide() { this.el.classList.remove('show'); }
-  caption({ text }) { this.cap.textContent = text; this.cap.classList.add('on'); this.capT = 2.6; }
+  caption({ text, time = 2.4 }) { this.cap.textContent = text; this.cap.classList.add('on'); this.capT = time + 0.2; }
   put(k, v, f) { if (this.last[k] !== v) { this.last[k] = v; f(v); } }
   onEvents(ev, m) {
     for (const e of ev) {

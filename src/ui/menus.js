@@ -114,6 +114,7 @@ export function credits(app, el) {
     h('p', 'ComPete is a free family game. It is not connected to any club, league or player. Faces and badges are made up, and player ratings are our own.'),
     h('p', 'Squads, heights and most kit colours come from Wikipedia contributors, shared under ', a('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'), '. We reformatted them and measured colours from kit drawings. The data files are shared under the same licence.'),
     h('p', '3D drawing uses ', a('https://threejs.org', 'three.js'), ' (MIT licence).'),
+    h('p', 'The commentator is an AI voice, ', a('https://github.com/hexgrad/kokoro', 'Kokoro'), ' (Apache 2.0), not a copy of a real person. Stadium sounds are recordings from Freesound, shortened and mixed: by Quistard and Pablo-F (', a('https://creativecommons.org/licenses/by/3.0/', 'CC BY 3.0'), '), paulw2k, Dan_AudioFile and Zabuhailo (', a('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), '), and D.jones, Sandermotions, musita182 and bittermelonheart (CC0). The post uses "Oculus Audio Pack 01" by Oculus VR, LLC (CC BY 4.0). ', a('data/sounds/CREDITS.md', 'Full list'), '.'),
     h('p', 'Your player and settings are saved only on this device. The game collects nothing.'))));
 }
 

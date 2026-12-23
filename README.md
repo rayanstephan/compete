@@ -16,7 +16,7 @@ GitHub Pages serves the `main` branch as it is.
 |---|---|---|
 | `src/sim/` | Rules, physics, computer players | Plain data and functions. Never touches the page, sound or graphics. Import only from `sim/index.js` |
 | `src/render/` | Stadium, bodies, animation, camera | Reads the match, never changes it |
-| `src/audio/` | Match sounds and commentary | Reacts to `match.events` |
+| `src/audio/` | Match sounds and commentary | Reacts to `match.events`. Recordings are in `data/sounds` and `data/voice` |
 | `src/ui/`, `src/input/` | Screens, scoreboard, controls | Input produces one small object per step: `{ x, z, sprint, pass, through, shoot, skill }` |
 | `data/` | Leagues, teams, players, kits, looks, ratings | One line per player, easy to swap |
 | `src/main.js` | Joins the parts and runs the clock | |
@@ -27,7 +27,7 @@ The match moves in fixed steps of 1/60 s: `step(match, [input, ...])`. The same 
 
 - **Looks:** `render/body.js` (`makePlayerMesh` says what a replacement must return), `atlas.js`, `anim.js`, `stadium.js`. Check bodies up close at `tools/dev/bodies.html?view=line`, `face`, `back` or `poses`.
 - **Gameplay:** all tuning numbers are in `sim/constants.js`. After a change run `node tools/sim-report.mjs 10 5 medium` and `node tools/bot-report.mjs easy`, then `medium` and `hard`: a simple stand-in player should win easily, usually, and seldom.
-- **Commentary:** `audio/commentary.js` gets every event with the player's name and number.
+- **Commentary:** `audio/commentary.js` decides what to say for each event. To change the words or how a name sounds, see `tools/voice/README.md`.
 - **Online play:** `createMatch({ humans: [{ team: 0 }, { team: 1 }] })` already takes several people, computer players fill the rest. The host runs `step` with everyone's input and sends the state. Goes in `src/net/`.
 - **Arcade mode:** add a format in `sim/constants.js` and `formations.js`.
 
@@ -37,4 +37,4 @@ Edit the team in `data/leagues/<league>.json`. For a badge, add `"badge": "badge
 
 ## Credits
 
-Squads and most kit colours: Wikipedia contributors, CC BY-SA 4.0 (see `data/LICENSE.md`). 3D: three.js, MIT. Not connected to any club, league or player.
+Sounds and voice: see `data/sounds/CREDITS.md`. Squads and most kit colours: Wikipedia contributors, CC BY-SA 4.0 (see `data/LICENSE.md`). 3D: three.js, MIT. Not connected to any club, league or player.

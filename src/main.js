@@ -26,7 +26,7 @@ class App {
     const small = Math.min(screen.width, screen.height) < 500;
     this.quality = small ? 'low' : 'high'; this.maxRatio = Math.min(devicePixelRatio || 1, small ? 2 : 1.75); this.ratio = Math.min(this.maxRatio, 1.5);
     this.room = new Showroom(r); this.input = new Input($('touch')); this.input.onPause = () => this.pause();
-    this.hud = new Hud($('hud'), () => this.pause()); this.talk = new Commentary((c) => this.hud.caption(c));
+    this.hud = new Hud($('hud'), () => this.pause()); this.talk = new Commentary((c) => this.hud.caption(c), this.sound);
     this.mode = 'menu'; this.acc = 0; this.slow = 0; this.frames = 0; this.time = 0;
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     for (const t of ['pointerup', 'keydown', 'touchend']) addEventListener(t, () => this.sound.unlock(), { capture: true, passive: true });
@@ -61,13 +61,13 @@ class App {
       lineups: this.lineups.map((l) => l.map((p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star }))) });
     this.view = new MatchView(this.r, { match: this.match, lineups: this.lineups, kits, teams: this.teams, quality: this.quality });
     this.hud.start(this.teams, kits, (i) => this.infoOf(i)); this.mode = 'match'; this.acc = 0; this.resize();
-    $('menu').className = ''; this.input.setActive(true); document.activeElement?.blur(); this.sound.whistle(1);
+    $('menu').className = ''; this.input.setActive(true); document.activeElement?.blur(); this.sound.whistle(1); this.talk.start(this.teams, this.lineups);
   }
-  pause() { if (this.mode !== 'match' || this.match.phase === 'full') return; this.mode = 'paused'; this.input.setActive(false); this.sound.quiet(); this.go('pause'); }
+  pause() { if (this.mode !== 'match' || this.match.phase === 'full') return; this.mode = 'paused'; this.input.setActive(false); this.sound.quiet(); this.talk.stop(); this.go('pause'); }
   resume() { this.mode = 'match'; $('menu').className = ''; this.input.setActive(true); this.prev = performance.now(); }
   endMatch() { this.mode = 'result'; this.input.setActive(false); this.hud.hide(); this.go('result'); }
   quit() { this.leave(); this.go('setup'); }
-  leave() { this.mode = 'menu'; this.view?.dispose(); this.view = null; this.hud.hide(); this.input.setActive(false); this.sound.quiet(); }
+  leave() { this.mode = 'menu'; this.view?.dispose(); this.view = null; this.hud.hide(); this.input.setActive(false); this.sound.quiet(); this.talk.end(); }
 
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.room.resize(w, h); this.view?.resize(w, h); }
 
@@ -81,7 +81,7 @@ class App {
         if (m.events.length) { evs.push(...m.events); this.view.onEvents(m.events); }
       }
       const b = m.ball, own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === 0);
-      this.sound.onEvents(evs); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt); this.hud.update(m, dt); this.sound.level(this.view.joy);
+      this.sound.onEvents(evs); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt, m); this.hud.update(m, dt); this.sound.level(this.view.joy);
       if (m.phase === 'full' && m.phaseT > 3) this.endMatch();
     }
     this.view.draw(this.mode === 'paused' ? 0 : dt, this.acc / DT);
