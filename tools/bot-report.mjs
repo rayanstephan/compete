@@ -1,7 +1,8 @@
 // A simple stand-in for a child at the controls plays the computer at each level, to check that Easy is
-// winnable and Hard is hard.   node tools/bot-report.mjs easy|medium|hard [matches] [format]
-import { createMatch, step, emptyInput, dirOf } from '../src/sim/index.js';
-const [difficulty = 'easy', n = 12, format = 5] = process.argv.slice(2);
+// winnable and Hard is hard.   node tools/bot-report.mjs easy|medium|hard [matches] [format] [tweak]
+import { createMatch, step, emptyInput, dirOf, DIFFICULTY } from '../src/sim/index.js';
+const [difficulty = 'easy', n = 12, format = 5, tweak = '{}'] = process.argv.slice(2);
+Object.assign(DIFFICULTY[difficulty], JSON.parse(tweak)); // try out numbers, e.g. '{"press":1}'
 const mk = (k) => Array.from({ length: +format }, (_, i) => ({ id: k + i, height: 180, foot: 'R', ratings: { pac: 84, sho: 82, pas: 80, dri: 82, def: 70, phy: 75, gk: i ? 10 : 83 } }));
 let w = 0, d = 0, l = 0, gf = 0, ga = 0, sh = [0, 0], on = [0, 0];
 for (let s = 0; s < n; s++) {
@@ -23,4 +24,4 @@ for (let s = 0; s < n; s++) {
   }
   const [a, c] = m.score; gf += a; ga += c; a > c ? w++ : a < c ? l++ : d++; for (const t of [0, 1]) { sh[t] += m.stats[t].shots; on[t] += m.stats[t].onTarget; }
 }
-console.log(difficulty, format, `won ${w} drew ${d} lost ${l}  goals ${(gf / n).toFixed(1)}-${(ga / n).toFixed(1)}  shots ${(sh[0] / n).toFixed(1)}(${(on[0] / n).toFixed(1)})-${(sh[1] / n).toFixed(1)}(${(on[1] / n).toFixed(1)})`);
+console.log(difficulty, format, tweak === '{}' ? '' : tweak, `won ${w} drew ${d} lost ${l}  goals ${(gf / n).toFixed(1)}-${(ga / n).toFixed(1)}  shots ${(sh[0] / n).toFixed(1)}(${(on[0] / n).toFixed(1)})-${(sh[1] / n).toFixed(1)}(${(on[1] / n).toFixed(1)})`);

@@ -46,7 +46,7 @@ test('people can join and leave while the match runs', () => {
   const m = game(); for (let n = 0; n < 9; n++) { setHumans(m, Array.from({ length: n }, (_, i) => ({ team: i % 2, name: 'p' + i }))); for (let i = 0; i < 120; i++) step(m, m.controllers.map((_, k) => play(k, i))); const s = m.controllers.map((c) => c.player).filter((p) => p >= 0); assert.equal(new Set(s).size, s.length, 'one person each'); }
   setHumans(m, []); assert.deepEqual(m.human, [false, false]);
 });
-for (const [n, delay, format, off] of [[2, 3, 5, 0.6], [4, 6, 5, 1], [8, 12, 11, 1.6]]) test(`${n} devices with ${Math.round((delay * 1000) / 60)} ms each way see the same match`, () => {
+for (const [n, delay, format, off] of [[2, 3, 5, 0.6], [4, 6, 5, 1], [8, 12, 11, 1.6], [4, 6, 4, 1.6]]) test(`${n} devices with ${Math.round((delay * 1000) / 60)} ms each way see the same match`, () => {
   const { dev, tick, net } = party(n, delay, format); net.jitter = 3; const gaps = []; let far = 0, seen = 0, same = 0, count = 0;
   for (let t = 0; t < 3000; t++) {
     tick(play); if (t < 100) continue; const H = dev[0].game.real;

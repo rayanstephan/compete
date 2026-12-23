@@ -1,7 +1,7 @@
 // Starts everything and runs the clock. The parts stay separate:
 //   sim/ rules and physics   render/ drawing   ui/ screens   input/ controls   audio/ sound and commentary   data/ teams
 import * as T from '../vendor/three.js';
-import { createMatch, DT } from './sim/index.js';
+import { createMatch, subsLeft, DT } from './sim/index.js';
 import { findTeam, pickKits, pickLineup } from './data/teams.js';
 import { loadStar, saveStar, starPlayer } from './data/peter.js';
 import { MatchView } from './render/view.js';
@@ -19,7 +19,7 @@ import { withFriends } from './net/play.js';
 const $ = (id) => document.getElementById(id);
 const screens = { ...menus, ...onlineScreens };
 const SAVE = 'compete.match.v1';
-const DEFAULTS = { difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid' };
+const DEFAULTS = { mode: 'real', difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid' };
 
 class App {
   constructor() {
@@ -48,12 +48,13 @@ class App {
   }
 
   // --- choices
-  set(o) { Object.assign(this.opts, o); if ('format' in o || 'mine' in o) this.line = null; try { localStorage.setItem(SAVE, JSON.stringify(this.opts)); } catch { /* fine */ } }
+  get format() { return this.opts.mode === 'arcade' ? 4 : this.opts.format; } // arcade is always three a side plus keepers
+  set(o) { Object.assign(this.opts, o); if ('format' in o || 'mode' in o || 'mine' in o) this.line = null; try { localStorage.setItem(SAVE, JSON.stringify(this.opts)); } catch { /* fine */ } }
   setTeam(side, t) { this.teams[side] = t; this.set(side ? { theirs: t.id } : { mine: t.id }); if (!side) this.dress(); }
   starInfo() { return (this._star ??= starPlayer(this.star)); }
   setStar(o, look) { this.star = { ...this.star, ...o, look: { ...this.star.look, ...look } }; this._star = null; if (this.line) this.line = this.line.map((p) => (p.star ? this.starInfo() : p)); saveStar(this.star); clearTimeout(this.dt); this.dt = setTimeout(() => this.dress(), 60); }
   dress() { this.room.show(this.starInfo(), this.teams[0].kits.home); }
-  lineup(side) { return side ? pickLineup(this.teams[1], this.opts.format) : (this.line ??= pickLineup(this.teams[0], this.opts.format, this.opts.star ? this.starInfo() : null)); }
+  lineup(side) { return side ? pickLineup(this.teams[1], this.format) : (this.line ??= pickLineup(this.teams[0], this.format, this.opts.star ? this.starInfo() : null)); }
   setLineup(l) { this.line = l; }
   infoOf(i) { return i == null || i < 0 ? null : this.lineups[Math.floor(i / this.match.format)][i % this.match.format]; }
   toggleSound() { this.sound.setOn(!this.sound.on); if (this.mode === 'menu') this.go('home'); }
@@ -61,13 +62,17 @@ class App {
   // --- moving between screens
   async go(name, arg) { this.screen = name; if (name !== 'star') this.room.close = 0; $('menu').className = 'show ' + name; await screens[name](this, $('menu'), arg); if (this.keys) $('menu').querySelector('button.big')?.focus({ preventScroll: true }); }
   play() {
-    const lineups = [this.lineup(0), this.lineup(1)];
-    const match = createMatch({ format: this.opts.format, difficulty: this.opts.difficulty, half: this.opts.half, seed: (Math.random() * 2 ** 31) | 0, humans: [{ team: 0 }],
-      lineups: lineups.map((l) => l.map((p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star }))) });
-    this.begin({ game: new SoloGame(match), lineups, teams: this.teams, kits: pickKits(this.teams[0], this.teams[1]) });
+    const lineups = [[...this.lineup(0)], [...this.lineup(1)]];
+    const plain = (p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star, pos: p.pos, overall: p.overall });
+    const bench = (i) => { const all = [...this.teams[i].squad, ...(!i && this.opts.star ? [this.starInfo()] : [])], rest = all.filter((p) => !lineups[i].some((q) => q.id === p.id)).sort((a, b) => b.overall - a.overall); return [...rest.filter((p) => p.pos === 'GK').slice(0, 1), ...rest.filter((p) => p.pos !== 'GK').slice(0, 9)]; };
+    const benches = [bench(0), bench(1)];
+    const match = createMatch({ format: this.format, difficulty: this.opts.difficulty, half: this.opts.half, seed: (Math.random() * 2 ** 31) | 0, humans: [{ team: 0 }],
+      lineups: lineups.map((l) => l.map(plain)), benches: benches.map((l) => l.map(plain)) });
+    this.begin({ game: new SoloGame(match), lineups, benches, teams: this.teams, kits: pickKits(this.teams[0], this.teams[1]) });
   }
-  begin({ game, lineups, teams, kits }) { // any match, alone or with friends
-    this.view?.dispose(); this.game = game; this.match = game.match; this.lineups = lineups; this.sides = [...teams];
+  begin({ game, lineups, benches = [], teams, kits }) { // any match, alone or with friends
+    this.view?.dispose(); this.game = game; this.match = game.match; this.lineups = lineups; this.sides = [...teams]; this.slowT = 0;
+    this.roster = new Map([...lineups, ...benches].flat().map((p) => [p.id, p])); // everyone who could appear, by id
     this.view = new MatchView(this.r, { match: this.match, lineups, kits, teams, quality: this.quality });
     this.hud.start(teams, kits, (i) => this.infoOf(i)); this.mode = 'match'; this.acc = 0; this.resize();
     $('menu').className = ''; this.input.setActive(true); document.activeElement?.blur(); this.sound.whistle(1);
@@ -80,16 +85,24 @@ class App {
 
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.room.resize(w, h); this.view?.resize(w, h); }
 
+  // A change of player: new name, new body.
+  onSubs(ev) { for (const e of ev) if (e.type === 'sub') { const p = this.roster.get(e.in); this.lineups[e.team][e.p % this.match.format] = p; this.view.swap(e.p, p); } }
+  get canSub() { return this.match && !this.game.online && subsLeft(this.match, 0) > 0 && this.match.bench[0].length > 0; }
+  // Arcade: a beat of slow motion for overhead kicks and big hits.
+  pace(dt) { if (!(this.slowT > 0)) return 1; this.slowT -= dt; return this.slowK; }
+  onBig(ev) { for (const e of ev) { if (e.type === 'overhead') { this.slowT = 0.75; this.slowK = 0.4; } else if (e.type === 'smash' && !(this.slowT > 0.1)) { this.slowT = 0.09; this.slowK = 0.12; } } }
+
   // --- every frame
   tick(dt) { // advance the match by dt seconds and draw it
     const m = this.match, evs = [];
     if (this.mode === 'match') {
+      const slow = m.arcade && !this.game.online; if (slow) dt *= this.pace(dt);
       this.acc = Math.min(this.acc + dt, 0.1);
       while (this.acc >= DT) {
         this.acc -= DT; this.view.beforeStep(); const ev = this.game.step(this.input.read());
-        if (ev.length) { evs.push(...ev); this.view.onEvents(ev); }
+        if (ev.length) { evs.push(...ev); this.onSubs(ev); if (slow) this.onBig(ev); this.view.onEvents(ev); }
       }
-      const b = m.ball, own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === this.game.team);
+      const b = m.ball, own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === this.game.team, m.arcade);
       this.sound.onEvents(evs); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt); this.hud.update(m, dt); this.sound.level(this.view.joy);
       if (m.phase === 'full' && m.phaseT > 3) this.endMatch();
     }
