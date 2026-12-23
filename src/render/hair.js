@@ -34,7 +34,7 @@ function noise() { // red: single hairs seen end on; green: strands seen from th
 }
 
 function material(color) {
-  const m = new T.MeshStandardMaterial({ color, roughness: 0.62, side: T.DoubleSide, envMapIntensity: 0.3 });
+  const m = new T.MeshStandardMaterial({ color, roughness: 0.8, side: T.DoubleSide, envMapIntensity: 0.3 });
   m.onBeforeCompile = (s) => {
     s.uniforms.fuzz = { value: noise() };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 strand; varying vec4 vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = strand;');
