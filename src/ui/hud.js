@@ -1,25 +1,33 @@
 import { h, wipe } from './dom.js';
 import { badge } from './badge.js';
-import { clockMinute, CHARGE_TIME } from '../sim/index.js';
+import { clockMinute, chargeTime } from '../sim/index.js';
 
 export class Hud {
   constructor(el, onPause) { this.el = el; this.onPause = onPause; }
   start(teams, kits, infoOf) {
     this.infoOf = infoOf; const side = (t, k) => h('span.side', h('i', { style: { background: `linear-gradient(90deg, ${k.shirt} 50%, ${k.pattern === 'plain' ? k.shorts : k.shirt2} 50%)` } }), t.short);
     this.score = h('b.nums', '0 – 0'); this.clock = h('span.clock', '1′');
-    this.name = h('strong'); this.stam = h('i'); this.power = h('div.power', h('i')); this.cap = h('div.caption', { role: 'status' }); this.banner = h('div.banner'); this.hint = h('div.hint');
-    wipe(this.el, h('div.board', side(teams[0], kits[0]), this.score, side(teams[1], kits[1]), this.clock), h('button.pausebtn', { onclick: this.onPause, 'aria-label': 'Pause' }, h('i'), h('i')),
-      h('div.who', this.name, h('div.stam', this.stam), this.power), this.cap, this.banner, this.hint);
+    this.name = h('strong'); this.stam = h('i'); this.power = h('div.power', h('i')); this.cap = h('div.caption', { role: 'status' }); this.banner = h('div.banner'); this.shout = h('div.shout'); this.flames = h('span.flames'); this.hint = h('div.hint');
+    wipe(this.el, h('div.board', side(teams[0], kits[0]), this.score, side(teams[1], kits[1]), this.clock, this.flames), h('button.pausebtn', { onclick: this.onPause, 'aria-label': 'Pause' }, h('i'), h('i')),
+      h('div.who', this.name, h('div.stam', this.stam), this.power), this.cap, this.banner, this.shout, this.hint);
     this.teams = teams; this.last = {}; this.capT = 0; this.el.classList.add('show');
   }
   hide() { this.el.classList.remove('show'); }
   caption({ text, time = 2.4 }) { this.cap.textContent = text; this.cap.classList.add('on'); this.capT = time + 0.2; }
   put(k, v, f) { if (this.last[k] !== v) { this.last[k] = v; f(v); } }
+  // Big words in the middle for a moment. kind picks the colour.
+  yell(text, small, kind = '') { this.shout.className = 'shout'; void this.shout.offsetWidth; wipe(this.shout, h('b', text), small && h('small', small)); this.shout.className = 'shout on ' + kind; clearTimeout(this.st); this.st = setTimeout(() => { this.shout.className = 'shout'; }, kind === 'fire' ? 2300 : 1500); }
   onEvents(ev, m) {
     for (const e of ev) {
+      const who = this.infoOf(e.p)?.name;
+      if (e.type === 'smash') this.yell('BOOM!', '', 'hit'); else if (e.type === 'super') this.yell('SUPER SHOT!', '', 'super'); else if (e.type === 'overhead') this.yell('OVERHEAD KICK!', who, 'super');
+      else if (e.type === 'fire') setTimeout(() => this.yell('ON FIRE!', `${this.teams[e.team].name}: three in a row`, 'fire'), 2100);
+      else if (e.type === 'offside') this.yell('Offside', who); else if (e.type === 'foul') this.yell('Foul', who);
+      else if (e.type === 'card') this.yell(e.colour === 'red' ? (e.second ? 'Second yellow: sent off' : 'Red card') : 'Yellow card', who, e.colour); else if (e.type === 'penalty') setTimeout(() => this.yell('Penalty!', this.teams[e.team].name), 1300);
+      else if (e.type === 'sub') this.yell('Substitution', `${who} comes on`);
       if (e.type === 'goal') {
         const p = this.infoOf(e.p), as = e.assist >= 0 ? this.infoOf(e.assist) : null;
-        wipe(this.banner, badge(this.teams[e.team], 74), h('div', h('b', 'GOAL!'), h('strong', e.own ? 'Own goal' : `${p.n}  ${p.name}`), as && h('small', `Set up by ${as.name}`)));
+        wipe(this.banner, badge(this.teams[e.team], 74), h('div', h('b', e.over ? 'OVERHEAD GOAL!' : e.dist > m.pitch.length * 0.25 && !m.arcade ? 'WHAT A GOAL!' : 'GOAL!'), h('strong', e.own ? 'Own goal' : `${p.n}  ${p.name}`), as && h('small', `Set up by ${as.name}`)));
         this.banner.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => this.banner.classList.remove('on'), 3900);
       }
       if (e.type === 'half') { wipe(this.banner, h('div', h('b', 'Half-time'), h('strong', `${this.teams[0].short} ${e.score[0]} – ${e.score[1]} ${this.teams[1].short}`))); this.banner.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => this.banner.classList.remove('on'), 4000); }
@@ -31,10 +39,11 @@ export class Hud {
     if (p) {
       const q = this.infoOf(c.player); this.put('n', `${q.n}  ${q.name}`, (v) => { this.name.textContent = v; });
       this.put('st', Math.round(p.stamina * 25), (v) => { this.stam.style.width = v * 4 + '%'; this.stam.classList.toggle('low', v < 7); });
-      const ch = c.charge >= 0 ? Math.min(1, c.charge / CHARGE_TIME) : 0; this.put('p', Math.round(ch * 50), (v) => { this.power.classList.toggle('on', v > 0); this.power.firstChild.style.width = v * 2 + '%'; this.power.classList.toggle('hot', v > 43); });
+      const ch = c.charge >= 0 ? Math.min(1, c.charge / chargeTime(m)) : 0; this.put('p', Math.round(ch * 50), (v) => { this.power.classList.toggle('on', v > 0); this.power.firstChild.style.width = v * 2 + '%'; this.power.classList.toggle('hot', v > 43); });
     }
+    this.put('f', m.arcade ? (m.fire >= 0 ? `f${m.fire}` : `s${m.streak[0]},${m.streak[1]}`) : '', () => { const t = m.fire >= 0 ? m.fire : m.streak[1] > m.streak[0] ? 1 : 0, n = m.fire >= 0 ? 3 : m.streak[t]; this.flames.className = 'flames' + (m.fire >= 0 ? ' lit' : ''); wipe(this.flames, n > 0 && [h('em', this.teams[t].short), ...[1, 2, 3].map((k) => h('i' + (k <= n ? '.on' : '')))]); });
     let t = '';
-    if (m.phase === 'set' && c && m.restart.team === c.team) t = { kickoff: 'Kick-off: aim and pass', corner: 'Corner: aim and pass', throw: 'Throw-in: aim and pass', kickin: 'Kick-in: aim and pass', goalkick: 'Goal kick: aim and pass' }[m.restart.type];
+    if (m.phase === 'set' && c && m.restart.team === c.team) t = { kickoff: 'Kick-off: aim and pass', corner: 'Corner: aim and pass', throw: 'Throw-in: aim and pass', kickin: 'Kick-in: aim and pass', goalkick: 'Goal kick: aim and pass', penalty: 'Penalty: aim up or down and hold Shoot', freekick: m.restart.shot ? 'Free kick: hold Shoot, or pass' : 'Free kick: aim and pass' }[m.restart.type];
     this.put('h', t, (v) => { this.hint.textContent = v; this.hint.classList.toggle('on', !!v); });
     if (this.capT > 0 && (this.capT -= dt) <= 0) this.cap.classList.remove('on');
   }

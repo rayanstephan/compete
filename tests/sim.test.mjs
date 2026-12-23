@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createMatch, step, emptyInput, DT } from '../src/sim/index.js';
+import { createMatch, step, emptyInput, requestSub, DT } from '../src/sim/index.js';
+import { foul, isOffside, noteOffside } from '../src/sim/rules.js';
 import { flyBall, newBall, rollSpeed, solveKick } from '../src/sim/ball.js';
 
 const side = (k, n) => Array.from({ length: n }, (_, i) => ({ id: k + i, height: 180, foot: 'R', ratings: { pac: 80, sho: 80, pas: 80, dri: 80, def: 70, phy: 75, gk: i ? 10 : 82 } }));
@@ -50,4 +51,36 @@ test('every team can field a side, and every number and colour is usable', () =>
     assert.equal(new Set(t.squad.map((p) => p.n)).size, t.squad.length, `${t.id} repeats a shirt number`);
   }
   assert.equal(n, 126);
+});
+test('arcade: the ball stays inside the walls and nobody commits a foul', () => {
+  const m = game({ format: 4 }), P = m.pitch;
+  while (m.phase !== 'full') { step(m); assert.ok(m.tick < 60 * 400); if (m.phase === 'play') { assert.ok(Math.abs(m.ball.z) <= P.width / 2 + 0.01); assert.ok(Math.abs(m.ball.x) <= P.length / 2 + 2); } assert.ok(!m.events.some((e) => ['out', 'foul', 'offside', 'card'].includes(e.type))); }
+});
+test('arcade: three goals in a row set the ball on fire, and a goal against puts it out', () => {
+  const m = game({ format: 4 }), seen = []; const score = (team) => {
+    while (m.phase !== 'set') step(m); m.phase = 'play'; m.restart = null; const d = team ? -1 : 1;
+    m.players.forEach((p) => { p.x = -d * 10; p.act = null; }); Object.assign(m.ball, { owner: -1, x: d * 19.5, y: 1, z: 0, vx: d * 20, vy: 0, vz: 0, lastTeam: team, last: team ? 5 : 1 });
+    for (let i = 0; i < 20 && m.phase === 'play'; i++) { step(m); seen.push(...m.events.map((e) => e.type)); } };
+  score(0); score(0); assert.equal(m.fire, -1); score(0); assert.equal(m.fire, 0); assert.ok(m.players[2].hot && !m.players[6].hot);
+  score(1); assert.equal(m.fire, -1); assert.ok(seen.includes('fire') && seen.includes('fireout'));
+});
+test('offside: a pass to someone beyond the last defender is stopped, but not from a throw', () => {
+  const run = (free) => {
+    const m = game({ format: 11, humans: [{ team: 0 }] }); m.phase = 'play'; m.restart = null;
+    m.players.forEach((p) => { if (!p.gk) { p.x = p.team ? 8 : -30; p.z = 24 + (p.i % 5); } }); const a = m.players[8], q = m.players[10];
+    Object.assign(a, { x: 5, z: 0 }); Object.assign(q, { x: 25, z: 0 }); Object.assign(m.ball, { x: 5.5, z: 0, owner: a.i, last: a.i, lastTeam: 0 }); m.freeKick = free;
+    noteOffside(m, a); return isOffside(m, q); };
+  assert.equal(run(false), true); assert.equal(run(true), false);
+});
+test('a foul in the box is a penalty, two yellows are a red, and the player leaves', () => {
+  const m = game({ format: 11 }); m.phase = 'play'; m.restart = null; const on = m.players[10], p = m.players[14];
+  Object.assign(on, { x: 45, z: 2 }); Object.assign(p, { x: 44, z: 2, yellow: 1 }); m.players.filter((q) => q.team === 1 && q !== p && !q.gk).forEach((q) => { q.x = 0; });
+  foul(m, p, on, { slide: false, behind: false }); assert.equal(m.restart.type, 'penalty'); assert.ok(m.events.some((e) => e.type === 'card' && e.colour === 'red'));
+  m.events.length = 0; for (let i = 0; i < 1200; i++) step(m); assert.ok(p.off); assert.notEqual(m.phase, 'out');
+});
+test('a substitution happens at the next break and uses up one change', () => {
+  const sub = { id: 'new', height: 170, foot: 'L', pos: 'FW', overall: 80, ratings: side('x', 2)[1].ratings }, m = game({ benches: [[sub], []] });
+  assert.ok(!requestSub(m, 0, 0, 'new')); assert.ok(requestSub(m, 0, 4, 'new')); let ev = null;
+  while (!ev && m.phase !== 'full') { step(m); ev = m.events.find((e) => e.type === 'sub'); }
+  assert.equal(ev.in, 'new'); assert.equal(m.players[4].id, 'new'); assert.equal(m.bench[0].length, 0); assert.equal(m.subsUsed[0], 1);
 });

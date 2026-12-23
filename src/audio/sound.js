@@ -52,6 +52,17 @@ export class Sound {
   }
   duck(len) { const g = this.stand.gain, t = this.c.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.6, t, 0.08); g.setTargetAtTime(1, t + len, 0.4); }
 
+  // Made on the device: the unreal sounds of arcade mode.
+  hiss(v, f, len) {
+    const c = this.c, t = c.currentTime, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
+    if (!this.noise) { const d = (this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)).getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    s.buffer = this.noise; b.type = 'bandpass'; b.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(b); b.connect(g); g.connect(this.pitch); s.start(t, Math.random() * 0.7, len + 0.05);
+  }
+  sweep(from, to, len, v) {
+    const c = this.c, t = c.currentTime, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len); f.type = 'lowpass'; f.frequency.value = 1400;
+    g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(v * 0.5, t + len * 0.3); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(f); f.connect(g); g.connect(this.pitch); o.start(t); o.stop(t + len + 0.02);
+  }
+
   // --- the match
   level(joy) { // 0 calm to 1 wild, called every frame
     if (!this.c) return; const t = this.c.currentTime; this.murmur.gain.setTargetAtTime(0.28 + joy * 0.6, t, joy > 0.6 ? 0.2 : 1);
@@ -65,7 +76,13 @@ export class Sound {
       case 'clear': this.kick(0.7); break;
       case 'shot': this.kick(0.6 + e.power * 0.4, 0.9); break;
       case 'bounce': this.kick(Math.min(0.28, e.power / 32), 0.75); break;
-      case 'tackle': case 'smash': this.kick(e.type === 'smash' ? 1 : 0.45, 0.7); break;
+      case 'tackle': this.kick(0.45, 0.7); break;
+      case 'wall': this.kick(Math.min(0.6, e.power / 36), 0.8); break;
+      case 'smash': this.kick(1, 0.55); this.hiss(0.4, 500, 0.25); this.shout('ooh', 0.7, 0.15); break;
+      case 'super': this.kick(1, 0.7); this.sweep(260, 1500, 0.35, 0.16); break;
+      case 'overhead': this.sweep(300, 900, 0.4, 0.1); break;
+      case 'fire': this.sweep(120, 900, 0.9, 0.2); this.hiss(0.5, 900, 1.2); break;
+      case 'fireout': this.hiss(0.3, 3600, 0.7); break;
       case 'block': this.kick(0.45, 0.8); break;
       case 'save': this.kick(0.5, 1.25); if (e.shot && e.power > 14) this.shout('applause', 0.6, 0.25); break;
       case 'miss': if (e.close) this.shout('ooh', 0.8); break;

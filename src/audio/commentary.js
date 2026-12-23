@@ -6,19 +6,18 @@ import { clockMinute } from '../sim/index.js';
 import { Voice } from './voice.js';
 const LATE = 80; // the minute from which "not long left" fits
 const chance = (x) => Math.random() < x;
+const isPeter = (p) => !!p?.star && p.name.trim().toLowerCase() === 'peter'; // his own lines say his name, so they only fit while the star is called that
 const scoreline = (s) => `score_${Math.max(...s)}_${Math.min(...s)}`;
 
 export class Commentary {
   constructor(show, sound) { this.show = show; this.voice = new Voice(sound); this.bags = {}; this.reset(); }
-  reset() { this.wait = 0; this.busy = 0; this.level = 0; this.idle = 0; this.after = null; this.goals = {}; this.lastName = -1; this.saidLate = false; this.phase = null; }
+  reset() { this.wait = 0; this.busy = 0; this.level = 0; this.idle = 0; this.after = null; this.goals = []; this.lastName = -1; this.saidLate = false; this.phase = null; }
 
   // --- a match begins and ends
   async start(teams, lineups) {
-    this.reset(); this.voice.stop(); this.teams = teams; const run = (this.run = {}), star = lineups.flat().find((p) => p.star);
-    // The star's own lines say "Peter", so they only fit while the star has that name.
-    this.peter = star?.name.trim().toLowerCase() === 'peter';
+    this.reset(); this.voice.stop(); this.teams = teams; const run = (this.run = {});
     await this.voice.load(teams.map((t) => t.id)); if (run !== this.run || !this.quiet) return;
-    this.call([this.peter ? 'star_intro' : 'welcome', this.team(0, 'name'), 'against', this.team(1, 'name')], 1);
+    this.call([lineups.flat().some(isPeter) ? 'star_intro' : 'welcome', this.team(0, 'name'), 'against', this.team(1, 'name')], 1);
   }
   get quiet() { return this.busy <= 0; }
   stop() { this.voice.stop(); this.busy = 0; }
@@ -43,9 +42,9 @@ export class Commentary {
     this.busy = this.voice.play(clips); this.level = level; this.idle = 0;
     if (caption) this.show({ text: clips.map((c) => c.text).join(' '), time: this.busy });
   }
-  // The star has lines of his own. Everyone else gets their name and a general line.
+  // Peter has lines of his own. Everyone else gets their name and a general line.
   about(p, kind, level, { loud = true, last = false } = {}) {
-    if (p?.star && this.peter && this.voice.lines?.['star_' + kind]) return this.call(['star_' + kind], level);
+    if (isPeter(p) && this.voice.lines?.['star_' + kind]) return this.call(['star_' + kind], level);
     const n = this.name(p, loud); this.call(last ? [kind, n] : [n, kind], level);
   }
 
@@ -54,9 +53,9 @@ export class Commentary {
     // What the goal means, for when the shouting is over.
     this.after = { t: 0, parts: [lead === 1 ? this.team(e.team, 'lead') : lead === 0 ? this.team(e.team, 'level') : null, scoreline(score)] };
     if (e.own) return this.call(['own'], 9);
-    const n = (this.goals[e.p] = (this.goals[e.p] ?? 0) + 1), how = e.over ? 'goal_over' : far ? 'goal_long' : null, helper = e.assist >= 0 ? this.info(e.assist) : null;
-    if (p?.star && this.peter) return this.call(['goal', n === 2 ? 'star_two' : n === 3 ? 'star_hat' : 'star_goal', how], 9);
-    const why = n === 3 ? 'goal_hat' : how ?? (helper?.star && this.peter ? 'star_assist' : n === 2 ? 'goal_two' : clockMinute(m) >= LATE && Math.abs(lead) <= 1 ? 'goal_late' : lead > 3 ? 'goal_many' : total === 1 && chance(0.4) ? 'goal_first' : 'goal_after');
+    const n = this.goals.push(p) && this.goals.filter((q) => q?.id === p?.id).length, how = e.over ? 'goal_over' : far ? 'goal_long' : null, helper = e.assist >= 0 ? this.info(e.assist) : null;
+    if (isPeter(p)) return this.call(['goal', n === 2 ? 'star_two' : n === 3 ? 'star_hat' : 'star_goal', how], 9);
+    const why = n === 3 ? 'goal_hat' : how ?? (isPeter(helper) ? 'star_assist' : n === 2 ? 'goal_two' : clockMinute(m) >= LATE && Math.abs(lead) <= 1 ? 'goal_late' : lead > 3 ? 'goal_many' : total === 1 && chance(0.4) ? 'goal_first' : 'goal_after');
     this.call(['goal', this.name(p, true), why], 9);
   }
 
@@ -87,7 +86,7 @@ export class Commentary {
       case 'card': return this.call([e.colour === 'red' ? 'red' : 'yellow', this.name(p, false)], 7);
       case 'offside': return this.call(['offside'], 5);
       case 'penalty': return this.call(['penalty'], 8);
-      case 'sub': return this.call(['sub', this.name(typeof e.in === 'object' ? e.in : p, false)], 4);
+      case 'sub': return this.call(['sub', isPeter(p) ? 'star_ball' : this.name(p, false)], 4);
       case 'out': return e.kind === 'corner' ? this.call(['corner'], 3) : e.kind === 'freekick' && chance(0.5) && this.call(['freekick'], 3);
       case 'half': this.after = null; return this.call(['half', scoreline(m.score)], 8);
       case 'full': return this.full(m);
@@ -97,11 +96,11 @@ export class Commentary {
   // Says who has the ball, but not on every touch.
   touch(i, p) {
     if (!p || i === this.lastName || !this.quiet) return; this.lastName = i; this.wait = 1.6 + Math.random() * 2.2;
-    if (p.star && this.peter) this.call([chance(0.25) ? 'star_run' : 'star_ball'], 1, false);
+    if (isPeter(p)) this.call([chance(0.25) ? 'star_run' : 'star_ball'], 1, false);
     else this.call([this.name(p, false), chance(0.12) ? 'run' : null], 1, false);
   }
   full(m) {
-    const [a, b] = m.score, scored = Object.keys(this.goals).some((i) => this.info(+i)?.star); this.after = null;
-    this.call(['full', a === b ? 'draw' : this.team(a > b ? 0 : 1, 'win'), scored && this.peter ? 'star_full' : null], 9);
+    const [a, b] = m.score; this.after = null;
+    this.call(['full', a === b ? 'draw' : this.team(a > b ? 0 : 1, 'win'), this.goals.some(isPeter) ? 'star_full' : null], 9);
   }
 }

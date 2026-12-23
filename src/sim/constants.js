@@ -6,28 +6,59 @@ export const GRAVITY = 9.81;
 
 // Feel of the ball. Tune here, not in the code that uses it.
 export const BALL = {
-  drag: 0.0125,        // quadratic air drag, 1/m
-  magnus: 0.0085,      // how strongly spin bends the flight
-  rollDecel: 1.35,      // grass slowing a rolling ball, m/s^2
-  bounce: 0.63,        // share of vertical speed kept on a bounce
-  bounceGrip: 0.78,    // share of forward speed kept on a bounce
+  drag: 0.0106,        // air drag at shooting speed, 1/m
+  dragSlow: 0.0225,    // air drag below about 12 m/s. The change between them makes long shots dip late
+  magnus: 0.061,       // how strongly spin bends the flight (lift = 1.15 x (R x spin / speed)^0.83)
+  rollDrag: 0.0125,    // drag while rolling
+  rollDecel: 1.25,     // grass slowing a rolling ball, m/s^2
+  bounce: 0.65,        // share of vertical speed kept on a bounce
+  bounceGrip: 0.76,    // share of forward speed kept on a bounce
   spinDecay: 0.55,     // per second
+  wall: 0.78,          // arcade: share of speed kept off a wall
 };
 
 // Feel of the players.
 export const RUN = {
   jog: 5.2,            // m/s at pace 75
   sprint: 8.1,         // m/s at pace 75
-  accel: 9.5,          // m/s^2 from standing; fades to near zero at top speed
-  brake: 13,           // m/s^2
-  turnGrip: 12.5,        // sideways m/s^2 available when changing direction
-  carryPenalty: 0.92,  // speed with the ball compared with without
+  accel: 9,            // m/s^2 from standing; fades to near zero at top speed
+  brake: 10.5,         // m/s^2
+  turnSlow: 11,        // rad/s a run can bend at walking pace
+  turnFast: 2.5,       // rad/s at a full sprint
+  turnMax: 19,         // most sideways m/s^2, whatever the speed
+  plant: 0.2,          // seconds a foot is planted for a sharp turn at speed
+};
+
+// Feel of the ball at a player's feet. Between touches it rolls free and can be stolen.
+export const DRIBBLE = {
+  reach: 1.12,         // a foot can touch the ball within this distance
+  jogLead: 0.42, jogTime: 0.34,       // how far ahead each touch goes, and seconds between touches
+  sprintLead: 1.75, sprintTime: 0.72,
+  lost: 2.7,           // further away than this and nobody has it
 };
 
 export const FORMATS = {
-  5: { n: 5, length: 46, width: 30, goalW: 4.4, goalH: 2.2, boxDepth: 8, boxHalf: 8, spot: 7, circle: 4, offside: false },
-  7: { n: 7, length: 64, width: 42, goalW: 5.4, goalH: 2.3, boxDepth: 11, boxHalf: 12, spot: 8.5, circle: 6, offside: false },
-  11: { n: 11, length: 105, width: 68, goalW: 7.32, goalH: 2.44, boxDepth: 16.5, boxHalf: 20.16, spot: 11, circle: 9.15, offside: true },
+  // Arcade: three a side plus keepers inside walls. The ball never goes out.
+  4: { n: 4, length: 40, width: 25, goalW: 4.6, goalH: 2.3, boxDepth: 7.5, boxHalf: 6.5, spot: 7, circle: 3.5, offside: false, arcade: true, corner: 4, roof: 7.5 },
+  5: { n: 5, length: 46, width: 30, goalW: 4.4, goalH: 2.2, boxDepth: 8, boxHalf: 8, spot: 7, circle: 4, offside: false, subs: 5 },
+  7: { n: 7, length: 64, width: 42, goalW: 5.4, goalH: 2.3, boxDepth: 11, boxHalf: 12, spot: 8.5, circle: 6, offside: false, subs: 5 },
+  11: { n: 11, length: 105, width: 68, goalW: 7.32, goalH: 2.44, boxDepth: 16.5, boxHalf: 20.16, spot: 11, circle: 9.15, offside: true, subs: 5 },
+};
+
+// Arcade mode, over the top on purpose.
+export const ARCADE = {
+  run: 1.22, turbo: 1.4,    // speed compared with a normal jog and sprint
+  accel: 1.7, grip: 1.7,
+  turboOut: 3, turboBack: 5, // seconds to use up and to refill
+  charge: 0.5,              // seconds to full shot power
+  shotMin: 22, shotMax: 45, // m/s
+  curl: 3,
+  superAt: 0.93,            // charge that makes it a super shot
+  smashSpeed: 12.5, smashReach: 0.95, throwBack: 10.5, floor: 1.15, safe: 1.9,
+  hang: 0.4,                // seconds in the air before an overhead kick is struck
+  streak: 3, fireGoals: 4,  // goals in a row to catch fire, and more goals before it burns out
+  fireErr: 0.5, fireShot: 1.08,
+  helpPerGoal: 0.05, helpMax: 0.15, // the side behind gets a little more accurate
 };
 
 // Everything that makes the computer easier or harder lives in this table.
@@ -36,10 +67,21 @@ export const FORMATS = {
 //  win:     bonus added to tackle success     keeper:  goalkeeper reaction time in seconds
 //  reach:   goalkeeper dive speed multiplier  shoot:   willingness to shoot
 //  press:   how many players hunt the ball    lead:    how well runs and passes are anticipated
+//  bite:    chance a skill move fools them    smash:   arcade big tackles per second when close
 export const DIFFICULTY = {
-  easy:   { think: 0.55, err: 1.7, speed: 0.89, tackle: 0.9, win: -0.15, keeper: 0.32, reach: 0.98, shoot: 1, press: 1, lead: 0.5 },
-  medium: { think: 0.3, err: 1.05, speed: 0.97, tackle: 1.9, win: 0.03, keeper: 0.24, reach: 1.1, shoot: 1.1, press: 1, lead: 0.85 },
-  hard:   { think: 0.15, err: 0.55, speed: 1.05, tackle: 3.2, win: 0.16, keeper: 0.17, reach: 1.24, shoot: 1.2, press: 2, lead: 1 },
+  easy:   { think: 0.4, err: 1.35, speed: 0.93, tackle: 1.4, win: -0.04, keeper: 0.28, reach: 1, shoot: 1, press: 1, lead: 0.5, bite: 0.85, smash: 0.25 },
+  medium: { think: 0.18, err: 0.9, speed: 1.02, tackle: 2.8, win: 0.12, keeper: 0.23, reach: 1.13, shoot: 1.1, press: 1, lead: 0.85, bite: 0.55, smash: 0.7 },
+  hard:   { think: 0.08, err: 0.5, speed: 1.09, tackle: 4.4, win: 0.24, keeper: 0.16, reach: 1.32, shoot: 1.2, press: 2, lead: 1, bite: 0.25, smash: 1.3 },
 };
 // Computer teammates of a human always play at this level.
-export const TEAMMATE = { ...DIFFICULTY.medium, speed: 1, err: 0.9, tackle: 0.8, keeper: 0.25, reach: 1.04 };
+export const TEAMMATE = { ...DIFFICULTY.medium, speed: 1, err: 0.9, tackle: 0.8, keeper: 0.25, reach: 1.06, smash: 0.35 };
+// Help for the person playing. aim: how far a pass may bend towards a teammate, in radians.
+// shot: error multiplier. touch: first touch error. loose: how far the ball runs on when dribbling.
+export const HELP = {
+  easy: { aim: 0.6, shot: 0.8, touch: 0.45, loose: 0.75 },
+  medium: { aim: 0.35, shot: 1.4, touch: 0.7, loose: 0.9 },
+  hard: { aim: 0.16, shot: 2.1, touch: 1, loose: 1 },
+};
+
+// Realistic mode: how the referee sees things. Chances of a foul when a tackle misses the ball.
+export const REF = { stand: 0.17, slide: 0.5, behind: 1.7, yellowSlide: 0.35, yellowStand: 0.07, yellowBehind: 0.75, redBehind: 0.08 };
