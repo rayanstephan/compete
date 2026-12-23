@@ -1,99 +1,74 @@
-// Poses a body from what the match says a player is doing. All movement is made here from joint
-// angles; there are no animation files. Angles in radians: for a leg or arm, negative x swings it
+// Poses a body from what the match says a player is doing. Running comes from gait.js; kicks, dives and
+// tackles are made here from joint angles. Angles in radians: for a leg or arm, negative x swings it
 // forward; positive x bends a knee, negative x bends an elbow; positive z leans or lifts to their left.
+import { gait } from './gait.js';
 const { sin, cos, max, min, abs, PI } = Math;
 const clamp = (v, a, b) => min(b, max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // Keyframes: key(t, [[time, value], ...]) with eased steps.
 const key = (t, ks) => { if (t <= ks[0][0]) return ks[0][1]; for (let i = 1; i < ks.length; i++) if (t < ks[i][0]) return lerp(ks[i - 1][1], ks[i][1], ss(ks[i - 1][0], ks[i][0], t)); return ks[ks.length - 1][1]; };
 
-const JOINTS = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR'];
-const THIGH = 0.435, SHIN = 0.42, HIP = 0.94;
+const JOINTS = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'clavR', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR'];
 
 export class Animator {
   constructor(mesh, seed = 0) {
-    this.m = mesh; this.phase = seed * 6.28; this.seed = seed; this.t = seed * 10;
-    this.cur = {}; this.want = {};
-    for (const j of JOINTS) { this.cur[j] = [0, 0, 0]; this.want[j] = [0, 0, 0]; }
+    this.m = mesh; this.seed = seed; this.t = seed * 10; this.g = { phase: seed % 1, dir: 0, push: 0 };
+    this.cur = {}; this.want = {}; this.gap = {}; // gap: what is left of the jump from the last movement to this one
+    for (const j of JOINTS) { this.cur[j] = [0, 0, 0]; this.want[j] = [0, 0, 0]; this.gap[j] = [0, 0, 0]; }
     this.off = [0, 0, 0]; this.wantOff = [0, 0, 0]; // whole-body offset: sideways, up, forward
-    this.look = 0; this.speed = 0;
+    this.look = 0; this.speed = 0; this.vel = 0; this.high = null; this.doing = null;
+    this.dims = { ...mesh.dims, half: mesh.bones.legL.position.x };
   }
 
   // s: { speed, forward, side, lean, act, holding, stamina, lookAt, idle } all in the player's own frame
   update(dt, s) {
     this.t += dt;
-    const W = this.want;
+    const W = this.want, size = this.m.size;
     for (const j of JOINTS) { W[j][0] = W[j][1] = W[j][2] = 0; }
     this.wantOff[0] = this.wantOff[1] = this.wantOff[2] = 0;
-    this.speed = lerp(this.speed, s.speed, min(1, dt * 12));
-    let snap = 16;
-    this.move(dt, s);
+    // A body cannot change speed at once: lean into the push, sit back into the brake.
+    const was = this.speed; this.speed = lerp(this.speed, s.speed, min(1, dt * 14)); const gain = dt > 0 ? (this.speed - was) / dt : 0;
+    this.g.push = lerp(this.g.push, clamp(gain * 0.045, -0.3, 0.32) * (s.forward >= 0 ? 1 : -1), min(1, dt * 7));
+    const v = this.speed / size, k0 = v / (s.speed || 1);
+    let snap = 11, hip = gait(W, this.g, dt, { ...s, speed: v, forward: s.forward * k0, side: s.side * k0 }, this.dims, this.t);
+    if (s.idle) this.relax();
     if (s.holding) this.hold();
-    if (s.act) snap = this.act(s) ?? snap;
+    if (s.act) snap = (this.act(s) ?? 16) * 0.75;
     // Eyes on the ball.
-    if (s.lookAt != null) { const a = clamp(s.lookAt, -1.1, 1.1); this.look = lerp(this.look, a, min(1, dt * 6)); W.head[1] += this.look * 0.6; W.neck[1] += this.look * 0.35; }
+    if (s.lookAt != null) { const a = clamp(s.lookAt, -1.1, 1.1); this.look = lerp(this.look, a, min(1, dt * 6)); W.head[1] += this.look * 0.5; W.neck[1] += this.look * 0.3; W.chest[1] += this.look * 0.12; }
 
-    const k = 1 - Math.exp(-dt * snap);
+    // Changing movement: start from the pose we are in and let the difference fade.
+    const doing = (s.act?.type ?? (s.holding ? 'hold' : 'run')) + (s.act?.kind ?? ''), fresh = doing !== this.doing; if (fresh) this.free = 0; this.doing = doing;
+    const keep = Math.exp(-dt * snap);
     for (const j of JOINTS) {
-      const c = this.cur[j], w = W[j], b = this.m.bones[j];
-      for (let i = 0; i < 3; i++) c[i] += (w[i] - c[i]) * k;
+      const c = this.cur[j], w = W[j], g = this.gap[j], b = this.m.bones[j];
+      for (let i = 0; i < 3; i++) { if (fresh && this.high !== null) g[i] = c[i] - w[i]; g[i] *= keep; if (abs(g[i]) < 1e-4) g[i] = 0; c[i] = w[i] + g[i]; }
       b.rotation.set(c[0], c[1], c[2]);
     }
-    for (let i = 0; i < 3; i++) this.off[i] += (this.wantOff[i] - this.off[i]) * k;
-    this.ground(s);
+    for (let i = 0; i < 3; i++) this.off[i] += (this.wantOff[i] - this.off[i]) * (1 - keep);
+    const want = s.act ? this.ground(s) : hip; if (fresh && this.high !== null) this.sink = this.high - want; this.sink = (this.sink ?? 0) * keep;
+    this.high = want + this.sink;
+    // Never let a boot sink into the grass.
+    if (!s.act) this.high = max(this.high, this.ground(s) - 0.012);
+    this.m.bones.hips.position.set(this.off[0], this.high + this.dims.drop + this.off[1], this.off[2]);
   }
 
   // Put the lower foot on the grass, whatever the legs are doing.
   ground(s) {
+    const { thigh: THIGH, shin: SHIN, ankle, drop } = this.dims, HIP = THIGH + SHIN + ankle;
     const c = this.cur, legLen = (S) => {
       const a = c['leg' + S][0] + c.hips[0], b = a + c['shin' + S][0], f = b + c['foot' + S][0];
       const side = cos(c['leg' + S][2] + c.hips[2]);
-      return (THIGH * cos(a) + SHIN * cos(b)) * side + max(0.085 * cos(f), 0.085 * cos(f) + 0.17 * sin(f));
+      return (THIGH * cos(a) + SHIN * cos(b)) * side + max(ankle * cos(f), ankle * cos(f) + 0.17 * sin(f));
     };
     const free = s.act && (s.act.type === 'dive' || s.act.type === 'slide' || s.act.type === 'down');
-    const h = free ? HIP : max(legLen('L'), legLen('R'));
-    const hips = this.m.bones.hips;
-    hips.position.set(this.off[0], 0.98 - (HIP - h) + this.off[1], this.off[2]);
+    return free ? HIP : max(legLen('L'), legLen('R'));
   }
 
-  move(dt, s) {
-    const W = this.want, v = this.speed / this.m.scale, back = s.forward < -0.3 ? -1 : 1;
-    const run = ss(2.2, 5, v), sprint = ss(5.4, 8, v), walk = ss(0.15, 1.2, v);
-    const cycle = clamp(1.05 + v * 0.36, 1.2, 3.8);
-    this.phase += ((v * dt) / cycle) * 2 * PI * back;
-    const ph = this.phase, br = sin(this.t * (1.6 + (1 - (s.stamina ?? 1)) * 2.4));
-    const amp = lerp(lerp(0, 0.42, walk), lerp(0.66, 0.98, sprint), run);
-    const sideways = clamp(s.side / 3, -1, 1) * (1 - run * 0.7);
-
-    // Ready stance when still, then a gait that lengthens and lifts with speed.
-    const rest = 1 - walk;
-    for (const [S, o, z] of [['L', 0, 1], ['R', PI, -1]]) {
-      const a = ph + o, f = sin(a);
-      const drive = f > 0 ? f * 1.12 : f * 0.86;
-      W['leg' + S][0] = -amp * drive - 0.1 * run - 0.14 * rest;
-      W['leg' + S][2] = z * (0.085 * rest + 0.01) + sideways * 0.3 * cos(a);
-      const swing = max(0, cos(a + 0.45));
-      W['shin' + S][0] = 0.12 + 0.1 * run + lerp(0.72, lerp(1.35, 1.85, sprint), run) * walk * Math.pow(swing, 1.25) + 0.22 * run * max(0, -cos(a)) + 0.14 * rest;
-      W['foot' + S][0] = -0.1 * rest - 0.02 + walk * (0.5 * max(0, -sin(a - 0.3)) * lerp(0.6, 1, run) - 0.22 * max(0, f) * (1 - sprint));
-      // Arms swing against the legs with bent elbows.
-      const g = sin(ph + o + PI);
-      W['arm' + S][0] = -g * lerp(0.4 * walk, lerp(0.62, 0.95, sprint), run) + 0.08 * run;
-      W['arm' + S][2] = z * (0.1 + 0.1 * run + 0.1 * rest);
-      W['arm' + S][1] = -z * 0.15 * run;
-      W['fore' + S][0] = -lerp(0.32 + 0.12 * rest, 1.45, run) - g * 0.28 * run;
-      W['hand' + S][0] = -0.12;
-    }
-    W.hips[1] = -sin(ph) * lerp(0.05, 0.16, run) * walk;
-    W.chest[1] = sin(ph) * lerp(0.08, 0.3, run) * walk;
-    W.spine[0] = 0.03 + 0.05 * rest + 0.06 * run + 0.11 * sprint; W.chest[0] = 0.03 + 0.05 * sprint + br * 0.012;
-    W.head[0] = -0.06 - 0.14 * sprint; W.neck[0] = 0.02;
-    W.hips[2] = clamp(s.lean, -1, 1) * 0.3 + sin(ph) * 0.03 * walk;
-    W.spine[2] = -clamp(s.lean, -1, 1) * 0.1;
-    this.wantOff[1] = abs(sin(ph + 0.6)) * 0.05 * run; // both feet leave the ground when running
-    if (s.idle) { // relaxed, for menus and before kick-off
-      const w = sin(this.t * 0.6 + this.seed * 9);
-      W.hips[2] += w * 0.03; W.legL[2] += -w * 0.03; W.legR[2] += -w * 0.03; W.chest[1] += w * 0.05; W.head[1] += sin(this.t * 0.43 + this.seed * 5) * 0.25;
-    }
+  relax() { // for menus and before kick-off: weight on one leg, a slow look around
+    const W = this.want, w = sin(this.t * 0.55 + this.seed * 9), q = sin(this.t * 0.31 + this.seed * 4);
+    W.hips[2] += w * 0.025; W.spine[2] -= w * 0.02; W.legL[2] -= w * 0.025; W.legR[2] -= w * 0.025; W.chest[1] += w * 0.04; W.head[1] += q * 0.22; W.head[0] += 0.02 * w;
+    W.armL[0] += 0.03 * w; W.armR[0] -= 0.03 * w;
   }
 
   hold() {

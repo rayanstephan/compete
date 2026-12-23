@@ -4,12 +4,14 @@
 import * as T from '../../vendor/three.js';
 import { makePlayerMesh } from '../../src/render/body.js';
 import { Animator } from '../../src/render/anim.js';
+import { makeSky } from '../../src/render/stadium.js';
 import { DEFAULT_STAR, starPlayer } from '../../src/data/peter.js';
 import { loadTeam } from '../../src/data/teams.js';
 const q = new URLSearchParams(location.search), view = q.get('view') ?? 'line';
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = T.ACESFilmicToneMapping; r.shadowMap.enabled = true; document.body.append(r.domElement);
 const s = new T.Scene(); s.background = new T.Color('#5d7486');
-const k = new T.DirectionalLight('#fff4e0', 2.6); k.position.set(2, 4, 4); k.castShadow = true; s.add(k, new T.HemisphereLight('#dfeaff', '#4a5a3a', 1.5));
+const k = new T.DirectionalLight('#fff4e0', 2.6); k.position.set(2, 4, 4); k.castShadow = true; k.shadow.mapSize.setScalar(2048); k.shadow.normalBias = 0.02; k.shadow.bias = -0.0008; k.shadow.camera.top = k.shadow.camera.right = 4; k.shadow.camera.left = k.shadow.camera.bottom = -4; s.add(k, new T.HemisphereLight('#dfeaff', '#4a5a3a', 0.9));
+s.environment = makeSky(r).map; s.environmentIntensity = 0.7;
 const f = new T.Mesh(new T.CircleGeometry(20, 40).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#4c7f3a' })); f.receiveShadow = true; s.add(f);
 const cam = new T.PerspectiveCamera(28, innerWidth / innerHeight, 0.05, 50);
 const rm = await loadTeam('la-liga', 'real-madrid'), ba = await loadTeam('la-liga', 'barcelona'), na = await loadTeam('saudi-pro-league', 'al-nassr');
