@@ -11,13 +11,17 @@ import { Sound } from './audio/sound.js';
 import { Commentary } from './audio/commentary.js';
 import { Hud } from './ui/hud.js';
 import * as menus from './ui/menus.js';
+import * as pick from './ui/pick.js';
+import { Portraits } from './ui/portraits.js';
+import { Music } from './audio/music.js';
 import * as onlineScreens from './ui/online.js';
 import { Tags } from './ui/tags.js';
 import { SoloGame } from './net/games.js';
 import { withFriends } from './net/play.js';
 
 const $ = (id) => document.getElementById(id);
-const screens = { ...menus, ...onlineScreens };
+const screens = { ...menus, ...pick, ...onlineScreens };
+const COVERS = new Set(['setup', 'teams', 'lineup']); // these hide the 3D view, so it is not drawn behind them
 const SAVE = 'compete.match.v1';
 const DEFAULTS = { mode: 'real', difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid' };
 
@@ -25,16 +29,16 @@ class App {
   constructor() {
     stopZoom();
     try { this.opts = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SAVE)) }; } catch { this.opts = { ...DEFAULTS }; }
-    this.star = loadStar(); this.sound = new Sound();
+    this.star = loadStar(); this.sound = new Sound(); this.music = new Music();
     const r = (this.r = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }));
     r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
     const small = Math.min(screen.width, screen.height) < 500;
     this.quality = small ? 'low' : 'high'; this.maxRatio = Math.min(devicePixelRatio || 1, small ? 2 : 1.75); this.ratio = Math.min(this.maxRatio, 1.5);
-    this.room = new Showroom(r); this.input = new Input($('touch')); this.input.onPause = () => this.pause();
+    this.room = new Showroom(r); this.portraits = new Portraits(r, this.room); this.input = new Input($('touch')); this.input.onPause = () => this.pause();
     this.hud = new Hud($('hud'), () => this.pause()); this.talk = new Commentary((c) => this.hud.caption(c));
     this.mode = 'menu'; this.acc = 0; this.slow = 0; this.frames = 0; this.time = 0;
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
-    for (const t of ['pointerup', 'keydown', 'touchend']) addEventListener(t, () => this.sound.unlock(), { capture: true, passive: true });
+    for (const t of ['pointerup', 'keydown', 'touchend']) addEventListener(t, () => { this.sound.unlock(); this.music.unlock(); }, { capture: true, passive: true });
     addEventListener('keydown', () => { this.keys = true; }, true); addEventListener('pointerdown', () => { this.keys = false; }, true); // move focus for keyboard players only
     document.addEventListener('visibilitychange', () => { if (this.friends) this.friends.hidden(document.hidden); else if (document.hidden) this.pause(); });
     this.tags = new Tags($('hud'));
@@ -60,7 +64,7 @@ class App {
   toggleSound() { this.sound.setOn(!this.sound.on); if (this.mode === 'menu') this.go('home'); }
 
   // --- moving between screens
-  async go(name, arg) { this.screen = name; if (name !== 'star') this.room.close = 0; $('menu').className = 'show ' + name; await screens[name](this, $('menu'), arg); if (this.keys) $('menu').querySelector('button.big')?.focus({ preventScroll: true }); }
+  async go(name, arg) { this.screen = name; if (this.mode === 'menu' || this.mode === 'result') this.music.play(); else this.music.stop(); if (name !== 'star') this.room.close = 0; $('menu').className = 'show ' + name; await screens[name](this, $('menu'), arg); if (this.keys) $('menu').querySelector('button.big')?.focus({ preventScroll: true }); }
   play() {
     const lineups = [[...this.lineup(0)], [...this.lineup(1)]];
     const plain = (p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star, pos: p.pos, overall: p.overall });
@@ -74,7 +78,7 @@ class App {
     this.view?.dispose(); this.game = game; this.match = game.match; this.lineups = lineups; this.sides = [...teams]; this.slowT = 0;
     this.roster = new Map([...lineups, ...benches].flat().map((p) => [p.id, p])); // everyone who could appear, by id
     this.view = new MatchView(this.r, { match: this.match, lineups, kits, teams, quality: this.quality });
-    this.hud.start(teams, kits, (i) => this.infoOf(i)); this.mode = 'match'; this.acc = 0; this.resize();
+    this.hud.start(teams, kits, (i) => this.infoOf(i)); this.mode = 'match'; this.music.stop(); this.acc = 0; this.resize();
     $('menu').className = ''; this.input.setActive(true); document.activeElement?.blur(); this.sound.whistle(1);
   }
   pause() { if (this.mode !== 'match' || this.match.phase === 'full') return; if (this.game.online) { this.input.setActive(false); return this.go('pause'); } this.mode = 'paused'; this.input.setActive(false); this.sound.quiet(); this.go('pause'); }
@@ -112,7 +116,7 @@ class App {
   frame(t) {
     requestAnimationFrame((q) => this.frame(q));
     const raw = Math.max(0, (t - this.prev) / 1000), dt = Math.min(0.1, raw); this.prev = t;
-    if (this.view && ['menu'].includes(this.mode) === false && !(this.mode === 'result' && this.screen !== 'result')) this.tick(dt); else this.room.draw(dt);
+    if (this.view && ['menu'].includes(this.mode) === false && !(this.mode === 'result' && this.screen !== 'result')) this.tick(dt); else { this.portraits.work(); if (!COVERS.has(this.screen)) this.room.draw(dt); }
     this.adapt(raw);
   }
   // Trade sharpness for smoothness when a device struggles.

@@ -34,10 +34,16 @@ The match moves in fixed steps of 1/60 s: `step(match, [input, ...])`. The same 
 - **Arcade mode:** format 4. Numbers are in `ARCADE` in `sim/constants.js`, walls and fire in `render/arcade.js`.
 - **Shooting help:** `HELP` in `sim/constants.js`. Check it with `node tools/shot-report.mjs`.
 
+### The choosing screens, photos and music
+
+- `ui/pick.js` and `css/pick.css` are the match-up, clubs and players screens. `ui/kit.js` dresses any part of a screen in a club's shirt colours and stripes.
+- Player photos are real, free to publish, and used only on those screens: see `tools/photos/README.md` before adding one. `ui/portraits.js` draws everyone else, and always Peter, from the game's own bodies.
+- The menu music is made by `python3 tools/make-music.py` and played by `audio/music.js`, apart from the match sounds.
+
 ### Change a name, number, kit or badge
 
 Edit the team in `data/leagues/<league>.json`. For a badge, add `"badge": "badges/my-badge.svg"` to the team. A new league needs a file there and a line in `data/index.json`. Ratings and looks of well-known players are in `data/ratings.json` and `data/looks.json`.
 
 ## Credits
 
-Squads and most kit colours: Wikipedia contributors, CC BY-SA 4.0 (see `data/LICENSE.md`). 3D: three.js, MIT. Not connected to any club, league or player.
+Squads and most kit colours: Wikipedia contributors, CC BY-SA 4.0 (see `data/LICENSE.md`). 3D: three.js, MIT. Player photos: Wikimedia Commons, each under the licence in `data/photos/` (see `photos/LICENSE.md`). Lettering: Sofia Sans, SIL Open Font Licence (`fonts/OFL.txt`). Not connected to any club, league or player.
