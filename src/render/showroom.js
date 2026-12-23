@@ -20,7 +20,7 @@ export class Showroom {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = position.xz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform sampler2D blades;').replace('#include <map_fragment>', `
         vec3 g = texture2D(blades, vG / 0.8).rgb; float m = dot(texture2D(blades, mat2(0.8, 0.6, -0.6, 0.8) * vG / 5.3, 3.2).rgb, vec3(2.5, 5.0, 0.83));
-        diffuseColor = vec4(g * mix(1.0, m, 0.35) * vec3(0.52, 0.68, 0.39), smoothstep(-9.0, -2.5, vG.y));`);
+        diffuseColor = vec4(g * mix(1.0, m, 0.35) * vec3(0.44, 0.68, 0.30), smoothstep(-9.0, -2.5, vG.y));`);
     };
     const floor = new T.Mesh(new T.PlaneGeometry(30, 24).rotateX(-Math.PI / 2), turf); floor.receiveShadow = true; floor.position.z = 0; this.scene.add(floor);
     this.turn = 0; this.spin = 0; this.close = 0; this.closeNow = 0; this.shift = 0.22;

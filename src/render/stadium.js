@@ -5,7 +5,7 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 const tex = (c, o = {}) => Object.assign(new T.CanvasTexture(c), { colorSpace: T.SRGBColorSpace, anisotropy: 8 }, o);
 const asset = (f) => new URL('../../assets/' + f, import.meta.url).href;
 export const picture = (f, srgb = true, repeat = false) => new Promise((ok, no) => new T.TextureLoader().load(asset(f), (t) => { t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping; ok(t); }, undefined, () => no(new Error('Missing picture ' + f))));
-const [GRASS, FANS, SHIRTS] = await Promise.all([picture('grass.jpg', true, true), picture('crowd.png'), picture('crowd-shirts.jpg', false)]);
+const [GRASS, FANS, SHIRTS, SKY] = await Promise.all([picture('grass.jpg', true, true), picture('crowd.png'), picture('crowd-shirts.jpg', false), picture('sky.jpg')]);
 export const grass = GRASS;
 const PEOPLE = 24, POSES = 3;
 
@@ -85,10 +85,10 @@ export function makeStadium(P, home, away, quality) {
         float band = sin((vG.x + sz.w) / sz.z * 3.14159), stripe = smoothstep(-0.12, 0.12, band + (mid - 1.0) * 0.12) * 2.0 - 1.0; // rolled towards us, then away
         if (abs(vG.x) > sz.w) stripe *= 0.4;
         vec3 turf = mix(MEAN, g1, 0.95) * mix(1.0, mid, 0.26) * mix(1.0, big, 0.45) * (1.0 + (m.g - 0.5) * 1.1);
-        turf *= (1.0 + 0.15 * stripe) * mix(vec3(0.74, 1.0, 0.58), vec3(0.79, 1.0, 0.56), 0.5 - 0.5 * stripe);
+        turf *= (1.0 + 0.15 * stripe) * mix(vec3(0.60, 1.0, 0.40), vec3(0.65, 1.0, 0.38), 0.5 - 0.5 * stripe);
         turf = mix(turf, vec3(0.17, 0.135, 0.07) * (0.5 + 0.5 * fine), clamp(m.b * (0.75 + 0.6 * (mid - 1.0)), 0.0, 0.65));
         float line = smoothstep(0.28, 0.62, m.r + (fine - 1.0) * 0.10); turf = mix(turf, vec3(0.74, 0.77, 0.72) * (0.62 + 0.38 * min(fine, 1.5)), line * 0.93);
-        diffuseColor.rgb = turf * 0.70;`);
+        diffuseColor.rgb = turf * 0.66;`);
   };
   const pitch = new T.Mesh(new T.PlaneGeometry(W, H).rotateX(-Math.PI / 2), mat); pitch.receiveShadow = true; group.add(pitch);
   const apron = new T.Mesh(new T.PlaneGeometry(W + 80, H + 80).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#3a3f45', roughness: 0.95 })); apron.position.y = -0.03; group.add(apron);
@@ -219,9 +219,8 @@ export function makeStadium(P, home, away, quality) {
 
 // Night sky, and soft reflections for skin, boots and ball.
 export function makeSky(renderer) {
-  const g = new T.SphereGeometry(180, 24, 12), m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
-    vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec3 d; void main(){ float h = clamp(d.y, 0.0, 1.0); vec3 c = mix(vec3(0.16, 0.23, 0.38), vec3(0.012, 0.022, 0.06), pow(h, 0.45)); gl_FragColor = vec4(c, 1.0); }' });
+  // A photographed dusk sky (qwantani_moonrise_puresky, Poly Haven, CC0), darkened to night above the lamps.
+  const g = new T.SphereGeometry(180, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), m = new T.MeshBasicMaterial({ map: SKY, color: '#5a6478', side: T.BackSide, depthWrite: false, fog: false });
   const sky = new T.Mesh(g, m);
   const env = new T.Scene(), room = new T.Mesh(new T.SphereGeometry(10, 16, 8), new T.MeshBasicMaterial({ color: '#26303c', side: T.BackSide })); env.add(room);
   const ground = new T.Mesh(new T.CircleGeometry(9, 16).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#2c4a22' })); ground.position.y = -1; env.add(ground);

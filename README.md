@@ -47,4 +47,4 @@ Edit the team in `data/leagues/<league>.json`. For a badge, add `"badge": "badge
 
 ## Credits
 
-Squads and most kit colours: Wikipedia contributors, CC BY-SA 4.0 (see `data/LICENSE.md`). 3D: three.js, MIT. Bodies and skin: made from MakeHuman data, CC0. Player photos: Wikimedia Commons, each under the licence in `data/photos/` (see `photos/LICENSE.md`). Lettering: Sofia Sans, SIL Open Font Licence (`fonts/OFL.txt`). Not connected to any club, league or player.
+Squads and most kit colours: Wikipedia contributors, CC BY-SA 4.0 (see `data/LICENSE.md`). 3D: three.js, MIT. Bodies and skin: made from MakeHuman data, CC0. Sky photo: Poly Haven, CC0. Player photos: Wikimedia Commons, each under the licence in `data/photos/` (see `photos/LICENSE.md`). Lettering: Sofia Sans, SIL Open Font Licence (`fonts/OFL.txt`). Not connected to any club, league or player.
