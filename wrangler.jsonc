@@ -10,5 +10,8 @@
     "ORIGINS": "https://rayanstephan.github.io"
   },
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  // Cloudflare also builds a separate test copy of every branch, and fails if this block is missing.
+  // The copies list no ORIGINS, so no page can play through them.
+  "previews": { "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] } },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
 }
