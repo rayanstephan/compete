@@ -66,7 +66,7 @@ def relax_hands(v):
             across = k5 - k2; palm = np.cross(k2 - wr, across); palm /= np.linalg.norm(palm)
             if s == 'R': palm = -palm
             d = tail(v, n) - head(v, n)
-            if f == 1: ang, ax = (.12, .22, .2)[seg - 1], np.cross(d, palm)
+            if f == 1: ang, ax = (.45, .2, .2)[seg - 1], across * (1 if s == 'L' else -1) if seg == 1 else np.cross(d, palm)
             else: ang, ax = ((.16, .3, .22), (.24, .4, .28), (.32, .46, .3), (.38, .5, .32))[f - 2][seg - 1], np.cross(d, palm)
             p = head(v, n); R = rot(ax, ang * CURL)
             L = np.eye(4); L[:3, :3] = R; L[:3, 3] = p - R @ p
@@ -80,7 +80,7 @@ def relax_hands(v):
     return out
 
 
-CURL = 1.75
+CURL = -1.2
 
 
 def bones(v, k):

@@ -69,8 +69,10 @@ def weights(p):
     T = cKDTree(A[:NB]); d, i = T.query(s['v'], k=48); sig = {'shirt': .035, 'shorts': .03}.get(p, .01)
     w = np.exp(-(d - d[:, :1]) ** 2 / (2 * sig ** 2)); w /= w.sum(1, keepdims=True); W = np.einsum('ij,ijk->ik', w, S.W19[i]); O = S.ORDER.index
     if p == 'boots': W[:] = 0; W[:, O('footL')] = s['v'][:, 0] > 0; W[:, O('footR')] = s['v'][:, 0] <= 0; k = np.clip((s['v'][:, 1] - .085) / .05, 0, 1); W[:, O('shinL')] = k * W[:, O('footL')]; W[:, O('shinR')] = k * W[:, O('footR')]; W[:, O('footL')] *= 1 - k; W[:, O('footR')] *= 1 - k
-    if p == 'shirt':  # the tail hangs from the hips and does not follow the thighs
+    if p == 'shirt':  # the tail lies on the shorts and moves with them; higher up it hangs from the hips
+        q, u = SRC['shorts'], weights('shorts'); dd, j = cKDTree(q['v']).query(s['v'], k=40); g = np.exp(-(dd - dd[:, :1]) ** 2 / (2 * .022 ** 2)); g /= g.sum(1, keepdims=True); lap = np.einsum('ij,ijk->ik', g, u[j])
         for b in ('legL', 'legR'): W[:, O('hips')] += W[:, O(b)]; W[:, O(b)] = 0
+        k = np.clip((.99 - s['v'][:, 1]) / .07, 0, 1)[:, None] * (abs(s['v'][:, :1]) < .3); W = W * (1 - k) + lap * k
     if p == 'shorts':
         for a, b in (('spine', 'hips'), ('chest', 'hips'), ('shinL', 'legL'), ('shinR', 'legR')): W[:, O(b)] += W[:, O(a)]; W[:, O(a)] = 0
     return W

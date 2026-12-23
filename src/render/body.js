@@ -18,7 +18,7 @@ async function load() {
 }
 const [D] = await Promise.all([load(), loadPaint()]);
 export const BONES = D.bones;
-const TURN_IN = 0.9, DOWN = new T.Vector3(0, -1, 0), ONE = new T.Vector3(1, 1, 1);
+const TURN_IN = 0.35, DOWN = new T.Vector3(0, -1, 0), ONE = new T.Vector3(1, 1, 1);
 
 // The skeleton at rest, for the adult and for the ten-year-old.
 function rig(who) {

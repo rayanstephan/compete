@@ -27,7 +27,8 @@ if (view === 'poses') {
   cam.position.set(0, 3.2, 14); cam.lookAt(0, 0.5, -1.2); cam.fov = 34;
 } else {
   list.forEach(([p, kit, gk], i) => { const m = put(p, kit, gk, (i - 2) * 0.95, 0, idle); m.group.rotation.y = view === 'back' ? Math.PI : +(q.get('turn') ?? 0); });
-  if (view === 'face') { const i = +(q.get('i') ?? 0), h = list[i][0].height / 180 * 1.68; cam.position.set((i - 2) * 0.95 + 0.0, h + 0.02, 0.95); cam.lookAt((i - 2) * 0.95, h, 0); }
+  if (view === 'at') { const c = q.get('cam').split(',').map(Number); cam.position.set(...c.slice(0, 3)); cam.lookAt(...c.slice(3)); }
+  else if (view === 'face') { const i = +(q.get('i') ?? 0), h = list[i][0].height / 180 * 1.68; cam.position.set((i - 2) * 0.95 + 0.0, h + 0.02, 0.95); cam.lookAt((i - 2) * 0.95, h, 0); }
   else { cam.position.set(0, 1.3, 6.2); cam.lookAt(0, 0.92, 0); cam.fov = 24; }
 }
 cam.updateProjectionMatrix(); r.render(s, cam); document.title = 'ready';

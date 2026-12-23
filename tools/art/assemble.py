@@ -108,17 +108,13 @@ def hem(v, f, n=14):
 
 
 def ease(v, f):
-    """Loose knit hangs straight from the chest instead of tracing it."""
-    from scipy.sparse import coo_matrix
-    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]); e = np.concatenate([e, e[:, ::-1]]); M = coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(v), len(v))).tocsr(); M.data[:] = 1; d = np.asarray(M.sum(1)).ravel()
-    n = normals(v, f); w = np.clip((v[:, 1] - 1.0) / .1, 0, 1) * np.clip((1.47 - v[:, 1]) / .07, 0, 1) * np.clip((.215 - abs(v[:, 0])) / .05, 0, 1) * np.clip((v[:, 2] - .0) / .05, 0, 1); s = v.copy()
-    for _ in range(130): s = s + (M @ s / d[:, None] - s) * (.6 * w)[:, None]
-    s[:, 2] = np.maximum(s[:, 2], v[:, 2] - .002) * w + s[:, 2] * (1 - w)
-    for _ in range(25): s = s + (M @ s / d[:, None] - s) * (.6 * w)[:, None]
-    fold = v - v.copy()
-    for k in range(3): fold[:, k] = v[:, k]
-    for _ in range(6): fold = fold + (M @ fold / d[:, None] - fold) * .5
-    return s + (v - fold) * (.7 * w)[:, None] # small folds stay
+    """Loose knit hangs straight from the chest instead of tracing it. Works on a height map of the front, so the body's own mesh leaves no mark."""
+    from scipy.interpolate import griddata
+    front = (normals(v, f)[:, 2] > .1) & (v[:, 2] > 0) & (abs(v[:, 0]) < .24) & (v[:, 1] > .95) & (v[:, 1] < 1.5); STEP = .004; gx, gy = np.meshgrid(np.arange(-.24, .24, STEP), np.arange(.95, 1.5, STEP))
+    z = griddata(v[front][:, :2], v[front][:, 2], (gx, gy), 'linear'); hole = np.isnan(z); z[hole] = griddata(v[front][:, :2], v[front][:, 2], (gx[hole], gy[hole]), 'nearest'); wide, near = (nd.gaussian_filter(z, np.array(k) / STEP, mode='nearest') for k in ((.04, .034), (.012, .012)))
+    at = lambda g: nd.map_coordinates(g, [(v[:, 1] - .95) / STEP, (v[:, 0] + .24) / STEP], order=1, mode='nearest')
+    w = front * np.clip((v[:, 1] - 1.0) / .1, 0, 1) * np.clip((1.47 - v[:, 1]) / .07, 0, 1) * np.clip((.19 - abs(v[:, 0])) / .06, 0, 1); keep = .8 * (1 - np.exp(-((v[:, 1] - 1.29) / .06) ** 2)) # small folds stay, except across the chest
+    out = v.copy(); out[:, 2] += (at(wide) + .006 + (v[:, 2] - at(near)) * keep - v[:, 2]) * w; return out
 
 
 def shirt():
@@ -156,13 +152,24 @@ def shorts():
     return v, f, uv
 
 
+def lay_over(top, f, under, gap=.013):
+    """Hang the tail of the shirt over the shorts, all the way round."""
+    c = np.array([0, .01]); R = lambda v: np.hypot(v[:, 0] - c[0], v[:, 2] - c[1]); an = lambda v: np.arctan2(v[:, 0] - c[0], v[:, 2] - c[1]); NA, NY, Y0, DY = 72, 30, .74, .01
+    cell = lambda v: (((an(v) + np.pi) / (2 * np.pi) * NA).astype(int) % NA, np.clip(((v[:, 1] - Y0) / DY).astype(int), 0, NY - 1)); m = np.zeros((NA, NY)); u = under[under[:, 1] > Y0]; np.maximum.at(m, cell(u), R(u))
+    m = nd.maximum_filter(m, (5, 3), mode=('wrap', 'nearest')); m = nd.gaussian_filter(m, (1.2, 1), mode=('wrap', 'nearest'))
+    low = (top[:, 1] < Y0 + NY * DY) & (abs(top[:, 0]) < .3); r0 = R(top); want = np.where(low, m[cell(top)] + gap, 0); fade = np.clip((Y0 + NY * DY - top[:, 1]) / .06, 0, 1); push = np.maximum(want - r0, 0) * fade
+    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]); e = np.concatenate([e, e[:, ::-1]]); k = np.bincount(e[:, 0], minlength=len(top)).clip(1); p = push
+    for _ in range(12): p = np.maximum(push, .5 * p + .5 * np.bincount(e[:, 0], p[e[:, 1]], len(top)) / k)
+    top[:, 0] += (top[:, 0] - c[0]) / r0 * p; top[:, 2] += (top[:, 2] - c[1]) / r0 * p; print('shirt pushed out by up to', p.max().round(3))
+
+
 def socks():
     V, F, T = [], [], []; n = 0
     vn = normals(A[:NB], tri(S.QUADS[BODYF]))
     for s, sg in (('L', 1), ('R', -1)):
         k, an = JA['shin' + s][1], JA['foot' + s][1]; top = k[1] - .055
-        m = BODYF & (CEN[:, 0] * sg > 0) & (CEN[:, 1] < top) & (CEN[:, 1] > .055) ; f = tri(S.QUADS[m]); use = np.unique(f); r = -np.ones(NB, int); r[use] = np.arange(len(use))
-        v = A[use] + vn[use] * .0045; f = r[f]; v = hem(v, f)
+        m = BODYF & (CEN[:, 0] * sg > 0) & (A[S.QUADS][..., 1].min(1) < top) & (CEN[:, 1] > .055) ; f = tri(S.QUADS[m]); use = np.unique(f); r = -np.ones(NB, int); r[use] = np.arange(len(use))
+        v = A[use] + vn[use] * (.0045 + .005 * np.clip((A[use][:, 1] - top + .07) / .05, 0, 1))[:, None]; f = r[f]; v[:, 1] = np.minimum(v[:, 1], top) # a thicker cuff, cut level
         # shin pad
         t = np.clip((v[:, 1] - an[1]) / (k[1] - an[1]), 0, 1); v[:, 2] += .006 * np.exp(-((t - .5) / .26) ** 2) * np.clip(vn[use][:, 2], 0, 1)
         P = v[f]; ctr = an + ((P[..., 1] - an[1]) / (k[1] - an[1]))[..., None] * (k - an); a = np.arctan2((P[..., 0] - ctr[..., 0]) * sg, P[..., 2] - ctr[..., 2])
@@ -213,8 +220,10 @@ def source():
         q, uv, src = sk[p]; f = tri(q); t = np.concatenate([uv[:, [0, 1, 2]], uv[:, [0, 2, 3]]]); s = np.concatenate([src[:, [0, 1, 2]], src[:, [0, 2, 3]]]); use = np.unique(f); r = -np.ones(NB, int); r[use] = np.arange(len(use))
         out[p] = dict(v=A[use], f=r[f], uv=t, src=s, ref=use)
     kv = out['knees']['v']; s_ = np.where(kv[:, 0] > 0, 1, -1); kx = np.where(s_ > 0, JA['shinL'][1][0], JA['shinR'][1][0]); hx = np.where(s_ > 0, JA['legL'][1][0], JA['legR'][1][0]); ky, hy = JA['shinL'][1][1], JA['legL'][1][1]; t = (kv[:, 1] - ky) / (hy - ky); ax = kx + (hx - kx) * t; az = JA['shinL'][1][2] + (JA['legL'][1][2] - JA['shinL'][1][2]) * t; q = 1 - .1 * np.clip((kv[:, 1] - ky - .1) / .06, 0, 1) # thinner under the shorts
+    q = q * (1 - .1 * np.clip((ky - .035 - kv[:, 1]) / .02, 0, 1)) # and inside the socks
     out['knees']['v'] = np.stack([ax + (kv[:, 0] - ax) * q, kv[:, 1], az + (kv[:, 2] - az) * q], 1)
     for p, fn in (('shirt', shirt), ('shorts', shorts), ('socks', socks), ('boots', boots)): v, f, uv = fn(); out[p] = dict(v=v, f=f, uv=uv)
+    lay_over(out['shirt']['v'], out['shirt']['f'], out['shorts']['v'])
     v, q, u = proxy('eyes_low-poly', A); f = tri(q); t = np.concatenate([u[:, [0, 1, 2]], u[:, [0, 2, 3]]])
     print('eye uv', t.reshape(-1, 2).min(0), t.reshape(-1, 2).max(0)); out['eyes'] = dict(v=v, f=f, uv=t, src=t.copy())
     return out

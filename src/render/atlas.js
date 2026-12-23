@@ -53,12 +53,12 @@ function paintFace(g, box, look) {
   const bald = look.style === 'bald', sc = tinted(PIC.hairline, look.hair, 256, 256); g.globalAlpha = bald ? 0.12 : 0.88; g.drawImage(sc, x, y, w, h); g.globalAlpha = 1;
   if (look.young) for (const k of [-1, 1]) blot(0.498 + k * 0.15, 0.62, 0.1, 0.09, 'rgba(205,70,50,.16)');
   // Brows, hair by hair
-  const n = 150, thick = look.young ? 1.15 : 1, hair = mix(look.hair, '#000000', 0.25);
+  const n = 190, thick = look.young ? 1.05 : 1, hair = mix(look.hair, '#000000', 0.25);
   for (const k of [-1, 1]) {
-    blot(0.498 + k * 0.077, 0.427, 0.05, 0.02, rgba(look.hair, 0.22));
+    blot(0.498 + k * 0.08, 0.412, 0.055, 0.016, rgba(look.hair, 0.4));
     for (let i = 0; i < n; i++) {
       const t = i / n, u = 0.032 + t * 0.09, arch = 0.414 - 0.012 * Math.sin(t * 2.2) + 0.022 * t * t, wide = 0.0105 * thick * (1 - 0.75 * t * t), v = arch + (r() - 0.5) * wide * 1.6;
-      g.strokeStyle = hair; g.globalAlpha = 0.3 + 0.4 * r(); g.lineWidth = Math.max(0.6, w * 0.0021); g.beginPath(); g.moveTo(X(0.498 + k * u), Y(v)); g.lineTo(X(0.498 + k * (u + 0.012 + 0.006 * r())), Y(v - 0.012 * (1 - t * 1.35))); g.stroke();
+      g.strokeStyle = hair; g.globalAlpha = (0.22 + 0.34 * r()) * Math.min(1, 0.35 + t * 5) * Math.min(1, (1 - t) * 3.5); g.lineWidth = Math.max(0.6, w * 0.0019); g.beginPath(); g.moveTo(X(0.498 + k * u), Y(v)); g.lineTo(X(0.498 + k * (u + 0.012 + 0.006 * r())), Y(v - 0.012 * (1 - t * 1.35))); g.stroke();
     }
     g.globalAlpha = 1;
   }
@@ -86,7 +86,7 @@ export function paintAtlas(canvas, info, kit, look) {
   paintSkin(g, box, look); paintFace(g, box, look);
 
   const trim = kit.sleeves !== kit.shirt ? kit.sleeves : kit.shirt2 !== kit.shirt ? kit.shirt2 : mix(kit.shirt, lum(kit.shirt) > 0.5 ? '#000000' : '#ffffff', 0.22);
-  // --- Shirt: a front and a back panel, shoulders at the top.
+  // --- Shirt: a front and a back panel, shoulders at the top. The back is laid out as seen from inside, so its text is drawn mirrored.
   for (const side of ['front', 'back']) {
     const [x, y, w, h] = box(side), cx = x + w / 2;
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
@@ -97,7 +97,7 @@ export function paintAtlas(canvas, info, kit, look) {
     if (plain) { g.fillStyle = lum(kit.shirt) > 0.5 ? 'rgba(0,0,0,.022)' : 'rgba(255,255,255,.03)'; for (let i = 0; i < 14; i++) g.fillRect(x + (i * w) / 14, y, w / 28, h); }
     for (const e of [0, 1]) { g.fillStyle = trim; g.globalAlpha = 0.85; g.fillRect(x + e * w - (e ? w * 0.035 : 0), y + h * 0.3, w * 0.035, h * 0.7); g.globalAlpha = 1; } // side piping
     const ink = kit.number, edge = lum(ink) > 0.5 ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.8)';
-    const text = (t, tx, ty, size, stretch = 1) => { g.font = `900 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(tx, ty); g.scale(stretch, 1); if (!plain) { g.lineJoin = 'round'; g.lineWidth = size * 0.14; g.strokeStyle = edge; g.strokeText(t, 0, 0); } g.fillStyle = ink; g.fillText(t, 0, 0); g.restore(); };
+    const text = (t, tx, ty, size, stretch = 1) => { g.font = `900 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(tx, ty); g.scale(side === 'back' ? -stretch : stretch, 1); if (!plain) { g.lineJoin = 'round'; g.lineWidth = size * 0.14; g.strokeStyle = edge; g.strokeText(t, 0, 0); } g.fillStyle = ink; g.fillText(t, 0, 0); g.restore(); };
     if (side === 'back') {
       let size = h * 0.085; g.font = `900 ${size}px ${FONT}`; const wide = g.measureText(info.shirt).width; if (wide * 1.15 > w * 0.56) size *= (w * 0.56) / (wide * 1.15);
       text(info.shirt, cx, y + h * 0.2, size, 1.15); text(String(info.n), cx, y + h * 0.42, h * 0.33, 1.1);

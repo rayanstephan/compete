@@ -95,6 +95,7 @@ export function makeHair(style, scalp, color, { seed = 1, near = true, scale = 1
         const across = S.curl ? [0, 1, 2].map((k) => (dir[k] * 0.75 + sd[k] * 0.35 * cos(an) + nn[k] * 0.35 * sin(an))) : sd, al = hypot(...across) || 1;
         const l = hypot(cx, cyy, cz) || 1, nr = [0, 1, 2].map((k) => (S.curl ? (sd[k] * cos(an) + nn[k] * sin(an)) * 0.6 + nn[k] * 0.5 : nn[k] * 0.35) + [cx, cyy, cz][k] / l * 0.65), nl = hypot(...nr) || 1;
         const v = (s) => push(x[0] + (across[0] / al) * wd * s, x[1] + (across[1] / al) * wd * s, x[2] + (across[2] / al) * wd * s, nr[0] / nl, nr[1] / nl, nr[2] / nl, -1.0001 - t, ru, s + 0.5, tone);
+        if (S.curl && j > 1 && o[2] - zc > 0.045 * scale && x[1] < o[1] - (0.006 + 0.012 * ru) * scale) break; // no lone hairs down the forehead
         const le = v(-0.5), ri = v(0.5); if (j) I.push(pl, pr, le, pr, ri, le); pl = le; pr = ri;
         // bend: gravity, and hug the head
         const heavy = S.comb === 2 ? 0.5 : S.curl ? 0.16 : 0.1; dir[1] -= heavy * (0.4 + t);
