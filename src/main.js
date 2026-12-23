@@ -1,7 +1,7 @@
 // Starts everything and runs the clock. The parts stay separate:
 //   sim/ rules and physics   render/ drawing   ui/ screens   input/ controls   audio/ sound and commentary   data/ teams
 import * as T from '../vendor/three.js';
-import { createMatch, step, DT } from './sim/index.js';
+import { createMatch, DT } from './sim/index.js';
 import { findTeam, pickKits, pickLineup } from './data/teams.js';
 import { loadStar, saveStar, starPlayer } from './data/peter.js';
 import { MatchView } from './render/view.js';
@@ -10,9 +10,14 @@ import { Input, stopZoom } from './input/input.js';
 import { Sound } from './audio/sound.js';
 import { Commentary } from './audio/commentary.js';
 import { Hud } from './ui/hud.js';
-import * as screens from './ui/menus.js';
+import * as menus from './ui/menus.js';
+import * as onlineScreens from './ui/online.js';
+import { Tags } from './ui/tags.js';
+import { SoloGame } from './net/games.js';
+import { withFriends } from './net/play.js';
 
 const $ = (id) => document.getElementById(id);
+const screens = { ...menus, ...onlineScreens };
 const SAVE = 'compete.match.v1';
 const DEFAULTS = { difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid' };
 
@@ -31,13 +36,14 @@ class App {
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     for (const t of ['pointerup', 'keydown', 'touchend']) addEventListener(t, () => this.sound.unlock(), { capture: true, passive: true });
     addEventListener('keydown', () => { this.keys = true; }, true); addEventListener('pointerdown', () => { this.keys = false; }, true); // move focus for keyboard players only
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
+    document.addEventListener('visibilitychange', () => { if (this.friends) this.friends.hidden(document.hidden); else if (document.hidden) this.pause(); });
+    this.tags = new Tags($('hud'));
   }
 
   async init() {
     this.teams = await Promise.all([findTeam(this.opts.mine), findTeam(this.opts.theirs)]);
     if (!this.teams[0]) this.teams[0] = await findTeam(DEFAULTS.mine); if (!this.teams[1]) this.teams[1] = await findTeam(DEFAULTS.theirs);
-    this.dress(); this.resize(); await this.go('home');
+    this.dress(); this.resize(); await this.go('home'); this.followLink();
     $('loading').remove(); this.prev = performance.now(); if (!new URLSearchParams(location.search).has('still')) requestAnimationFrame((t) => this.frame(t)); document.title = 'ComPete';
   }
 
@@ -55,19 +61,22 @@ class App {
   // --- moving between screens
   async go(name, arg) { this.screen = name; if (name !== 'star') this.room.close = 0; $('menu').className = 'show ' + name; await screens[name](this, $('menu'), arg); if (this.keys) $('menu').querySelector('button.big')?.focus({ preventScroll: true }); }
   play() {
-    this.view?.dispose(); this.view = null;
-    this.lineups = [this.lineup(0), this.lineup(1)]; const kits = pickKits(this.teams[0], this.teams[1]);
-    this.match = createMatch({ format: this.opts.format, difficulty: this.opts.difficulty, half: this.opts.half, seed: (Math.random() * 2 ** 31) | 0, humans: [{ team: 0 }],
-      lineups: this.lineups.map((l) => l.map((p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star }))) });
-    this.view = new MatchView(this.r, { match: this.match, lineups: this.lineups, kits, teams: this.teams, quality: this.quality });
-    this.hud.start(this.teams, kits, (i) => this.infoOf(i)); this.mode = 'match'; this.acc = 0; this.resize();
+    const lineups = [this.lineup(0), this.lineup(1)];
+    const match = createMatch({ format: this.opts.format, difficulty: this.opts.difficulty, half: this.opts.half, seed: (Math.random() * 2 ** 31) | 0, humans: [{ team: 0 }],
+      lineups: lineups.map((l) => l.map((p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star }))) });
+    this.begin({ game: new SoloGame(match), lineups, teams: this.teams, kits: pickKits(this.teams[0], this.teams[1]) });
+  }
+  begin({ game, lineups, teams, kits }) { // any match, alone or with friends
+    this.view?.dispose(); this.game = game; this.match = game.match; this.lineups = lineups; this.sides = [...teams];
+    this.view = new MatchView(this.r, { match: this.match, lineups, kits, teams, quality: this.quality });
+    this.hud.start(teams, kits, (i) => this.infoOf(i)); this.mode = 'match'; this.acc = 0; this.resize();
     $('menu').className = ''; this.input.setActive(true); document.activeElement?.blur(); this.sound.whistle(1);
   }
-  pause() { if (this.mode !== 'match' || this.match.phase === 'full') return; this.mode = 'paused'; this.input.setActive(false); this.sound.quiet(); this.go('pause'); }
+  pause() { if (this.mode !== 'match' || this.match.phase === 'full') return; if (this.game.online) { this.input.setActive(false); return this.go('pause'); } this.mode = 'paused'; this.input.setActive(false); this.sound.quiet(); this.go('pause'); }
   resume() { this.mode = 'match'; $('menu').className = ''; this.input.setActive(true); this.prev = performance.now(); }
-  endMatch() { this.mode = 'result'; this.input.setActive(false); this.hud.hide(); this.go('result'); }
-  quit() { this.leave(); this.go('setup'); }
-  leave() { this.mode = 'menu'; this.view?.dispose(); this.view = null; this.hud.hide(); this.input.setActive(false); this.sound.quiet(); }
+  endMatch() { this.mode = 'result'; this.tags.clear(); this.matchOver?.(); this.input.setActive(false); this.hud.hide(); this.go('result'); }
+  quit() { this.leave(); if (this.friends) this.leaveRoom(); else this.go('setup'); }
+  leave() { this.mode = 'menu'; this.tags.clear(); this.view?.dispose(); this.view = null; this.hud.hide(); this.input.setActive(false); this.sound.quiet(); }
 
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.room.resize(w, h); this.view?.resize(w, h); }
 
@@ -77,14 +86,15 @@ class App {
     if (this.mode === 'match') {
       this.acc = Math.min(this.acc + dt, 0.1);
       while (this.acc >= DT) {
-        this.acc -= DT; this.view.beforeStep(); step(m, [this.input.read()]);
-        if (m.events.length) { evs.push(...m.events); this.view.onEvents(m.events); }
+        this.acc -= DT; this.view.beforeStep(); const ev = this.game.step(this.input.read());
+        if (ev.length) { evs.push(...ev); this.view.onEvents(ev); }
       }
-      const b = m.ball, own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === 0);
+      const b = m.ball, own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === this.game.team);
       this.sound.onEvents(evs); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt); this.hud.update(m, dt); this.sound.level(this.view.joy);
       if (m.phase === 'full' && m.phaseT > 3) this.endMatch();
     }
     this.view.draw(this.mode === 'paused' ? 0 : dt, this.acc / DT);
+    if (this.game.online && this.mode === 'match') { this.watchHost(); this.tags.draw(this); }
   }
   frame(t) {
     requestAnimationFrame((q) => this.frame(q));
@@ -102,5 +112,6 @@ class App {
   }
 }
 
+withFriends(App.prototype);
 const app = new App(); globalThis.compete = app;
 app.init().catch((e) => { console.error(e); const l = $('loading'); if (l) l.textContent = 'ComPete could not start. Check the internet connection, then reload the page.'; });

@@ -4,9 +4,9 @@ import { badge } from './badge.js';
 import { loadIndex, loadLeague, pickLineup, SKINS } from '../data/teams.js';
 import { FORMATIONS } from '../sim/index.js';
 
-const back = (app, to) => h('button.back', { onclick: () => app.go(to), 'aria-label': 'Back' }, '‹');
+export const back = (app, to) => h('button.back', { onclick: () => app.go(to), 'aria-label': 'Back' }, '‹');
 const logo = () => h('h1.logo', { 'aria-label': 'ComPete' }, h('span', 'Com'), h('b', 'Pete'));
-const seg = (label, opts, value, set) => {
+export const seg = (label, opts, value, set) => {
   const row = h('div.seg', { role: 'group', 'aria-label': label });
   const draw = (v) => wipe(row, opts.map(([k, t]) => h('button' + (k === v ? '.on' : ''), { onclick: () => { set(k); draw(k); }, 'aria-pressed': String(k === v) }, t)));
   draw(value); return h('div.field', h('label', label), row);
@@ -16,6 +16,7 @@ export function home(app, el) {
   const s = app.star;
   wipe(el, h('div.homebox', logo(), h('p.tag', `${s.name}, number ${s.number}. Your pitch.`),
     h('button.big', { onclick: () => app.go('setup') }, 'Play'),
+    app.canPlayOnline() && h('button.mid', { onclick: () => app.go('online') }, 'Play with friends'),
     h('button.mid', { onclick: () => app.go('star') }, 'My player'),
     h('div.row', h('button.small', { onclick: () => app.go('help') }, 'Controls'), h('button.small', { onclick: () => app.toggleSound() }, app.sound.on ? 'Sound on' : 'Sound off'), h('button.small', { onclick: () => app.go('credits') }, 'Credits'))));
 }
@@ -32,8 +33,8 @@ export function setup(app, el) {
 }
 
 export async function teams(app, el, side) {
-  const ix = await loadIndex(), grid = h('div.grid'), tabs = h('div.tabs', { role: 'group', 'aria-label': 'League' });
-  const cell = (t) => h('button.club' + (app.teams[side].id === t.id ? '.on' : ''), { onclick: () => { app.setTeam(side, t); app.go('setup'); } }, badge(t, 50), h('span', t.name));
+  const ix = await loadIndex(), room = app.friends?.room, to = room ? 'room' : 'setup', now = room ? app.roomSettings().clubs[side] : app.teams[side].id, grid = h('div.grid'), tabs = h('div.tabs', { role: 'group', 'aria-label': 'League' });
+  const cell = (t) => h('button.club' + (now === t.id ? '.on' : ''), { onclick: () => { if (room) app.setRoom({ club: [side, t.id] }); else app.setTeam(side, t); app.go(to); } }, badge(t, 50), h('span', t.name));
   const show = async (id) => {
     app.tab = id;
     wipe(tabs, [['fav', 'Favourites'], ...ix.leagues.map((l) => [l.id, l.name])].map(([k, n]) => h('button' + (k === id ? '.on' : ''), { onclick: () => show(k) }, n)));
@@ -45,7 +46,7 @@ export async function teams(app, el, side) {
       if (app.tab === id) { wipe(grid, list.map(cell)); grid.scrollTop = 0; }
     } catch { wipe(grid, h('p.note', 'Those teams did not load. Check the internet connection and tap the league again.')); }
   };
-  wipe(el, h('div.panel.wide', h('header', back(app, 'setup'), h('h2', side ? 'Choose who to play' : 'Choose your team')), tabs, grid));
+  wipe(el, h('div.panel.wide', h('header', back(app, to), h('h2', room ? 'Choose a team' : side ? 'Choose who to play' : 'Choose your team')), tabs, grid));
   await show(app.tab ?? 'fav');
 }
 
@@ -114,20 +115,21 @@ export function credits(app, el) {
     h('p', 'ComPete is a free family game. It is not connected to any club, league or player. Faces and badges are made up, and player ratings are our own.'),
     h('p', 'Squads, heights and most kit colours come from Wikipedia contributors, shared under ', a('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'), '. We reformatted them and measured colours from kit drawings. The data files are shared under the same licence.'),
     h('p', '3D drawing uses ', a('https://threejs.org', 'three.js'), ' (MIT licence).'),
-    h('p', 'Your player and settings are saved only on this device. The game collects nothing.'))));
+    h('p', 'Your player and settings are saved only on this device. The game collects nothing. When you play with friends, the game sends your player’s look and your moves through our server to the others in the room. Nothing is kept once the room closes.'))));
 }
 
 export function pause(app, el) {
-  wipe(el, h('div.panel.slim', h('h2', 'Paused'), h('button.big', { onclick: () => app.resume() }, 'Carry on'), h('button.mid', { onclick: () => app.go('help', 'pause') }, 'Controls'), h('button.mid', { onclick: () => { app.toggleSound(); app.go('pause'); } }, app.sound.on ? 'Sound on' : 'Sound off'), h('button.mid', { onclick: () => app.quit() }, 'Leave match')));
+  const live = app.game?.online;
+  wipe(el, h('div.panel.slim', h('h2', app.game?.online ? 'Match menu' : 'Paused'), h('button.big', { onclick: () => app.resume() }, 'Carry on'), h('button.mid', { onclick: () => app.go('help', 'pause') }, 'Controls'), h('button.mid', { onclick: () => { app.toggleSound(); app.go('pause'); } }, app.sound.on ? 'Sound on' : 'Sound off'), h('button.mid', { onclick: () => app.quit() }, live ? 'Leave the room' : 'Leave match'), live && h('p.note', 'The match keeps going while this is open.')));
 }
 
 export function result(app, el) {
-  const m = app.match, [a, b] = app.teams, st = m.stats, tot = st[0].possession + st[1].possession || 1, w = m.score[0] - m.score[1];
+  const m = app.match, [a, b] = app.sides, live = app.game.online, mine = app.game.team, st = m.stats, tot = st[0].possession + st[1].possession || 1, w = m.score[mine] - m.score[1 - mine];
   const line = (l, x, y) => h('tr', h('td', String(x)), h('th', l), h('td', String(y))), pc = Math.round((st[0].possession / tot) * 100);
   const goals = (t) => h('ul', m.scorers.filter((s) => s.team === t).map((s) => h('li', `${app.infoOf(s.by).name} ${s.minute}′${s.own ? ' (own goal)' : ''}`)));
-  wipe(el, h('div.panel.wide.result', h('h2', w > 0 ? 'You win!' : w < 0 ? `${b.name} win` : 'It’s a draw'),
+  wipe(el, h('div.panel.wide.result', h('h2', w > 0 ? 'You win!' : w < 0 ? `${app.sides[1 - mine].name} win` : 'It’s a draw'),
     h('div.score', h('div', badge(a, 60), h('strong', a.name)), h('b', `${m.score[0]} – ${m.score[1]}`), h('div', badge(b, 60), h('strong', b.name))),
     h('div.goals', goals(0), goals(1)),
     h('table.stats', h('tbody', line('Shots', st[0].shots, st[1].shots), line('On target', st[0].onTarget, st[1].onTarget), line('Possession', pc + '%', 100 - pc + '%'), line('Tackles won', st[0].tackles, st[1].tackles), line('Saves', st[0].saves, st[1].saves))),
-    h('div.row.end', h('button.mid', { onclick: () => app.go('setup') }, 'Change teams'), h('button.big', { onclick: () => app.play() }, 'Play again'))));
+    h('div.row.end', live ? h('button.big', { onclick: () => app.toRoom() }, 'Back to the room') : [h('button.mid', { onclick: () => app.go('setup') }, 'Change teams'), h('button.big', { onclick: () => app.play() }, 'Play again')])));
 }

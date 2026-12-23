@@ -9,6 +9,7 @@ import { FORMATIONS } from './formations.js';
 import { levelOf, readBall, runBrains, shapeSpot, steer } from './ai.js';
 import { runKeeper, tryStop } from './keeper.js';
 import { meetBall, orderKick, runAction, startTackle, takeBall } from './actions.js';
+import { attach } from './state.js';
 import { autoSwitch, newController, readController } from './control.js';
 
 /**
@@ -35,7 +36,7 @@ export function createMatch(o) {
   };
   for (const team of [0, 1]) slots.forEach((s, k) => m.players.push(newPlayer(m.players.length, team, s, o.lineups[team][k])));
   for (const c of m.controllers) m.human[c.team] = true;
-  m.useBuffer = (p) => { const c = m.controllers[m.steered[p.i] - 1]; if (c) c.buffer = null; };
+  attach(m);
   kickOff(m, 0);
   return m;
 }
