@@ -1,0 +1,46 @@
+{
+ "updated": "2026-12-23",
+ "favourites": [
+  "real-madrid",
+  "barcelona",
+  "manchester-city",
+  "arsenal",
+  "manchester-united",
+  "paris-saint-germain",
+  "al-nassr",
+  "juventus",
+  "inter-miami"
+ ],
+ "leagues": [
+  {
+   "id": "premier-league",
+   "name": "Premier League",
+   "teams": 20
+  },
+  {
+   "id": "la-liga",
+   "name": "La Liga",
+   "teams": 20
+  },
+  {
+   "id": "serie-a",
+   "name": "Serie A",
+   "teams": 20
+  },
+  {
+   "id": "ligue-1",
+   "name": "Ligue 1",
+   "teams": 18
+  },
+  {
+   "id": "saudi-pro-league",
+   "name": "Saudi Pro League",
+   "teams": 18
+  },
+  {
+   "id": "mls",
+   "name": "Major League Soccer",
+   "teams": 30
+  }
+ ]
+}

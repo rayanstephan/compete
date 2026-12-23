@@ -1,0 +1,120 @@
+import { BALL_R, DT } from './constants.js';
+import { clamp, dist, hyp, lerp, rnd, rndN, segDist } from './util.js';
+import { dirOf, release } from './kicks.js';
+import { firstTo, levelOf } from './ai.js';
+import { movePlayer, turnTo } from './players.js';
+
+// Where and when the ball crosses the keeper's line, if it is coming at goal.
+function incoming(m, p) {
+  const b = m.ball, d = dirOf(m, p.team), P = m.pitch, line = (-d * P.length) / 2;
+  if (b.owner >= 0 || b.vx * d > -5) return null;
+  const plane = clamp(p.x * d, line * d, line * d + 6) * d;
+  for (const s of m.pred) {
+    if ((s.x - plane) * d <= 0.15) {
+      const wide = P.goalW / 2 + 0.7;
+      const k = s.t > 0 ? Math.abs((line - plane) / (b.vx || 1)) : 0; // extra time to the goal line
+      const zGoal = s.z + b.vz * k;
+      if (Math.abs(zGoal) > wide || s.y > P.goalH + 0.5) return null;
+      return s;
+    }
+  }
+  return null;
+}
+
+export function runKeeper(m, p, steered) {
+  const b = m.ball, d = dirOf(m, p.team), P = m.pitch, lv = levelOf(m, p.team);
+  const line = (-d * P.length) / 2;
+  if (p.act?.lock) return;
+
+  if (b.owner === p.i) return holdBall(m, p, lv, steered);
+
+  const shot = incoming(m, p);
+  if (shot) {
+    p.reactT = (p.reactT ?? 0) + DT;
+    if (p.reactT > lv.keeper * (0.75 + (100 - p.r.gk) / 100)) {
+      const dz = shot.z - p.z;
+      if (Math.abs(dz) > 0.75 && shot.t < 0.62) {
+        const speed = clamp(Math.abs(dz) / Math.max(shot.t, 0.12), 2, 6.2 * lv.reach * (0.7 + p.r.gk / 280));
+        p.act = { type: 'dive', t: 0, dur: 0.95, lock: true, dir: Math.sign(dz), high: clamp(shot.y / P.goalH, 0, 1), speed, reach: Math.abs(dz) };
+        p.vx *= 0.2; p.vz = Math.sign(dz) * speed;
+        return;
+      }
+      movePlayer(p, 0, clamp(dz * 3, -1, 1), true, lv.speed);
+    } else movePlayer(p, 0, 0, false);
+    turnTo(p, Math.atan2(b.x - p.x, b.z - p.z));
+    return;
+  }
+  p.reactT = 0;
+
+  // Come and collect a loose ball in the box, or close down someone clean through.
+  const inBox = (q) => (q.x - line) * d < P.boxDepth && Math.abs(q.z) < P.boxHalf;
+  const c = m.players[b.owner];
+  let tx, tz, fast = false;
+  if (!c && inBox(p.chase) && p.chase.t < (firstTo(m, 1 - p.team)?.chase.t ?? 9) - 0.12 && !(b.lastTeam === p.team && b.target >= 0 && b.target !== p.i)) {
+    tx = p.chase.x; tz = p.chase.z; fast = true;
+  } else {
+    const L = hyp(b.x - line, b.z) || 1;
+    let out = clamp(L * 0.15, 0.6, P.offside ? 5 : 3);
+    if (c && c.team !== p.team && L < P.boxDepth * 1.5) {
+      const alone = !m.players.some((q) => q.team === p.team && q !== p && segDist(q, c, { x: line, z: 0 }).d < 1.6 && (q.x - line) * d < (c.x - line) * d);
+      out = alone ? clamp(L * 0.42, 1, 5) : clamp(L * 0.2, 0.8, 3);
+      fast = alone;
+    }
+    tx = line + ((b.x - line) / L) * out; tz = (b.z / L) * out;
+    tz = clamp(tz, -P.goalW / 2, P.goalW / 2);
+  }
+  const dx = tx - p.x, dz = tz - p.z, D = hyp(dx, dz);
+  const k = D < 0.12 ? 0 : Math.min(1, D / 0.9) / D;
+  movePlayer(p, dx * k, dz * k, fast || D > 4, lv.speed);
+  turnTo(p, D > 4 ? Math.atan2(dx, dz) : Math.atan2(b.x - p.x, b.z - p.z));
+}
+
+function holdBall(m, p, lv, steered) {
+  const d = dirOf(m, p.team);
+  p.holdT = (p.holdT ?? 0) + DT;
+  if (!steered) movePlayer(p, p.holdT < 0.8 ? d * 0.4 : 0, 0, false);
+  if (!steered) turnTo(p, Math.atan2(d, 0));
+}
+
+// Try to stop a ball passing close by. Called for every tick of a loose ball.
+export function tryStop(m, p, prev) {
+  const b = m.ball, d = dirOf(m, p.team), P = m.pitch;
+  if (b.owner >= 0 || (b.block === p.i && b.blockT > 0)) return false;
+  const line = (-d * P.length) / 2;
+  const inBox = (b.x - line) * d < P.boxDepth && (b.x - line) * d > -0.1 && Math.abs(b.z) < P.boxHalf;
+  if (!inBox) return false;
+  // Body line: upright from boots to hands, or stretched out in a dive.
+  const dive = p.act?.type === 'dive' ? p.act : null;
+  const s = segDist(p, prev, b), y = lerp(prev.y, b.y, s.t);
+  let gap;
+  if (dive) {
+    const f = clamp(dive.t / 0.3, 0, 1);
+    const hx = p.x, hz = p.z + dive.dir * (0.35 + 0.95 * f);
+    const g = segDist({ x: lerp(prev.x, b.x, s.t), z: lerp(prev.z, b.z, s.t) }, { x: p.x, z: p.z - dive.dir * 0.4 }, { x: hx, z: hz });
+    const bodyY = lerp(0.45, 0.3 + dive.high * 1.75, g.t * f + (1 - f) * 0.4);
+    gap = hyp(g.d, Math.max(0, Math.abs(y - bodyY) - 0.35));
+    if (y < 0.6 && g.t < 0.5) gap = Math.min(gap, g.d + 0.12);
+  } else {
+    if (y > 2.45) return false;
+    gap = Math.max(0, s.d - (y < 0.35 ? 0.05 : 0.2));
+  }
+  if (gap > 0.36) return false;
+  const speed = hyp(b.vx, b.vz), friendly = b.lastTeam === p.team && !b.shot;
+  if (friendly && b.last >= 0 && y < 0.5) return false; // a back pass is played with the feet
+  const hold = speed < 13 || (rnd(m) < clamp(1.35 - speed / 26 + (p.r.gk - 75) / 120 - gap, 0, 0.9) );
+  const wasShot = b.shot;
+  if (wasShot) { m.stats[1 - p.team].onTarget++; m.stats[p.team].saves++; }
+  if (hold) {
+    b.owner = p.i; b.held = true; b.target = -1; b.shot = null; b.last = p.i; b.lastTeam = p.team;
+    p.holdT = 0;
+    m.events.push({ type: 'save', p: p.i, held: true, shot: !!wasShot, power: speed });
+    if (dive) dive.caught = true;
+  } else {
+    // Push it wide, away from goal.
+    const out = dive ? dive.dir : Math.sign(b.z - p.z) || (rnd(m) < 0.5 ? 1 : -1);
+    release(m, p, { vx: d * (2 + rnd(m) * 4), vy: 1.5 + rnd(m) * 2.5, vz: out * (4 + rnd(m) * 5) }, { sx: 0, sy: 0, sz: 0 });
+    b.blockT = 0.5;
+    m.events.push({ type: 'save', p: p.i, held: false, shot: !!wasShot, power: speed });
+  }
+  return true;
+}

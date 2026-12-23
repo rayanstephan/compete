@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ComPete</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="A free browser soccer game. Pick a team and play.">
+<meta name="theme-color" content="#0b1326">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ComPete">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="modulepreload" href="vendor/three.js">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Soccer pitch"></canvas>
+<div id="hud"></div>
+<div id="touch"></div>
+<main id="menu"></main>
+<div id="loading">Warming up…</div>
+<script type="module">
+import('./src/main.js').catch((e) => { console.error(e); document.getElementById('loading').textContent = 'This browser could not start the game. It needs an up-to-date Safari, Chrome, Edge or Firefox.'; });
+</script>
+</body>
+</html>

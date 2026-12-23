@@ -1,0 +1,24 @@
+{
+ "about": "ComPete's own opinion, not taken from any other game. teams: strength of a typical starter. players: overall for stand-outs, by name.",
+ "leagueBase": { "premier-league": 78, "la-liga": 75, "serie-a": 75, "ligue-1": 74, "saudi-pro-league": 69, "mls": 69 },
+ "teams": {
+  "real-madrid": 84, "barcelona": 84, "manchester-city": 84, "arsenal": 84, "paris-saint-germain": 84, "manchester-united": 81, "juventus": 80, "al-nassr": 76, "inter-miami": 74,
+  "liverpool": 83, "chelsea": 82, "tottenham-hotspur": 80, "newcastle-united": 80, "aston-villa": 80, "atletico-madrid": 82, "athletic-bilbao": 79, "villarreal": 79, "real-betis": 78, "real-sociedad": 77,
+  "inter-milan": 83, "napoli": 82, "ac-milan": 81, "roma": 80, "atalanta": 79, "como": 78, "bologna": 78, "lazio": 77, "fiorentina": 77,
+  "monaco": 78, "marseille": 79, "lyon": 77, "lille": 77, "lens": 77, "nice": 76, "strasbourg": 76, "rennes": 76,
+  "al-hilal": 79, "al-ittihad": 77, "al-ahli": 77, "al-qadsiah": 75, "neom": 73,
+  "los-angeles-fc": 72, "vancouver-whitecaps": 72, "san-diego-fc": 71, "columbus-crew": 71, "fc-cincinnati": 71, "philadelphia-union": 71
+ },
+ "players": {
+  "Kylian Mbappé": 92, "Vinícius Júnior": 90, "Jude Bellingham": 90, "Federico Valverde": 89, "Thibaut Courtois": 89, "Rodrygo": 85, "Arda Güler": 86, "Aurélien Tchouaméni": 86, "Trent Alexander-Arnold": 86, "Bernardo Silva": 85, "Éder Militão": 85, "Dean Huijsen": 84,
+  "Lamine Yamal": 92, "Pedri": 90, "Raphinha": 88, "Frenkie de Jong": 87, "Rodri": 88, "Joan García": 86, "Pau Cubarsí": 86, "Jules Koundé": 86, "Dani Olmo": 85, "Gavi": 83, "Fermín López": 85, "Anthony Gordon": 84, "Karim Adeyemi": 82, "Gabriel Jesus": 82,
+  "Erling Haaland": 91, "Gianluigi Donnarumma": 90, "Rúben Dias": 87, "Joško Gvardiol": 86, "Phil Foden": 86, "Rayan Cherki": 86, "Jeremy Doku": 86, "Antoine Semenyo": 85, "Enzo Fernández": 86, "Marc Guéhi": 85, "Elliot Anderson": 84,
+  "Bukayo Saka": 88, "Declan Rice": 89, "Martin Ødegaard": 87, "William Saliba": 88, "Gabriel Magalhães": 88, "David Raya": 88, "Viktor Gyökeres": 86, "Eberechi Eze": 86, "Bruno Guimarães": 87, "Martín Zubimendi": 86, "Jurriën Timber": 86, "Kai Havertz": 84,
+  "Bruno Fernandes": 89, "Bryan Mbeumo": 85, "Matheus Cunha": 85, "Benjamin Šeško": 83, "Amad Diallo": 84, "Marcus Rashford": 84, "Kobbie Mainoo": 82, "Lisandro Martínez": 84, "Matthijs de Ligt": 84, "Senne Lammens": 84,
+  "Ousmane Dembélé": 91, "Vitinha": 91, "Achraf Hakimi": 90, "Khvicha Kvaratskhelia": 89, "Désiré Doué": 88, "João Neves": 88, "Nuno Mendes": 89, "Marquinhos": 87, "Willian Pacho": 87, "Warren Zaïre-Emery": 84, "Fabián Ruiz": 85, "Ferran Torres": 83,
+  "Cristiano Ronaldo": 90, "Sadio Mané": 84, "João Félix": 84, "Kingsley Coman": 83, "Iñigo Martínez": 82, "Mohamed Simakan": 81, "Bento": 80,
+  "Kenan Yıldız": 86, "Gleison Bremer": 86, "Randal Kolo Muani": 82, "Nick Woltemade": 83, "Francisco Conceição": 83, "Guglielmo Vicario": 84, "Khéphren Thuram": 83, "Manuel Locatelli": 82, "Andrea Cambiaso": 82,
+  "Lionel Messi": 91, "Luis Suárez": 80, "Rodrigo De Paul": 83, "Casemiro": 81, "Germán Berterame": 78, "Dayne St. Clair": 80, "Tadeo Allende": 78,
+  "Mohamed Salah": 87, "Virgil van Dijk": 87, "Florian Wirtz": 87, "Alexander Isak": 87, "Cole Palmer": 87, "Harry Kane": 91, "Lautaro Martínez": 88, "Alessandro Bastoni": 87, "Nicolò Barella": 87, "Julián Alvarez": 88, "Jan Oblak": 86, "Rafael Leão": 85, "Christian Pulisic": 84, "Kevin De Bruyne": 85, "Scott McTominay": 86, "Son Heung-min": 84, "Karim Benzema": 84, "Riyad Mahrez": 83, "Ivan Toney": 83, "Theo Hernandez": 83, "Nico Williams": 87
+ }
+}
