@@ -1,21 +1,26 @@
-import { DT } from './constants.js';
+import { ARCADE, DT, HELP, REF } from './constants.js';
 import { clamp, dist, hyp, rnd, segDist, wrap } from './util.js';
+import { solveKick } from './ball.js';
 import { dirOf, doClear, doPass, doShot, release } from './kicks.js';
 import { levelOf } from './ai.js';
+import { callOffside, foul, isOffside } from './rules.js';
+
+const NO_SPIN = { sx: 0, sy: 0, sz: 0 };
 
 // ---- Starting an action -------------------------------------------------------------------
 
 // Queue a kick. The ball leaves the foot a moment later, at `hit`, so the swing can be seen.
 export function orderKick(m, p, o) {
-  if (o.type === 'skill') return startSkill(m, p, o.x, o.z);
+  if (o.type === 'skill') return startSkill(m, p, o);
   if (p.act && p.act.type !== 'skill') return;
   const hands = m.ball.held;
   const hit = o.first ? 0.04 : { shot: 0.13, pass: 0.07, clear: 0.12 }[o.type];
-  p.act = { type: hands ? 'throw' : o.type, t: 0, dur: hit + (o.type === 'shot' ? 0.42 : 0.26), hit: hands ? 0.18 : hit, order: o, power: o.power ?? 0.4 };
+  p.act = { type: hands ? 'throw' : o.type, t: 0, dur: hit + (o.type === 'shot' ? 0.42 : 0.26), hit: hands ? 0.18 : hit, order: o, power: o.power ?? 0.4, late: 0 };
 }
 
 export function startTackle(m, p, slide) {
   if (p.act || p.tackleCd > 0) return;
+  if (m.arcade && slide) return startSmash(m, p);
   const b = m.ball, dx = b.x + b.vx * 0.12 - p.x, dz = b.z + b.vz * 0.12 - p.z, L = hyp(dx, dz) || 1;
   // Lunge at the ball if it is near, otherwise go the way we are facing.
   const near = L < (slide ? 5 : 3);
@@ -26,19 +31,51 @@ export function startTackle(m, p, slide) {
   p.tackleCd = slide ? 1.5 : 0.75;
 }
 
-export function startSkill(m, p, x, z) {
-  if (p.act || p.skillCd > 0 || m.ball.owner !== p.i || m.ball.held || m.phase !== 'play') return;
-  const L = hyp(x, z);
-  const a = L > 0.3 ? Math.atan2(x, z) : p.face;
-  const rel = wrap(a - p.face), sp = hyp(p.vx, p.vz);
-  const kind = Math.abs(rel) < 0.7 ? 'stepover' : Math.abs(rel) < 2.1 ? 'cut' : 'roulette';
-  const v = kind === 'stepover' ? Math.max(sp + 1.6, 6.6) : kind === 'cut' ? Math.max(sp * 0.9, 5.8) : 4.8;
-  const agile = 0.85 + p.r.dri / 500;
-  p.act = { type: 'skill', kind, t: 0, dur: kind === 'roulette' ? 0.5 : 0.36, a, v: v * agile, from: p.face, side: Math.sign(rel) || (rnd(m) < 0.5 ? 1 : -1) };
-  p.guard = kind === 'roulette' ? 0.65 : 0.5;
-  p.skillCd = 1.15;
-  p.stamina = Math.max(0, p.stamina - 0.05);
+// Arcade: a shoulder charge that sends anyone in the way flying.
+function startSmash(m, p) {
+  let best = null, bd = 5;
+  for (const q of m.players) {
+    if (q.team === p.team || q.gk || q.act?.type === 'flung' || q.safe > 0) continue;
+    const g = dist(p, q) - (m.ball.owner === q.i ? 1.5 : 0) + (Math.cos(wrap(Math.atan2(q.x - p.x, q.z - p.z) - p.face)) < 0 ? 1.5 : 0);
+    if (g < bd) { bd = g; best = q; }
+  }
+  const a = best ? Math.atan2(best.x + best.vx * 0.14 - p.x, best.z + best.vz * 0.14 - p.z) : p.face;
+  p.vx = Math.sin(a) * ARCADE.smashSpeed; p.vz = Math.cos(a) * ARCADE.smashSpeed; p.face = a;
+  p.act = { type: 'smash', t: 0, dur: 0.48, lock: true, tried: false };
+  p.tackleCd = 1.3; p.stamina = Math.max(0, p.stamina - (p.hot ? 0 : 0.18));
+}
+
+// Skill moves. The stick picks one: forward step-over, sideways cut (elastico at a sprint), back roulette.
+// 'rainbow' flicks the ball over the defender, 'fake' is a dummy shot.
+export function startSkill(m, p, { x, z, kind = null }) {
+  const chain = kind === 'rainbow' && p.act?.type === 'skill' && p.act.kind !== 'rainbow' && p.act.t < 0.34;
+  if ((p.act && !chain) || (p.skillCd > 0 && !chain) || m.ball.owner !== p.i || m.ball.held || m.phase !== 'play') return;
+  const L = hyp(x, z), sp = hyp(p.vx, p.vz);
+  let a = L > 0.3 ? Math.atan2(x, z) : p.face;
+  const rel = wrap(a - p.face), agile = 0.85 + p.r.dri / 500, fast = m.arcade ? 1.35 : 1;
+  kind ??= Math.abs(rel) < 0.7 ? 'stepover' : Math.abs(rel) < 2.1 ? (sp > 6 * fast ? 'elastico' : 'cut') : 'roulette';
+  if (kind === 'fake') a = L > 0.3 && Math.abs(rel) > 0.4 ? a : p.face + (rnd(m) < 0.5 ? 1 : -1) * 1.1;
+  if (kind === 'elastico') a = p.face + Math.sign(rel) * 0.95;
+  const v = { stepover: Math.max(sp + 1.6, 6.6 * fast), cut: Math.max(sp * 0.9, 5.8 * fast), elastico: Math.max(sp, 6.8), roulette: 4.8 * fast, fake: 5.4 * fast, rainbow: Math.max(sp, 5.5) }[kind];
+  p.act = { type: 'skill', kind, t: 0, dur: { roulette: 0.5, rainbow: 0.5 }[kind] ?? 0.36, a, v: v * agile, from: p.face, side: Math.sign(wrap(a - p.face)) || (rnd(m) < 0.5 ? 1 : -1) };
+  p.guard = { roulette: 0.65, fake: 0.45, rainbow: 0.3 }[kind] ?? 0.5;
+  p.skillCd = 1.1;
+  if (!p.arcade) p.stamina = Math.max(0, p.stamina - 0.05);
   m.events.push({ type: 'skill', p: p.i, kind });
+  // Defenders close in front may buy it and be left standing.
+  for (const q of m.players) {
+    if (q.team === p.team || q.gk || m.steered[q.i] || q.stun > 0 || q.act?.lock) continue;
+    const g = dist(q, p);
+    if (g > 2.9 || Math.cos(wrap(Math.atan2(q.x - p.x, q.z - p.z) - p.face)) < -0.2) continue;
+    if (rnd(m) < levelOf(m, q.team).bite * (0.6 + p.r.dri / 230) * (kind === 'fake' || kind === 'elastico' ? 1.15 : 1)) { q.stun = 0.35 + rnd(m) * 0.3; q.tackleCd = Math.max(q.tackleCd, 0.75); }
+  }
+  if (kind === 'rainbow') {
+    const dx = Math.sin(a), dz = Math.cos(a), T = 1.05, far = clamp(hyp(p.vx, p.vz) * T + 0.9, 5, 9.5);
+    m.ball.y = Math.max(m.ball.y, 0.3);
+    const P = m.pitch, tx = clamp(p.x + dx * far, -P.length / 2 + 1, P.length / 2 - 1), tz = clamp(p.z + dz * far, -P.width / 2 + 1, P.width / 2 - 1);
+    release(m, p, solveKick(m.ball, { x: tx, y: 0.9, z: tz }, T, NO_SPIN), NO_SPIN, p.i);
+    m.ball.blockT = 0.75; p.guard = 0.3;
+  }
 }
 
 // ---- Carrying it on, every tick -------------------------------------------------------------
@@ -48,16 +85,23 @@ export function runAction(m, p) {
   if (!a) return;
   a.t += DT;
   if (a.order && a.t >= a.hit) {
-    const o = a.order;
-    a.order = null;
-    if (m.ball.owner === p.i) kick(m, p, o);
+    if (m.ball.owner === p.i && !m.ball.held && dist(m.ball, p) > 1.15 && a.late < 0.3) { a.t -= DT; a.late += DT; } // stretch for a ball that has run ahead
+    else {
+      const o = a.order;
+      a.order = null;
+      if (m.ball.owner === p.i) kick(m, p, o);
+    }
   }
   if (a.type === 'tackle' || a.type === 'slide') {
     const f = a.type === 'slide' ? 0.975 : 0.95;
     p.vx *= a.t > (a.type === 'slide' ? 0.45 : 0.22) ? f - 0.06 : f;
     p.vz *= a.t > (a.type === 'slide' ? 0.45 : 0.22) ? f - 0.06 : f;
     contest(m, p, a);
-  } else if (a.type === 'down') { p.vx *= 0.9; p.vz *= 0.9; }
+  } else if (a.type === 'smash') {
+    if (a.t > 0.28) { p.vx *= 0.9; p.vz *= 0.9; }
+    smash(m, p, a);
+  } else if (a.type === 'down' || a.type === 'overhead') { p.vx *= 0.9; p.vz *= 0.9; }
+  else if (a.type === 'flung') { const k = a.t < 0.45 ? 0.975 : 0.88; p.vx *= k; p.vz *= k; }
   else if (a.type === 'dive') { p.vx *= 0.95; if (a.t > 0.42) p.vz *= 0.86; }
   else if (a.type === 'skill') {
     const w = 0.28;
@@ -67,27 +111,47 @@ export function runAction(m, p) {
 }
 
 function kick(m, p, o) {
-  const setPiece = m.phase === 'set' ? m.restart.type : null;
+  const r = m.phase === 'set' ? m.restart : null, setPiece = r?.type ?? null;
   if (m.phase === 'set') { m.phase = 'play'; m.restart = null; }
-  if (o.type === 'shot') doShot(m, p, o);
+  if (setPiece === 'throw' || setPiece === 'kickin') m.ball.z = Math.sign(m.ball.z) * Math.min(Math.abs(m.ball.z), m.pitch.width / 2 - 0.05); // in play as soon as it is taken
+  m.freeKick = ['throw', 'corner', 'goalkick', 'kickin', 'kickoff'].includes(setPiece); // no offside from these
+  m.restartWall = r?.shot ? r.wall : 0;
+  if (o.type === 'shot') doShot(m, p, { ...o, setPiece });
   else if (o.type === 'clear') doClear(m, p);
   else doPass(m, p, { ...o, setPiece });
+  m.freeKick = false;
+  if (setPiece === 'penalty' && o.type === 'shot') {
+    // The keeper has to guess.
+    const k = m.players.find((q) => q.gk && q.team !== p.team), lv = levelOf(m, k.team), way = Math.sign(m.ball.vz) || 1;
+    const right = rnd(m) < 0.42 + lv.lead * 0.16, dir = right ? way : -way;
+    k.act = { type: 'dive', t: 0, dur: 0.95, lock: true, dir, high: rnd(m) * 0.8, speed: 4.4 * lv.reach, reach: 2 };
+    k.vx = 0; k.vz = dir * 4.4 * lv.reach;
+  }
 }
 
 function contest(m, p, a) {
   const b = m.ball, slide = a.type === 'slide';
   if (a.tried || b.held || m.phase !== 'play' || a.t < 0.05 || a.t > (slide ? 0.55 : 0.3)) return;
   const foot = { x: p.x + Math.sin(p.face) * (slide ? 0.8 : 0.45), z: p.z + Math.cos(p.face) * (slide ? 0.8 : 0.45) };
-  if (segDist(b, p, foot).d > (slide ? 0.62 : 0.6) || b.y > 0.9) return;
-  a.tried = true;
   const c = m.players[b.owner];
+  // Reaching the legs before the ball counts as an attempt too, and a clumsy one.
+  const ball = segDist(b, p, foot).d <= (slide ? 0.62 : 0.6) && b.y <= 0.9;
+  const legs = !ball && c && c.team !== p.team && segDist(c, p, foot).d < 0.38;
+  if (!ball && !legs) return;
+  a.tried = true;
   if (c && c.team === p.team) return;
   if (c) {
     const lv = levelOf(m, p.team), human = m.steered[p.i];
     const behind = Math.cos(wrap(Math.atan2(p.x - c.x, p.z - c.z) - c.face)) < -0.5;
-    let chance = 0.66 + (p.r.def - c.r.dri) / 170 + (human ? 0.16 : lv.win) - (behind ? 0.18 : 0) + (slide ? 0.1 : 0);
+    let chance = 0.68 + (p.r.def - c.r.dri) / 170 + (human ? 0.16 : lv.win) - (behind ? 0.2 : 0) + (slide ? 0.1 : 0) - (legs ? 0.35 : 0);
     if (c.guard > 0) chance *= 0.25;
-    if (rnd(m) > clamp(chance, 0.08, 0.95)) { p.tackleCd = 1.1; return; }
+    if (c.act?.type === 'overhead') chance = 0;
+    if (rnd(m) > clamp(chance, 0.05, 0.95)) {
+      p.tackleCd = 1.1;
+      const risk = m.arcade ? 0 : (slide ? REF.slide : REF.stand) * (behind ? REF.behind : 1) * (human ? 0.85 : 1);
+      if (rnd(m) < risk) foul(m, p, c, { slide, behind });
+      return;
+    }
     c.act = { type: 'down', t: 0, dur: slide ? 0.95 : 0.5, lock: true, fall: slide };
     c.vx = c.vx * 0.5 + p.vx * 0.2; c.vz = c.vz * 0.5 + p.vz * 0.2;
     m.stats[p.team].tackles++;
@@ -95,8 +159,31 @@ function contest(m, p, a) {
   }
   const v = slide ? 6 : 3.4;
   const j = (rnd(m) - 0.5) * 0.9;
-  release(m, p, { vx: Math.sin(p.face + j) * v, vy: 0.6, vz: Math.cos(p.face + j) * v }, { sx: 0, sy: 0, sz: 0 });
+  release(m, p, { vx: Math.sin(p.face + j) * v, vy: 0.6, vz: Math.cos(p.face + j) * v }, NO_SPIN);
   b.blockT = slide ? 0.3 : 0.12;
+}
+
+function smash(m, p, a) {
+  if (a.t > 0.36 || m.phase !== 'play') return;
+  const b = m.ball;
+  for (const q of m.players) {
+    if (q.team === p.team || q.gk || q.safe > 0 || q.act?.type === 'flung' || dist(p, q) > ARCADE.smashReach) continue;
+    const had = b.owner === q.i, dx = Math.sin(p.face), dz = Math.cos(p.face);
+    if (had) {
+      // The ball squirts out in front of the tackler.
+      const j = (rnd(m) - 0.5) * 0.8;
+      release(m, p, { vx: Math.sin(p.face + j) * 7, vy: 2, vz: Math.cos(p.face + j) * 7 }, NO_SPIN);
+      b.blockT = 0.2; m.stats[p.team].tackles++;
+    }
+    q.act = { type: 'flung', t: 0, dur: ARCADE.floor + 0.35, lock: true, a: p.face, spin: rnd(m) < 0.5 ? 1 : -1 };
+    q.vx = dx * ARCADE.throwBack; q.vz = dz * ARCADE.throwBack; q.face = wrap(p.face + Math.PI); q.guard = 0; q.stun = 0;
+    q.safe = ARCADE.floor + 0.35 + ARCADE.safe;
+    p.vx *= 0.55; p.vz *= 0.55; a.t = Math.max(a.t, 0.3);
+    m.events.push({ type: 'smash', p: p.i, on: q.i, ball: had });
+    return;
+  }
+  // Nobody there, but the ball is: take it along.
+  if (!a.tried && b.owner < 0 && dist(p, b) < 0.8 && b.y < 1) { a.tried = true; takeBall(m, p); }
 }
 
 // ---- Meeting a loose ball ---------------------------------------------------------------------
@@ -105,10 +192,11 @@ export function meetBall(m, prev, buffered) {
   const b = m.ball;
   let who = null, bd = 9;
   for (const p of m.players) {
-    if (b.block === p.i && b.blockT > 0) continue;
     if (p.act?.lock || (p.act && p.act.type !== 'skill' && p.act.t < 0.2)) continue;
-    if (p.gk && !(b.lastTeam === p.team && !b.shot) ) continue; // keepers use their hands, see keeper.js
     const s = segDist(p, prev, b);
+    if (m.arcade && !p.gk && !(b.shot && b.shot.team !== p.team) && canFly(m, p, s.d, buffered)) return overhead(m, p, buffered(p));
+    if (b.block === p.i && b.blockT > 0) continue;
+    if (p.gk && !(b.lastTeam === p.team && !b.shot) ) continue; // keepers use their hands, see keeper.js
     const reach = b.shot ? 0.42 : b.target === p.i ? 0.95 : 0.74;
     if (s.d < reach && s.d < bd) { bd = s.d; who = p; }
   }
@@ -119,11 +207,15 @@ export function meetBall(m, prev, buffered) {
 
   if (b.shot && b.shot.team !== p.team) {
     if (b.y > 1.9) return;
+    m.flag = null;
+    if (b.hot === 2) { p.act = { type: 'flung', t: 0, dur: 1.2, lock: true, a: Math.atan2(b.vx, b.vz), spin: 1 }; p.vx = b.vx * 0.2; p.vz = b.vz * 0.2; p.safe = 3; }
     b.vx *= -0.15 - rnd(m) * 0.25; b.vz = b.vz * 0.3 + (rnd(m) - 0.5) * 7; b.vy = 1 + rnd(m) * 3;
-    b.shot = null; b.last = p.i; b.lastTeam = p.team; b.block = p.i; b.blockT = 0.2; b.target = -1; m.predT = 0;
+    b.shot = null; b.last = p.i; b.lastTeam = p.team; b.block = p.i; b.blockT = 0.2; b.target = -1; b.hot = 0; m.predT = 0;
     m.events.push({ type: 'block', p: p.i });
     return;
   }
+  if (isOffside(m, p)) return callOffside(m, p);
+  m.flag = null;
   if (b.y > 1.25) {
     // In the air: head it.
     const L = hyp((d * P.length) / 2 - p.x, p.z);
@@ -133,33 +225,59 @@ export function meetBall(m, prev, buffered) {
       doShot(m, p, { power: want?.power ?? 0.35 + rnd(m) * 0.35, aimZ: want?.aimZ ?? (rnd(m) - 0.5) * 2, header: true, err: human ? 1 : lv.err });
       setAct(); m.useBuffer(p);
     } else if (!human && (p.x * d < -P.length * 0.22)) {
-      release(m, p, { vx: d * (7 + rnd(m) * 4), vy: 4, vz: (rnd(m) - 0.5) * 8 }, { sx: 0, sy: 0, sz: 0 });
+      release(m, p, { vx: d * (7 + rnd(m) * 4), vy: 4, vz: (rnd(m) - 0.5) * 8 }, NO_SPIN);
       setAct(); m.events.push({ type: 'clear', p: p.i, header: true });
     } else {
       // Cushion it down in front.
-      release(m, p, { vx: p.vx + Math.sin(p.face) * 1.6, vy: -0.5, vz: p.vz + Math.cos(p.face) * 1.6 }, { sx: 0, sy: 0, sz: 0 });
+      release(m, p, { vx: p.vx + Math.sin(p.face) * 1.6, vy: -0.5, vz: p.vz + Math.cos(p.face) * 1.6 }, NO_SPIN);
       b.target = p.i; b.blockT = 0.12; setAct();
     }
     return;
   }
-  // First touch. Hard passes and poor technique make the ball run away.
-  const cap = 13 + p.r.dri * 0.12 + (human ? 4 : 0) + (b.target === p.i ? 3 : 0);
-  if (rel > cap && rnd(m) < (rel - cap) / 9) {
-    b.vx = b.vx * 0.3 + p.vx * 0.5; b.vz = b.vz * 0.3 + p.vz * 0.5; b.vy = 0.8;
-    b.last = p.i; b.lastTeam = p.team; b.block = p.i; b.blockT = 0.22; b.target = -1; m.predT = 0;
-    m.events.push({ type: 'miscontrol', p: p.i });
-    return;
-  }
+  // First touch. A hard pass, a sprint or poor technique all make the ball run further away.
+  const pace = hyp(p.vx, p.vz), help = human ? HELP[m.difficulty].touch : m.human[p.team] ? 0.8 : 0.6 + lv.err * 0.3;
+  const err = (0.15 + 0.06 * Math.max(0, rel - 7) + 0.05 * pace) * (1.65 - p.r.dri / 100) * (0.5 + rnd(m) * 0.8) * help * (m.arcade ? 0.4 : 1) * (b.target === p.i ? 1 : 1.25);
+  const vx = b.vx, vz = b.vz;
   takeBall(m, p);
-  b.vx = p.vx + rvx * 0.18; b.vz = p.vz + rvz * 0.18; b.vy = Math.min(0, b.vy * 0.2);
-  if (want) { m.useBuffer(p); p.act = null; orderKick(m, p, { ...want, first: true }); }
+  if (want) { b.vx = p.vx + rvx * 0.15; b.vz = p.vz + rvz * 0.15; m.useBuffer(p); p.act = null; orderKick(m, p, { ...want, first: true }); return; }
+  // It goes the way the player wants to run, plus some of the way it was already going.
+  const L = hyp(vx, vz) || 1, own = hyp(p.wx, p.wz) > 0.3, turn = (rnd(m) - 0.5) * err * 0.9;
+  let ux = (own ? p.wx : Math.sin(p.face)) + (vx / L) * err * 0.35, uz = (own ? p.wz : Math.cos(p.face)) + (vz / L) * err * 0.35;
+  const U = hyp(ux, uz) || 1, cs = Math.cos(turn), sn = Math.sin(turn);
+  [ux, uz] = [(ux * cs - uz * sn) / U, (ux * sn + uz * cs) / U];
+  const T = 0.34 + err * 0.16;
+  Object.assign(b, { tT: T, tt: 0, ux, uz, tv: p.vx * ux + p.vz * uz, lead: clamp(err, 0.1, 1.9) });
+  b.fix = (0.48 - (b.x - p.x) * ux - (b.z - p.z) * uz) / T; b.slip = -((b.x - p.x) * uz - (b.z - p.z) * ux) / T; b.vy = Math.min(0, b.vy * 0.2);
+  if (err > 1.25) m.events.push({ type: 'miscontrol', p: p.i });
+}
+
+// ---- Arcade: overhead kicks ---------------------------------------------------------------------
+
+function canFly(m, p, gap, buffered) {
+  const b = m.ball, d = dirOf(m, p.team), L = hyp((d * m.pitch.length) / 2 - p.x, p.z);
+  if (b.lastTeam !== p.team || b.y < 0.75 || b.y > 3.4 || b.freeT < 0.3 || gap > (m.steered[p.i] ? 1.7 : 1)) return false;
+  if (m.steered[p.i]) return buffered(p)?.type === 'shot' && L < m.pitch.length * 0.6;
+  return L < 15 && b.target === p.i && rnd(m) < 0.3;
+}
+
+function overhead(m, p, want) {
+  const d = dirOf(m, p.team), lv = levelOf(m, p.team);
+  takeBall(m, p);
+  p.act = { type: 'overhead', t: 0, dur: ARCADE.hang + 0.75, hit: ARCADE.hang, lock: true, late: 9,
+    order: { type: 'shot', over: true, power: 0.8, aimZ: want?.aimZ ?? (want ? null : (rnd(m) < 0.5 ? -1 : 1) * 0.8), err: want ? HELP[m.difficulty].shot * 0.8 : lv.err * 0.9 } };
+  // Back to goal, of course.
+  p.face = wrap(Math.atan2((d * m.pitch.length) / 2 - p.x, -p.z) + Math.PI);
+  p.safe = Math.max(p.safe, 1.2); p.guard = 1;
+  if (want) m.useBuffer(p);
+  m.events.push({ type: 'overhead', p: p.i });
 }
 
 export function takeBall(m, p) {
   const b = m.ball, was = m.players[b.last];
   if (was && was.team !== p.team) m.assist = -1;
   else if (was && was !== p) m.assist = was.i;
-  b.owner = p.i; b.last = p.i; b.lastTeam = p.team; b.target = -1; b.shot = null; b.held = false;
+  if (!was || was.team !== p.team) m.flag = null;
+  b.owner = p.i; b.last = p.i; b.lastTeam = p.team; b.target = -1; b.shot = null; b.held = false; b.hot = 0; b.tT = 0;
   p.thinkT = 0.25 + rnd(m) * 0.35; p.dirX = Math.sin(p.face); p.dirZ = Math.cos(p.face); p.runT = 0;
   if (p.gk) p.holdT = 0;
   m.events.push({ type: 'control', p: p.i });

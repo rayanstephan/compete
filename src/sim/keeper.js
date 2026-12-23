@@ -33,8 +33,8 @@ export function runKeeper(m, p, steered) {
     p.reactT = (p.reactT ?? 0) + DT;
     if (p.reactT > lv.keeper * (0.75 + (100 - p.r.gk) / 100)) {
       const dz = shot.z - p.z;
-      if (Math.abs(dz) > 0.75 && shot.t < 0.62) {
-        const speed = clamp(Math.abs(dz) / Math.max(shot.t, 0.12), 2, 6.2 * lv.reach * (0.7 + p.r.gk / 280));
+      if (Math.abs(dz) > 0.75 && shot.t < (P.goalW > 7 ? 0.75 : 0.62)) {
+        const speed = clamp(Math.abs(dz) / Math.max(shot.t, 0.12), 2, 6.2 * lv.reach * (0.7 + p.r.gk / 280) * (m.arcade ? 1.55 : P.goalW > 7 ? 1.35 : 1));
         p.act = { type: 'dive', t: 0, dur: 0.95, lock: true, dir: Math.sign(dz), high: clamp(shot.y / P.goalH, 0, 1), speed, reach: Math.abs(dz) };
         p.vx *= 0.2; p.vz = Math.sign(dz) * speed;
         return;
@@ -98,13 +98,16 @@ export function tryStop(m, p, prev) {
     if (y > 2.45) return false;
     gap = Math.max(0, s.d - (y < 0.35 ? 0.05 : 0.2));
   }
-  if (gap > 0.36) return false;
-  const speed = hyp(b.vx, b.vz), friendly = b.lastTeam === p.team && !b.shot;
+  const speed = hyp(b.vx, b.vz);
+  if (gap > (b.hot === 2 ? 0.27 : 0.36)) return false;
+  const friendly = b.lastTeam === p.team && !b.shot;
   if (friendly && b.last >= 0 && y < 0.5) return false; // a back pass is played with the feet
-  const hold = speed < 13 || (rnd(m) < clamp(1.35 - speed / 26 + (p.r.gk - 75) / 120 - gap, 0, 0.9) );
+  const hold = speed < (m.arcade ? 18 : 13) || b.hot !== 2 && (rnd(m) < clamp(1.35 - speed / 26 + (p.r.gk - 75) / 120 - gap - (dive ? 0.25 : 0), 0, 0.9) );
   const wasShot = b.shot;
+  if (b.hot === 2 && !dive) { p.act = { type: 'flung', t: 0, dur: 1.1, lock: true, a: Math.atan2(b.vx, b.vz), spin: 1 }; p.vx = b.vx * 0.12; p.vz = b.vz * 0.12; }
   if (wasShot) { m.stats[1 - p.team].onTarget++; m.stats[p.team].saves++; }
   if (hold) {
+    m.flag = null; b.hot = 0;
     b.owner = p.i; b.held = true; b.target = -1; b.shot = null; b.last = p.i; b.lastTeam = p.team;
     p.holdT = 0;
     m.events.push({ type: 'save', p: p.i, held: true, shot: !!wasShot, power: speed });
