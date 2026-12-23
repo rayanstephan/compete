@@ -1,0 +1,17 @@
+{
+  // Online play server for Cloudflare (free plan). It sits at the top of the repository so that importing
+  // the repository in Cloudflare needs no settings. See server/README.md.
+  "name": "compete",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "vars": {
+    // Pages allowed to use the server, separated by spaces.
+    "ORIGINS": "https://rayanstephan.github.io"
+  },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  // Cloudflare also builds a separate test copy of every branch, and fails if this block is missing.
+  // The copies list no ORIGINS, so no page can play through them.
+  "previews": { "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] } },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}

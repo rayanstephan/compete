@@ -1,0 +1,42 @@
+// Room settings and players' looks, checked before use: they arrive from other devices.
+import { SKINS, findTeam, pickKits, pickLineup } from '../data/teams.js';
+import { DEFAULT_STAR, starPlayer } from '../data/peter.js';
+import { createMatch, FORMATS, DIFFICULTY } from '../sim/index.js';
+import { NICKS } from './protocol.js';
+
+export const HALVES = [60, 120, 240];
+const HEX = /^#[0-9a-f]{6}$/i, STYLES = ['curlytop', 'curly', 'short', 'fade', 'buzz', 'afro', 'long', 'bun', 'braids', 'bald'];
+const from = (v, list, other) => (list.includes(v) ? v : other), whole = (v, a, b, other) => (Number.isInteger(v) && v >= a && v <= b ? v : other), colour = (v, other) => (HEX.test(v) ? v : other);
+
+export const cleanSettings = (s) => ({
+  format: from(s?.format, Object.keys(FORMATS).map(Number), 5), half: from(s?.half, HALVES, 120), difficulty: from(s?.difficulty, Object.keys(DIFFICULTY), 'easy'),
+  clubs: [0, 1].map((i) => String(s?.clubs?.[i] ?? '')),
+});
+// How many people fit on one side: everyone but the goalkeeper.
+export const room = (format) => Math.min(4, FORMATS[format].n - 1);
+
+// Your own player as the others will see them: a number, a height and picks from the look screen. No name.
+export const packStar = (s) => ({ n: s.number, h: s.height, f: s.foot, b: s.boots, skin: s.look.skin, hair: s.look.hair, style: s.look.style, eyes: s.look.eyes });
+export function unpackStar(me, person) {
+  const d = DEFAULT_STAR, name = NICKS[person.nick] ?? 'Player';
+  const s = starPlayer({ name, number: whole(me?.n, 1, 99, d.number), height: whole(me?.h, 130, 200, d.height), foot: from(me?.f, ['L', 'R'], 'R'), boots: colour(me?.b, d.boots),
+    look: { ...d.look, skin: colour(me?.skin, SKINS[3]), hair: colour(me?.hair, d.look.hair), eyes: colour(me?.eyes, d.look.eyes), style: from(me?.style, STYLES, d.look.style) } });
+  return { ...s, id: 'star-' + person.id };
+}
+
+// What the host sends at kick-off. Every device builds the same two sides from it.
+export const makeGo = (settings, people) => ({ ...cleanSettings(settings), seed: Math.floor(Math.random() * 2 ** 31), stars: people.map((p) => ({ id: p.id, nick: p.nick, side: p.side, me: p.me })) });
+
+export async function buildMatch(go) {
+  const s = cleanSettings(go), teams = await Promise.all(s.clubs.map(findTeam));
+  if (!teams[0] || !teams[1]) throw new Error('Unknown team');
+  const lineups = teams.map((t, side) => {
+    const stars = (Array.isArray(go.stars) ? go.stars : []).filter((p) => p.side === side).slice(0, room(s.format)).map((p) => unpackStar(p.me, p));
+    const line = pickLineup(t, s.format, stars[0] ?? null); // the first takes the wing, the rest fill in from the front
+    for (const x of stars.slice(1)) { let at = line.length - 1; while (at > 0 && line[at].star) at--; line[at] = x; }
+    return line;
+  });
+  const match = createMatch({ format: s.format, difficulty: s.difficulty, half: s.half, seed: whole(go.seed, 0, 2 ** 31, 1), humans: [],
+    lineups: lineups.map((l) => l.map((p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star }))) });
+  return { match, teams, lineups, kits: pickKits(teams[0], teams[1]) };
+}

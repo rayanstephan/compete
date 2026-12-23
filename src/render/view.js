@@ -4,6 +4,7 @@ import { makePlayerMesh } from './body.js';
 import { Animator } from './anim.js';
 import { makeStadium, makeSky } from './stadium.js';
 import { makeBall } from './ball.js';
+import { Arcade } from './arcade.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -24,7 +25,8 @@ export class MatchView {
     const area = 17; Object.assign(sun.shadow.camera, { left: -area * 1.25, right: area * 1.25, top: area, bottom: -area, near: 5, far: 80 });
     sun.shadow.mapSize.setScalar(quality === 'low' ? 1024 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; s.add(sun, sun.target);
     const rim = new T.DirectionalLight('#bcd4ff', 1.1); rim.position.set(-20, 24, -30); s.add(rim);
-    this.stadium = makeStadium(P, teams[0], teams[1], quality); s.add(this.stadium.group);
+    this.stadium = makeStadium(P, teams[0], teams[1], quality); s.add(this.stadium.group); this.kits = kits;
+    if (match.arcade) { this.arcade = new Arcade(s, P); this.colours = kits.map((k) => [k.shirt, k.shirt2, '#ffffff']); }
 
     this.players = match.players.map((p, i) => {
       const info = lineups[p.team][i % match.format];
@@ -44,6 +46,12 @@ export class MatchView {
     this.warm = 0;
   }
 
+  // A substitute comes on: give player i a new body.
+  swap(i, info) {
+    const v = this.players[i], p = this.m.players[i]; v.mesh.dispose();
+    v.mesh = makePlayerMesh(info, p.gk ? KEEPER_KITS[p.team] : this.kits[p.team], { keeper: p.gk, detail: info.star ? 1024 : 512 }); v.anim = new Animator(v.mesh, (i * 0.37) % 1); v.info = info; this.scene.add(v.mesh.group);
+  }
+
   resize(w, h) {
     this.cam.aspect = w / h; this.w = w; this.h = h;
     // Show a steady width of pitch: a phone held upright sees taller, not tiny players.
@@ -61,9 +69,14 @@ export class MatchView {
   }
 
   onEvents(ev) {
+    this.arcade?.onEvents(ev, this.m, this.colours);
     for (const e of ev) {
       if (e.type === 'goal') { this.joy = 1; this.shake = 0.25; }
       if (e.type === 'post') this.shake = 0.12;
+      if (e.type === 'smash') { this.shake = 0.22; this.joy = Math.max(this.joy, 0.7); }
+      if (e.type === 'super') this.shake = Math.max(this.shake, 0.14);
+      if (e.type === 'overhead') this.joy = 0.9;
+      if (e.type === 'foul') this.joy = Math.max(this.joy, 0.4);
       if (e.type === 'shot' && e.power > 0.7) this.shake = Math.max(this.shake, 0.05);
       if (e.type === 'save' && e.shot) this.joy = Math.max(this.joy, 0.5);
       if (e.type === 'miss') this.joy = Math.max(this.joy, 0.45);
@@ -78,6 +91,7 @@ export class MatchView {
 
     m.players.forEach((p, i) => {
       const v = this.players[i], q = v.prev, g = v.mesh.group;
+      g.visible = !p.off; if (p.off) return;
       const far = jump || Math.hypot(p.x - q.x, p.z - q.z) > 1.5, x = far ? p.x : lerp(q.x, p.x, a), z = far ? p.z : lerp(q.z, p.z, a);
       let face = far ? p.face : q.face + wrap(p.face - q.face) * a;
       if (p.act?.type === 'celebrate') face -= wrap(face) * clamp((p.act.t - 1.8) / 0.35, 0, 1); // turn to the camera to celebrate
@@ -110,6 +124,7 @@ export class MatchView {
     this.joy = lerp(this.joy, m.phase === 'goal' ? 1 : Math.abs(b.x) > P.length * 0.3 && m.phase === 'play' ? 0.3 : 0.12, Math.min(1, dt * 0.8));
     const hit = m.net && m.tick - m.net.t < 200 ? { ...m.net, age: (m.tick - m.net.t) / 60 } : null;
     this.stadium.update(dt, this.joy, hit);
+    this.arcade?.update(dt, m, this.ball.position, this.r.domElement.height, this.cam.fov);
     this.r.render(this.scene, this.cam);
   }
 
@@ -140,6 +155,6 @@ export class MatchView {
     this.near = i; this.players[i]?.mesh.closeUp(true);
   }
 
-  dispose() { this.players.forEach((p) => p.mesh.dispose()); this.stadium.dispose(); this.env.dispose(); this.sun.shadow.dispose?.(); this.scene.clear(); }
+  dispose() { this.players.forEach((p) => p.mesh.dispose()); this.stadium.dispose(); this.arcade?.dispose(); this.env.dispose(); this.sun.shadow.dispose?.(); this.scene.clear(); }
 }
 const _a = new T.Vector3(), _b = new T.Vector3();

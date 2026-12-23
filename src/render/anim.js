@@ -9,6 +9,7 @@ const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t
 const key = (t, ks) => { if (t <= ks[0][0]) return ks[0][1]; for (let i = 1; i < ks.length; i++) if (t < ks[i][0]) return lerp(ks[i - 1][1], ks[i][1], ss(ks[i - 1][0], ks[i][0], t)); return ks[ks.length - 1][1]; };
 
 const v3 = (p, s) => ss(1.5, 5, s.speed) * p; // only a running shot lifts off the ground
+const FLOOR = /^(dive|slide|down|overhead|flung)$/; // movements that leave the feet
 const JOINTS = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'clavR', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR'];
 
 export class Animator {
@@ -52,7 +53,7 @@ export class Animator {
     this.high = want + this.sink;
     // Never let a boot sink into the grass.
     if (!s.act) this.high = max(this.high, this.ground(s) - 0.012);
-    const floor = s.act && /^(dive|slide|down)$/.test(s.act.type); let lift = 0;
+    const floor = s.act && FLOOR.test(s.act.type); let lift = 0;
     if (floor) lift = max(0, max(this.depth('L'), this.depth('R')) - this.high - this.off[1]);
     else if (s.act) for (const S of ['L', 'R']) this.clear(S, this.high + max(0, this.off[1]));
     this.m.bones.hips.position.set(this.off[0], this.high + this.dims.drop + this.off[1] + lift, this.off[2]);
@@ -89,7 +90,7 @@ export class Animator {
   // Put the lower foot on the grass, whatever the legs are doing.
   ground(s) {
     const { thigh, shin, ankle } = this.dims;
-    const free = s.act && (s.act.type === 'dive' || s.act.type === 'slide' || s.act.type === 'down');
+    const free = s.act && FLOOR.test(s.act.type);
     return free ? thigh + shin + ankle : max(this.depth('L'), this.depth('R'));
   }
 
@@ -179,9 +180,36 @@ export class Animator {
           const q = t / a.dur;
           W['leg' + S][2] = z * 0.85 * sin(q * PI * 2) * 0.9; W['leg' + S][0] = -0.65 * k; W['shin' + S][0] = 0.5 * k + 0.2;
           W.chest[2] = -z * 0.28 * sin(q * PI * 2); W.hips[2] = z * 0.16 * sin(q * PI * 2);
-        } else if (a.kind === 'cut') { W.hips[2] += -a.side * 0.42 * k; W.chest[2] = a.side * 0.2 * k; W['arm' + O][2] = -z * 1.1 * k; W['arm' + S][2] = z * 1.0 * k; }
+        } else if (a.kind === 'cut' || a.kind === 'elastico') { W.hips[2] += -a.side * 0.42 * k; W.chest[2] = a.side * 0.2 * k; W['arm' + O][2] = -z * 1.1 * k; W['arm' + S][2] = z * 1.0 * k; }
+        else if (a.kind === 'rainbow') { const q = clamp(t / 0.22, 0, 1); W['leg' + S][0] = lerp(-0.2, 0.75, q) * k; W['shin' + S][0] = 1.7 * k; W['shin' + O][0] = 0.5 * k; W.spine[0] = 0.4 * k; W.armL[2] = 0.9 * k; W.armR[2] = -0.9 * k; }
         else { W['leg' + S][0] = -0.6 * k; W['shin' + S][0] = 0.85 * k; W.armL[2] = 1.0 * k; W.armR[2] = -1.0 * k; W.spine[0] = 0.2; }
         return 26;
+      }
+      case 'overhead': {
+        // Bicycle kick: up and over backwards, scissor the legs, land on the back, get up.
+        const h = a.hit, k = key(t, [[0, 0], [h * 0.8, 1], [h + 0.3, 1], [a.dur, 0]]);
+        W.hips[0] = key(t, [[0, 0], [h, -1.45], [h + 0.3, -1.5], [a.dur, -0.2]]); W.spine[0] = 0.22 * k; W.head[0] = 0.5 * k;
+        this.wantOff[1] = key(t, [[0, -0.16], [0.08, -0.2], [h, 0.5], [h + 0.12, 0.42], [h + 0.34, -0.78], [h + 0.44, -0.78], [h + 0.6, -0.34], [a.dur, 0]]);
+        set('leg' + S, key(t, [[0, 0.3], [h * 0.6, 0.35], [h, -1.55], [h + 0.14, -2.1], [h + 0.35, -0.7], [a.dur, 0]]), 0, z * 0.08);
+        W['shin' + S][0] = key(t, [[0, 0.6], [h * 0.65, 1.7], [h, 0.08], [h + 0.35, 0.8], [a.dur, 0.2]]); W['foot' + S][0] = 0.35 * k;
+        set('leg' + O, key(t, [[0, -0.2], [h * 0.55, -1.9], [h, -0.55], [h + 0.35, -0.9], [a.dur, 0]]), 0, -z * 0.12); W['shin' + O][0] = key(t, [[0, 0.3], [h * 0.55, 1.5], [h, 1.1], [a.dur, 0.2]]);
+        set('armL', 0.85 * k, 0, 1.15 * k); set('armR', 0.85 * k, 0, -1.15 * k); W.foreL[0] = W.foreR[0] = -0.4;
+        return 34;
+      }
+      case 'smash': {
+        const k = key(t, [[0, 0], [0.1, 1], [0.32, 1], [a.dur, 0]]);
+        W.spine[0] = 0.42 * k; W.chest[1] = -z * 0.75 * k; W.chest[2] = z * 0.25 * k; W.head[0] = -0.35 * k; this.wantOff[1] -= 0.1 * k;
+        set('arm' + S, -0.35 * k, 0, z * 0.25); W['fore' + S][0] = -2.0 * k; set('arm' + O, 0.7 * k, 0, -z * 0.7 * k); W['fore' + O][0] = -1.1 * k;
+        return 30;
+      }
+      case 'flung': {
+        // Knocked off their feet, flat on the back, then a slow climb up.
+        const e = a.dur, k = key(t, [[0, 0], [0.16, 1], [e * 0.62, 1], [e, 0]]), fly = key(t, [[0, 0], [0.12, 1], [0.34, 1], [0.48, 0]]), kick = sin(t * 22) * fly;
+        W.hips[0] = -1.5 * k; W.hips[2] = (a.spin ?? 1) * 0.4 * fly; W.spine[0] = lerp(0.12, 0.45, fly) * k; W.head[0] = 0.45 * k;
+        this.wantOff[1] = key(t, [[0, 0], [0.17, 0.35], [0.42, -0.76], [e * 0.62, -0.78], [e * 0.8, -0.32], [e, 0]]); const up = key(t, [[e * 0.6, 0], [e * 0.78, 1], [e, 0]]);
+        set('armL', -0.6 * fly + kick * 0.5, 0, 1.35 * k); set('armR', -0.6 * fly - kick * 0.5, 0, -1.35 * k); W.foreL[0] = W.foreR[0] = -0.5;
+        set('legL', -0.75 * fly - 0.15 * k + kick * 0.35, 0, 0.22 * k); set('legR', -0.95 * fly - 0.3 * k - kick * 0.35, 0, -0.22 * k); W.shinL[0] = 0.45 * k + 1.5 * up; W.shinR[0] = 0.7 * k + 1.1 * up; W.legL[0] -= 0.9 * up; W.legR[0] -= 0.5 * up;
+        return 28;
       }
       case 'header': {
         const k = key(t, [[0, 0.3], [0.1, 1], [0.24, 0.4], [a.dur, 0]]);
