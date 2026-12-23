@@ -48,15 +48,17 @@ export class Input {
     for (const k of BUTTONS) {
       const b = document.createElement('div'); b.className = 'pad ' + k; b.innerHTML = '<b></b>'; pads.append(b); this.btns[k] = b;
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); this.touch[k] = true; this.tapped[k] = true; b.classList.add('down'); });
-      const up = (e) => { e.preventDefault(); this.touch[k] = false; b.classList.remove('down'); };
+      // Slide the thumb from Shoot on to Skill, Through or Pass to change the shot while it charges.
+      if (k === 'shoot') b.addEventListener('pointermove', (e) => { if (!this.touch.shoot) return; const o = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.pad'), q = BUTTONS.find((n) => this.btns[n] === o); if (q && q !== 'shoot' && this.slid !== q) { this.slid = q; this.tapped[q] = true; o.classList.add('down'); setTimeout(() => o.classList.remove('down'), 160); } });
+      const up = (e) => { e.preventDefault(); this.touch[k] = false; if (k === 'shoot') this.slid = null; b.classList.remove('down'); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     }
     addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') this.setTouch(true); }, true);
     this.label(true);
   }
-  label(attack) {
-    if (this.attack === attack) return; this.attack = attack;
-    const t = attack ? { pass: 'Pass', through: 'Through', shoot: 'Shoot', skill: 'Skill' } : { pass: 'Switch', through: 'Slide', shoot: 'Tackle', skill: 'Slide' };
+  label(attack, arcade = false) {
+    if (this.attack === attack && this.arcade === arcade) return; this.attack = attack; this.arcade = arcade;
+    const t = attack ? { pass: 'Pass', through: arcade ? 'Lob' : 'Through', shoot: 'Shoot', skill: 'Skill' } : { pass: 'Switch', through: arcade ? 'Smash' : 'Slide', shoot: 'Tackle', skill: arcade ? 'Smash' : 'Slide' };
     for (const k of BUTTONS) this.btns[k].firstChild.textContent = t[k];
     this.layer.classList.toggle('defend', !attack);
   }

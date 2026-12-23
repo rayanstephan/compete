@@ -1,5 +1,11 @@
 // x: 0 is your own goal line, 1 is theirs. z: -1..1 touchline to touchline.
 export const FORMATIONS = {
+  4: [ // arcade
+    { pos: 'GK', x: 0.02, z: 0 },
+    { pos: 'DF', x: 0.3, z: 0 },
+    { pos: 'MF', x: 0.55, z: 0.62 },
+    { pos: 'FW', x: 0.68, z: -0.4 },
+  ],
   5: [
     { pos: 'GK', x: 0.02, z: 0 },
     { pos: 'DF', x: 0.24, z: 0 },

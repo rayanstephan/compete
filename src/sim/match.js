@@ -1,24 +1,26 @@
 // The match itself: one plain-data state object and a step function that moves it on by 1/60 s.
 // No drawing, sound or page code in here, so it can run in tests, or on a host for online play.
-import { BALL_R, DT, FORMATS } from './constants.js';
+import { ARCADE, BALL_R, DRIBBLE, DT, FORMATS, HELP } from './constants.js';
 import { clamp, dist, hyp, lerp, rnd } from './util.js';
-import { flyBall, newBall } from './ball.js';
+import { flyBall, hitWalls, newBall } from './ball.js';
 import { integrate, movePlayer, newPlayer, separate, turnTo } from './players.js';
 import { dirOf, laneClear, pickReceiver } from './kicks.js';
 import { FORMATIONS } from './formations.js';
 import { levelOf, readBall, runBrains, shapeSpot, steer } from './ai.js';
 import { runKeeper, tryStop } from './keeper.js';
 import { meetBall, orderKick, runAction, startTackle, takeBall } from './actions.js';
+import { makeSubs, penaltySpot, placeFreeKick, sendOff, stopPlay } from './rules.js';
 import { attach } from './state.js';
 import { autoSwitch, newController, readController } from './control.js';
 
 /**
  * @param {object} o
- * @param {5|7|11} o.format        players a side
+ * @param {4|5|7|11} o.format      players a side; 4 is arcade mode
  * @param {string} o.difficulty    easy | medium | hard
  * @param {number} o.half          real seconds per half
  * @param {number} o.seed
  * @param {object[][]} o.lineups   two arrays of players in formation order: { id, ratings, height, foot, star }
+ * @param {object[][]} o.benches   two arrays of substitutes, same shape as lineups plus pos and overall. Optional
  * @param {object[]} o.humans      [{ team: 0|1, name }], one per person playing. Empty means computer v computer
  */
 export function createMatch(o) {
@@ -28,13 +30,18 @@ export function createMatch(o) {
     seed: o.seed ?? 1, half: o.half ?? 120,
     time: 0, period: 1, ends: 1, phase: 'kickoff', phaseT: 0,
     score: [0, 0], scorers: [], lastShot: null, assist: -1,
-    stats: [0, 1].map(() => ({ shots: 0, onTarget: 0, tackles: 0, saves: 0, possession: 0 })),
+    stats: [0, 1].map(() => ({ shots: 0, onTarget: 0, tackles: 0, saves: 0, possession: 0, fouls: 0, yellow: 0, red: 0 })),
     players: [], ball: newBall(), pred: [], predT: 0,
-    restart: null, kickTeam: 0, firstKick: 0, cut: 0,
+    restart: null, kickTeam: 0, firstKick: 0, cut: 0, wait: 0.75,
+    arcade: !!FORMATS[format].arcade, streak: [0, 0], fire: -1, fireLeft: 0,      // arcade: goals in a row, and who is on fire
+    flag: null, freeKick: false, restartWall: 0,                                                   // offside: see rules.js
+    bench: (o.benches ?? [[], []]).map((l) => l.map((p) => ({ ...p }))), subsUsed: [0, 0], subQueue: [],
+    plans: [null, null],                                                           // who is making which run: see ai.js
     controllers: (o.humans ?? []).map((h) => newController(h.team, h.name)),
     human: [false, false], steered: {}, events: [], useBuffer: null, tick: 0,
   };
   for (const team of [0, 1]) slots.forEach((s, k) => m.players.push(newPlayer(m.players.length, team, s, o.lineups[team][k])));
+  for (const p of m.players) p.arcade = m.arcade;
   for (const c of m.controllers) m.human[c.team] = true;
   attach(m);
   kickOff(m, 0);
@@ -43,6 +50,8 @@ export function createMatch(o) {
 
 function snapPlayers(m, spotOf) {
   for (const p of m.players) {
+    if (p.off) continue;
+    p.stun = p.plant = 0; p.safe = 0;
     const s = spotOf(p);
     p.x = s.x; p.z = s.z; p.vx = p.vz = 0; p.act = null; p.guard = 0; p.runT = 0;
     p.face = Math.atan2(m.ball.x - p.x, m.ball.z - p.z);
@@ -51,14 +60,15 @@ function snapPlayers(m, spotOf) {
 }
 
 function kickOff(m, team) {
+  sendOff(m); makeSubs(m);
   Object.assign(m.ball, newBall());
   m.kickTeam = team; m.assist = -1; m.predT = 0;
-  const P = m.pitch, fw = m.players.filter((p) => p.team === team && p.pos === 'FW').pop();
-  const mid = m.players.filter((p) => p.team === team && p.pos === 'MF')[0];
+  const P = m.pitch, up = m.players.filter((p) => p.team === team && !p.gk && !p.off), fw = up.filter((p) => p.pos === 'FW').pop() ?? up[up.length - 1];
+  const mid = up.find((p) => p.pos === 'MF' && p !== fw);
   snapPlayers(m, (p) => {
     const d = dirOf(m, p.team);
     if (p === fw) return { x: -d * 0.55, z: 0 };
-    if (p === mid) return { x: -d * 1.6, z: 4 };
+    if (p === mid) return { x: -d * 1.6, z: Math.sign(p.slot.z || 1) * 4 };
     let x = Math.min((p.slot.x - 0.5) * P.length * 0.82 - 1, -1.5);
     let z = p.slot.z * (P.width / 2 - 2) * 0.9;
     if (p.team !== team && hyp(x, z) < P.circle + 0.5) x = -(P.circle + 0.8);
@@ -82,6 +92,7 @@ function ballOut(m) {
   const past = Math.abs(b.x) > X + BALL_R, wide = Math.abs(b.z) > Z + BALL_R;
   if (!past && !wide) return;
   if (past && Math.abs(b.z) < P.goalW / 2 && b.y < P.goalH) return goal(m, Math.sign(b.x));
+  if (m.arcade) return;
   let r;
   if (past) {
     const s = Math.sign(b.x), defending = dirOf(m, 0) === s ? 1 : 0;
@@ -89,26 +100,40 @@ function ballOut(m) {
     else r = { type: 'goalkick', team: defending, x: s * (X - Math.min(5.5, P.boxDepth * 0.6)), z: Math.sign(b.z) * P.goalW * 0.5 };
     if (m.lastShot && b.shot) m.events.push({ type: 'miss', p: b.shot.by, close: Math.abs(b.z) < P.goalW / 2 + 1.4 && b.y < P.goalH + 1.2 });
   } else r = { type: P.offside ? 'throw' : 'kickin', team: other(b.lastTeam), x: clamp(b.x, -X + 1, X - 1), z: Math.sign(b.z) * (Z + 0.05) };
-  b.owner = -1; b.target = -1; b.shot = null; b.held = false;
-  m.restart = r; m.phase = 'out'; m.phaseT = 0;
-  m.events.push({ type: 'out', kind: r.type, team: r.team });
+  stopPlay(m, r);
 }
 
 function goal(m, side) {
   const team = dirOf(m, 0) === side ? 0 : 1, b = m.ball, ls = m.lastShot;
   let by = b.last, own = false;
-  if (ls && ls.team === team && m.tick - ls.tick < 240) by = ls.by;
+  if (ls && ls.team === team && m.tick - ls.tick < 120) by = ls.by;
   else if (m.players[by]?.team !== team) own = true;
   const assist = !own && m.assist >= 0 && m.assist !== by && m.players[m.assist].team === team ? m.assist : -1;
   m.score[team]++;
   if (ls && ls.team === team && b.shot) m.stats[team].onTarget++;
-  m.scorers.push({ team, by, own, assist, minute: clockMinute(m) });
-  b.owner = -1; b.shot = null; b.target = -1;
+  m.scorers.push({ team, by, own, assist, id: m.players[by].id, minute: clockMinute(m) });
+  b.owner = -1; b.shot = null; b.target = -1; m.flag = null;
   m.phase = 'goal'; m.phaseT = 0; m.kickTeam = other(team);
   m.players.forEach((p) => {
-    p.act = p.i === by && !own ? { type: 'celebrate', t: 0, dur: 4.4, lock: false } : null;
+    p.stun = p.plant = 0;
+    p.act = p.i === by && !own && !(p.act?.type === 'overhead') ? { type: 'celebrate', t: 0, dur: 4.4, lock: false } : p.act?.type === 'overhead' ? p.act : null;
   });
-  m.events.push({ type: 'goal', team, p: by, own, assist, score: [...m.score] });
+  m.events.push({ type: 'goal', team, p: by, own, assist, score: [...m.score], over: !own && !!ls?.over, dist: own ? 0 : ls?.dist ?? 0, streak: 0 });
+  if (m.arcade) feedFire(m, team, by);
+}
+
+// Arcade: three goals in a row and the ball burns, until the other side scores or it has burned long enough.
+function feedFire(m, team, by) {
+  const foe = other(team), e = m.events[m.events.length - 1];
+  m.streak[team]++; m.streak[foe] = 0; e.streak = m.streak[team];
+  if (m.fire === foe || (m.fire === team && --m.fireLeft <= 0)) {
+    m.events.push({ type: 'fireout', team: m.fire });
+    m.fire = -1; m.streak[team] = m.streak[team] >= ARCADE.streak ? 0 : m.streak[team];
+  } else if (m.fire < 0 && m.streak[team] >= ARCADE.streak) {
+    m.fire = team; m.fireLeft = ARCADE.fireGoals;
+    m.events.push({ type: 'fire', team, p: by });
+  }
+  for (const p of m.players) p.hot = p.team === m.fire;
 }
 
 export const clockMinute = (m) => Math.min(90 + 5, Math.floor(((m.period - 1) + m.time / m.half) * 45) + 1);
@@ -162,33 +187,86 @@ function carryBall(m, p, dt) {
     b.vx = p.vx; b.vz = p.vz; b.vy = 0;
     return;
   }
-  const sp = hyp(p.vx, p.vz), tidy = 1.25 - p.r.dri / 110;
-  // Dribbling: the ball is nudged ahead and caught up with, further at speed.
-  const touch = (Math.sin(p.stride * 2.1) * 0.5 + 0.5) * sp * 0.085 * tidy;
-  const d = 0.4 + sp * 0.045 + touch;
-  const side = p.left ? 0.13 : -0.13;
-  const fx = Math.sin(p.face), fz = Math.cos(p.face);
-  const tx = p.x + fx * d + fz * side, tz = p.z + fz * d - fx * side;
-  const k = 13, grip = (p.guard > 0 ? 260 : 75 + p.r.dri * 0.5) * dt;
-  let ax = p.vx + (tx - b.x) * k - b.vx, az = p.vz + (tz - b.z) * k - b.vz;
-  const a = hyp(ax, az);
-  if (a > grip) { ax *= grip / a; az *= grip / a; }
-  b.vx += ax; b.vz += az;
+  if (p.act?.type === 'overhead') { // hangs in the air, waiting to be hit
+    b.x += (p.x - Math.sin(p.face) * 0.25 - b.x) * 0.22; b.z += (p.z - Math.cos(p.face) * 0.25 - b.z) * 0.22; b.y += (2.15 - b.y) * 0.18;
+    b.vx = b.vy = b.vz = 0;
+    return;
+  }
+  const sp = hyp(p.vx, p.vz), side = p.left ? 0.12 : -0.12, gap = dist(b, p);
+  if (sp < 1.3 || p.act || p.guard > 0) {
+    // Under close control: standing, about to kick, or in the middle of a skill move.
+    const fx = Math.sin(p.face), fz = Math.cos(p.face), d = 0.42 + sp * 0.05;
+    const tx = p.x + fx * d + fz * side, tz = p.z + fz * d - fx * side;
+    const k = 13, grip = (p.guard > 0 || p.act ? 260 : 110) * dt;
+    let ax = p.vx + (tx - b.x) * k - b.vx, az = p.vz + (tz - b.z) * k - b.vz;
+    const a = hyp(ax, az);
+    if (a > grip) { ax *= grip / a; az *= grip / a; }
+    b.vx += ax; b.vz += az; b.tT = 0;
+  } else {
+    // Running: nudge it ahead, let it roll, catch it up. Longer touches at a sprint.
+    const w = hyp(p.wx, p.wz) > 0.3 ? p : { wx: p.vx, wz: p.vz }, W = hyp(w.wx, w.wz) || 1, ux = w.wx / W, uz = w.wz / W;
+    b.tt += dt;
+    const due = b.tT === 0 || b.tt >= b.tT || (b.tt > 0.08 && ux * b.ux + uz * b.uz < 0.94);
+    if (due && gap < DRIBBLE.reach) {
+      const fast = p.sprint && sp > (m.arcade ? 8 : 6), ease = (1.45 - p.r.dri / 160) * (m.steered[p.i] ? HELP[m.difficulty].loose : 1) * (m.arcade ? 0.8 : 1);
+      const T = fast ? DRIBBLE.sprintTime : DRIBBLE.jogTime, v = p.vx * ux + p.vz * uz;
+      const ahead = (b.x - p.x) * ux + (b.z - p.z) * uz, off = (b.x - p.x) * uz - (b.z - p.z) * ux;
+      b.tt = 0; b.tT = T; b.ux = ux; b.uz = uz; b.lead = (fast ? DRIBBLE.sprintLead : DRIBBLE.jogLead) * ease;
+      b.tv = v; b.fix = (0.48 - ahead) / T; b.slip = (side - off) / T;
+    }
+    const s = Math.min(1, b.tt / (b.tT || 1)), v = p.vx * b.ux + p.vz * b.uz;
+    b.tv += (v - b.tv) * (v > b.tv ? 0.35 : 0.04);
+    const along = b.tt > b.tT ? b.tv * 0.7 : b.tv + b.fix + ((b.lead * 4) / (b.tT || 1)) * (1 - 2 * s), slip = b.tt > b.tT ? 0 : b.slip;
+    b.vx = b.ux * along + b.uz * slip; b.vz = b.uz * along - b.ux * slip;
+  }
   b.vy -= 9.81 * dt;
   b.x += b.vx * dt; b.z += b.vz * dt; b.y += b.vy * dt;
   if (b.y < BALL_R) { b.y = BALL_R; b.vy = 0; }
   b.sx = b.vz / BALL_R; b.sz = -b.vx / BALL_R; b.sy = 0;
-  if (dist(b, p) > 1.9) { b.owner = -1; b.freeT = 0; b.block = -1; m.predT = 0; }
+  hitWalls(b, m.pitch);
+  if (dist(b, p) > DRIBBLE.lost) { b.owner = -1; b.freeT = 0; b.block = -1; m.predT = 0; }
+}
+
+// The ball has run ahead of the player on it: anyone from the other side who gets there first has it.
+function stealLoose(m, p) {
+  const b = m.ball, gap = dist(b, p);
+  if (p.guard > 0 || p.act?.type === 'overhead') return;
+  for (const q of m.players) {
+    if (q.team === p.team || q.act?.lock || q.stun > 0) continue;
+    const g = dist(q, b), hand = m.steered[q.i] ? 0.72 : 0.55;
+    if (q.gk) {
+      const P = m.pitch, d = dirOf(m, q.team);
+      if (gap > 0.95 && g < 0.9 && g < gap + 0.2 && b.x * d < -P.length / 2 + P.boxDepth && Math.abs(b.z) < P.boxHalf) {
+        takeBall(m, q); b.held = true; q.holdT = 0; m.events.push({ type: 'save', p: q.i, held: true, shot: false, power: 5 });
+        return;
+      }
+    } else if ((gap > 1 && g < hand && g < gap) || (m.steered[q.i] && !q.act && g < 0.62 && rnd(m) < 1.5 * DT)) {
+      takeBall(m, q); m.stats[q.team].tackles++; q.guard = 0.25;
+      return;
+    }
+  }
+}
+
+// Arcade: players stay inside the walls, corners included.
+function keepIn(p, P) {
+  const X = P.length / 2 - 0.4, Z = P.width / 2 - 0.4, C = P.corner - 0.4;
+  p.x = clamp(p.x, -X, X); p.z = clamp(p.z, -Z, Z);
+  const cx = Math.abs(p.x) - (X - C), cz = Math.abs(p.z) - (Z - C);
+  if (cx > 0 && cz > 0) { const d = hyp(cx, cz); if (d > C) { p.x = Math.sign(p.x) * (X - C + (cx / d) * C); p.z = Math.sign(p.z) * (Z - C + (cz / d) * C); } }
 }
 
 function takeRestart(m) {
   // Someone from the right team goes to fetch it. If they are far away, cut to them in place.
   const r = m.restart, d = dirOf(m, r.team), P = m.pitch;
   const b = m.ball;
-  if (r.type === 'goalkick') r.taker = m.players.find((p) => p.team === r.team && p.gk).i;
+  sendOff(m); makeSubs(m);
+  const shooter = () => m.players.filter((p) => p.team === r.team && !p.gk && !p.off).sort((x, y) => y.r.sho + (y.star ? 30 : 0) - x.r.sho - (x.star ? 30 : 0))[0];
+  let place = placeFreeKick(m, r, (p) => p.gk ? null : shapeSpot(m, p, p.team === r.team));
+  if (r.type === 'penalty' || r.shot) r.taker = shooter().i;
+  else if (r.type === 'goalkick') r.taker = m.players.find((p) => p.team === r.team && p.gk).i;
   else {
     let best = null;
-    for (const p of m.players) if (p.team === r.team && !p.gk && (!best || dist(p, r) < dist(best, r))) best = p;
+    for (const p of m.players) if (p.team === r.team && !p.gk && !p.off && (!best || dist(p, r) < dist(best, r))) best = p;
     r.taker = best.i;
   }
   const t = m.players[r.taker];
@@ -198,11 +276,17 @@ function takeRestart(m) {
     if (r.type === 'corner') t.x += Math.sign(r.x) * 0.3;
     t.face = Math.atan2(r.x + (r.type === 'corner' ? -Math.sign(r.x) * 4 : 0) - t.x - (inX ? 0 : 0), (inZ ? -inZ * 4 : 0) + 0.001);
     if (r.type === 'goalkick') t.face = Math.atan2(d, 0);
+    if (r.type === 'freekick' || r.type === 'penalty') {
+      const gx = (d * P.length) / 2 - r.x, a = r.shot || r.type === 'penalty' ? Math.atan2(gx, -r.z) : Math.atan2(d, 0);
+      t.x = r.x - Math.sin(a) * 0.55; t.z = r.z - Math.cos(a) * 0.55; t.face = a;
+    }
   };
   Object.assign(b, newBall(), { x: r.x, z: r.z });
-  if (r.type === 'corner' || r.type === 'goalkick' || dist(t, r) > 6) {
+  if (r.type === 'corner' || r.type === 'goalkick' || r.type === 'penalty' || r.shot || dist(t, r) > 6) {
     snapPlayers(m, (p) => {
       if (p.gk) return { x: (-dirOf(m, p.team) * P.length) / 2 + dirOf(m, p.team) * 0.7, z: 0 };
+      if (r.type === 'penalty') return penaltySpot(m, r, p);
+      if (r.shot) return place(p);
       const s = shapeSpot(m, p, p.team === r.team);
       if (r.type === 'corner' && p.pos !== 'DF') {
         // Fill the box: attackers spread across it, defenders goal side of them.
@@ -211,10 +295,11 @@ function takeRestart(m) {
       }
       return s;
     });
-  } else m.cut += 0;
+  }
+  if (r.shot) for (const p of m.players) if (!p.gk && !p.off && p.team !== r.team && dist(p, r) < r.wall - 0.4) { const s = place(p); p.x = s.x; p.z = s.z; }
   for (const p of m.players) {
     // Opponents give the ball some room.
-    const g = dist(p, r), need = P.offside ? 6 : 3.5;
+    const g = dist(p, r), need = r.shot || r.type === 'penalty' ? 0 : P.offside ? 6 : 3.5;
     if (p.team !== r.team && g < need && !p.gk) {
       const ux = g > 0.1 ? (p.x - r.x) / g : 0, uz = g > 0.1 ? (p.z - r.z) / g : -Math.sign(r.z);
       p.x = r.x + ux * need; p.z = clamp(r.z + uz * need, -P.width / 2 + 0.5, P.width / 2 - 0.5);
@@ -227,6 +312,10 @@ function takeRestart(m) {
 function autoRestart(m, lv) {
   const r = m.restart, t = m.players[r.taker];
   if (t.act) return;
+  if (r.type === 'penalty' || r.shot) {
+    const s = rnd(m) < 0.5 ? -1 : 1;
+    return orderKick(m, t, { type: 'shot', power: r.shot ? 0.45 + rnd(m) * 0.3 : 0.5 + rnd(m) * 0.35, aimZ: s * (0.6 + rnd(m) * 0.38), err: lv.err });
+  }
   if (r.type === 'corner') {
     const box = m.players.filter((q) => q.team === r.team && q !== t && !q.gk);
     const q = box[Math.floor(rnd(m) * box.length)];
@@ -259,19 +348,21 @@ export function step(m, inputs = []) {
   } else if (m.phase === 'half' && m.phaseT > 4.5) {
     m.period = 2; m.time = 0; m.ends = -m.ends;
     kickOff(m, other(m.firstKick));
-  } else if (m.phase === 'goal' && m.phaseT > 4.6) kickOff(m, m.kickTeam);
-  else if (m.phase === 'out' && m.phaseT > 0.75) takeRestart(m);
+  } else if (m.phase === 'goal' && m.phaseT > (m.arcade ? 3.6 : 4.6)) kickOff(m, m.kickTeam);
+  else if (m.phase === 'out' && m.phaseT > m.wait) takeRestart(m);
 
   const live = m.phase === 'play' || m.phase === 'set';
   m.controllers.forEach((c, i) => readController(m, c, inputs[i] ?? c.prev));
 
   if (m.phase === 'set') {
     const r = m.restart, t = m.players[r.taker], human = m.steered[t.i];
-    if (m.phaseT > (human ? 7 : 1.1)) autoRestart(m, levelOf(m, r.team));
+    if (m.phaseT > (human ? 8 : r.type === 'penalty' || r.shot ? 1.9 : 1.1)) autoRestart(m, levelOf(m, r.team));
   }
 
   // Decide.
-  if (m.phase === 'play' || m.phase === 'set') {
+  // Everyone waits for a penalty or a shot at goal from a free kick.
+  const wait = m.phase === 'set' && (m.restart.type === 'penalty' || m.restart.shot);
+  if ((m.phase === 'play' || m.phase === 'set') && !wait) {
     runBrains(m, (p, o) => { if (m.phase === 'play') orderKick(m, p, o); }, (p, s) => { if (m.phase === 'play') startTackle(m, p, s); });
     const k = m.players[b.owner];
     if (m.phase === 'play' && k?.gk && !k.act && k.holdT > (m.steered[k.i] ? 6 : 1.3)) {
@@ -282,12 +373,16 @@ export function step(m, inputs = []) {
 
   // Move.
   for (const p of m.players) {
+    if (p.off) continue;
+    p.stun = Math.max(0, p.stun - DT); p.safe = Math.max(0, (p.safe ?? 0) - DT);
+    if (m.phase === 'play' && !m.arcade) p.fit = Math.max(0, p.fit - (DT / (m.half * 2)) * (hyp(p.vx, p.vz) > 6 ? 1.1 : 0.28) * (1.35 - p.r.phy / 200));
     p.guard = Math.max(0, p.guard - DT); p.skillCd = Math.max(0, p.skillCd - DT); p.tackleCd = Math.max(0, p.tackleCd - DT);
     const ci = m.steered[p.i], inp = ci ? inputs[ci - 1] ?? m.controllers[ci - 1].prev : null;
     if (m.phase === 'set' && m.restart.taker === p.i) {
       p.vx = p.vz = 0;
       if (inp && hyp(inp.x, inp.z) > 0.3) turnTo(p, Math.atan2(inp.x, inp.z), 6);
-    } else if (p.act?.lock) { /* committed to a tackle, dive or fall */ }
+    } else if (wait) movePlayer(p, 0, 0, false);
+    else if (p.act?.lock) { /* committed to a tackle, dive or fall */ }
     else if (m.phase === 'goal') {
       const hero = m.scorers[m.scorers.length - 1], s = m.players[hero.by];
       if (p === s && !hero.own) { const d = dirOf(m, p.team); p.tx = d * (P.length / 2 - 4); p.tz = (Math.sign(p.z) || 1) * (P.width / 2 - 3); const v = m.phaseT < 2 ? steer(p) : { x: 0, z: 0 }; movePlayer(p, v.x, v.z, true, 0.85); }
@@ -298,7 +393,7 @@ export function step(m, inputs = []) {
     else if (p.gk && !(ci && b.owner === p.i)) runKeeper(m, p, false);
     else {
       const lv = levelOf(m, p.team), has = b.owner === p.i;
-      let v, sprint, mult = has ? 0.92 : 1;
+      let v, sprint, mult = has ? 0.94 : 1;
       if (inp) {
         v = { x: inp.x, z: inp.z }; sprint = inp.sprint;
         const L = hyp(v.x, v.z), c = m.controllers[ci - 1];
@@ -312,9 +407,15 @@ export function step(m, inputs = []) {
         }
       } else { v = steer(p); sprint = p.sprint; mult *= lv.speed; }
       if (p.gk) { mult *= 0.5; sprint = false; }
+      p.wx = v.x; p.wz = v.z; if (inp) p.sprint = sprint;
+      if (has && !p.gk && !p.act && dist(p, b) > DRIBBLE.reach) {
+        // The ball is out in front after a long touch: go and get it before doing anything else.
+        const g = dist(p, b); v = { x: lerp(v.x, (b.x - p.x) / g, 0.85), z: lerp(v.z, (b.z - p.z) / g, 0.85) }; mult *= 1.04;
+      }
       if (p.act?.type !== 'skill') movePlayer(p, v.x, v.z, sprint, mult);
       const sp = hyp(p.vx, p.vz);
-      if (p.act?.type === 'skill' && p.act.kind === 'roulette') p.face += p.act.side * (2 * Math.PI) / p.act.dur * DT;
+      if (p.act?.type === 'smash') { /* shoulder first */ }
+      else if (p.act?.type === 'skill' && p.act.kind === 'roulette') p.face += p.act.side * (2 * Math.PI) / p.act.dur * DT;
       else if (has && hyp(v.x, v.z) > 0.25) turnTo(p, Math.atan2(v.x, v.z), 12 - sp * 0.5);
       else if (sp > 1.2) turnTo(p, Math.atan2(p.vx, p.vz));
       else turnTo(p, Math.atan2(b.x - p.x, b.z - p.z), 6);
@@ -322,9 +423,14 @@ export function step(m, inputs = []) {
     runAction(m, p);
     integrate(p);
     const X = P.length / 2 + 2.5, Z = P.width / 2 + 2;
-    p.x = clamp(p.x, -X, X); p.z = clamp(p.z, -Z, Z);
+    if (m.arcade) keepIn(p, P); else { p.x = clamp(p.x, -X, X); p.z = clamp(p.z, -Z, Z); }
   }
   separate(m.players);
+  if (m.phase === 'set' && !wait) {
+    // Opponents stay back until the kick is taken.
+    const r = m.restart, need = P.offside ? 6 : 3;
+    for (const p of m.players) { const g = dist(p, b); if (p.team !== r.team && !p.gk && g < need && g > 0.05) { p.x += ((p.x - b.x) / g) * Math.min(0.1, need - g); p.z += ((p.z - b.z) / g) * Math.min(0.1, need - g); } }
+  }
 
   // The ball.
   const prev = { x: b.x, y: b.y, z: b.z };
@@ -334,17 +440,16 @@ export function step(m, inputs = []) {
     if (b.held) carryBall(m, owner, DT);
   } else if (owner) {
     carryBall(m, owner, DT);
-    // A human defender in close contact can nick the ball without pressing anything.
-    if (m.phase === 'play' && !b.held && owner.guard <= 0) for (const p of m.players) {
-      if (p.team !== owner.team && m.steered[p.i] && !p.act && dist(p, b) < 0.62 && rnd(m) < 1.5 * DT) { takeBall(m, p); m.stats[p.team].tackles++; break; }
-    }
+    if (m.phase === 'play' && !b.held && b.owner >= 0) stealLoose(m, owner);
   } else {
     const hit = flyBall(b, DT);
     b.freeT += DT;
     if (hit > 2) m.events.push({ type: 'bounce', power: hit });
     hitFrame(m, prev);
+    const wall = hitWalls(b, P);
+    if (wall > 2) { m.events.push({ type: 'wall', power: wall, x: b.x, y: b.y, z: b.z }); m.predT = 0; }
     if (m.phase === 'play') {
-      if (b.shot) { b.shot.t += DT; if (!m.lastShot || m.lastShot.by !== b.shot.by || b.shot.t < DT * 1.5) m.lastShot = { by: b.shot.by, team: b.shot.team, tick: m.tick }; if (b.shot.t > 3) b.shot = null; }
+      if (b.shot) { b.shot.t += DT; m.lastShot = { by: b.shot.by, team: b.shot.team, tick: m.tick, over: b.over, dist: b.shot.dist }; if (b.shot.t > 3) b.shot = null; }
       const stopped = m.players.some((p) => p.gk && !(p.act?.lock && p.act.type !== 'dive') && tryStop(m, p, prev));
       if (!stopped) meetBall(m, prev, (p) => { const c = m.controllers[(m.steered[p.i] ?? 0) - 1]; return c?.buffer ?? null; });
     }

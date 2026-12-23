@@ -1,8 +1,8 @@
 # ComPete
 
-A free soccer game that runs in the browser: nothing to install, no account. Pick any of 126 clubs, put Peter on the wing and play the computer at 5, 7 or 11 a side.
+A free soccer game that runs in the browser: nothing to install, no account. Pick any of 126 clubs, put Peter on the wing and play the computer at 5, 7 or 11 a side, with fouls, cards, offside (11 a side) and substitutions. Or play arcade mode: three a side inside walls, with turbo, big tackles, overhead kicks and a ball that catches fire after three goals in a row.
 
-- **Laptop:** arrows or WASD to run, Shift to sprint, J pass, K or Space shoot (hold for power), L through ball, I skill move.
+- **Laptop:** arrows or WASD to run, Shift to sprint, J pass, K or Space shoot (hold for power), L through ball, I skill move. While holding Shoot, I curls it, L chips it and J fakes it.
 - **iPad and phone:** left thumb runs (push further to sprint), buttons on the right.
 
 ## Run it
@@ -27,10 +27,18 @@ The match moves in fixed steps of 1/60 s: `step(match, [input, ...])`. The same 
 ### Where to work on each thing
 
 - **Looks:** `render/body.js` (`makePlayerMesh` says what a replacement must return), `atlas.js`, `anim.js`, `stadium.js`. Check bodies up close at `tools/dev/bodies.html?view=line`, `face`, `back` or `poses`.
-- **Gameplay:** all tuning numbers are in `sim/constants.js`. After a change run `node tools/sim-report.mjs 10 5 medium` and `node tools/bot-report.mjs easy`, then `medium` and `hard`: a simple stand-in player should win easily, usually, and seldom.
+- **Gameplay:** all tuning numbers are in `sim/constants.js`. After a change run `node tools/sim-report.mjs 10 5 medium` and `node tools/bot-report.mjs easy`, then `medium` and `hard`: a simple stand-in player should win easily, usually, and seldom. Add `4` or `11` after the number of matches for other formats.
 - **Commentary:** `audio/commentary.js` gets every event with the player's name and number.
 - **Online play:** `net/games.js` (host and guests), `net/friends.js` (the connection), `server/` (the relay, with its own README). The host's device runs `step` and sends the whole match state as changes, 20 times a second. Guests play ahead on their own copy and slide into line. For that, everything in the match must stay plain data, and all chance must go through `rnd(m)`.
-- **Arcade mode:** add a format in `sim/constants.js` and `formations.js`.
+- **Rules:** fouls, cards, offside, free kicks, penalties and substitutions are in `sim/rules.js`. How strict the referee is: `REF` in `sim/constants.js`.
+- **Arcade mode:** format 4. Numbers are in `ARCADE` in `sim/constants.js`, walls and fire in `render/arcade.js`.
+- **Shooting help:** `HELP` in `sim/constants.js`. Check it with `node tools/shot-report.mjs`.
+
+### The choosing screens, photos and music
+
+- `ui/pick.js` and `css/pick.css` are the match-up, clubs and players screens. `ui/kit.js` dresses any part of a screen in a club's shirt colours and stripes.
+- Player photos are real, free to publish, and used only on those screens: see `tools/photos/README.md` before adding one. `ui/portraits.js` draws everyone else, and always Peter, from the game's own bodies.
+- The menu music is made by `python3 tools/make-music.py` and played by `audio/music.js`, apart from the match sounds.
 
 ### Change a name, number, kit or badge
 
@@ -38,4 +46,4 @@ Edit the team in `data/leagues/<league>.json`. For a badge, add `"badge": "badge
 
 ## Credits
 
-Squads and most kit colours: Wikipedia contributors, CC BY-SA 4.0 (see `data/LICENSE.md`). 3D: three.js, MIT. Not connected to any club, league or player.
+Squads and most kit colours: Wikipedia contributors, CC BY-SA 4.0 (see `data/LICENSE.md`). 3D: three.js, MIT. Player photos: Wikimedia Commons, each under the licence in `data/photos/` (see `photos/LICENSE.md`). Lettering: Sofia Sans, SIL Open Font Licence (`fonts/OFL.txt`). Not connected to any club, league or player.

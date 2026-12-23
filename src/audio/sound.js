@@ -35,6 +35,7 @@ export class Sound {
     for (let i = 0; i < times; i++) { const L = i === times - 1 ? long * 1.6 : long, g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.02); g.gain.setValueAtTime(0.12, t + L); g.gain.linearRampToValueAtTime(0, t + L + 0.04); g.connect(this.out);
       for (const f of [2350, 2480]) { const o = c.createOscillator(), w = c.createOscillator(), wg = c.createGain(); o.type = 'triangle'; o.frequency.value = f; w.frequency.value = 38; wg.gain.value = 70; w.connect(wg); wg.connect(o.frequency); o.connect(g); o.start(t); w.start(t); o.stop(t + L + 0.05); w.stop(t + L + 0.05); } t += L + 0.14; }
   }
+  sweep(from, to, len, v) { if (!this.c) return; const c = this.c, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(v * 0.5, t + len * 0.3); g.gain.exponentialRampToValueAtTime(0.001, t + len); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400; o.connect(f); f.connect(g); g.connect(this.out); o.start(t); o.stop(t + len + 0.02); }
   ping() { if (!this.c) return; const c = this.c, t = c.currentTime; for (const [f, v] of [[720, 0.25], [1530, 0.12], [2710, 0.06]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.6); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + 0.62); } }
   onEvents(ev) {
     for (const e of ev) switch (e.type) {
@@ -46,8 +47,16 @@ export class Sound {
       case 'save': this.thump(0.4, 190, 0.09); break;
       case 'block': this.thump(0.35, 170); break;
       case 'post': this.ping(); break;
+      case 'wall': this.thump(Math.min(0.5, e.power / 40), 210, 0.1); break;
+      case 'smash': this.thump(1, 80, 0.3); this.hiss(0.4, 500, 0.25); break;
+      case 'super': this.thump(1, 100, 0.35); this.sweep(260, 1500, 0.35, 0.16); break;
+      case 'overhead': this.sweep(300, 900, 0.4, 0.1); break;
+      case 'fire': this.sweep(120, 900, 0.9, 0.2); this.hiss(0.5, 900, 1.2); break;
+      case 'fireout': this.hiss(0.3, 3600, 0.7); break;
+      case 'foul': case 'offside': this.whistle(1, 0.3); break;
+      case 'penalty': this.whistle(2, 0.25); break;
       case 'goal': this.hiss(0.35, 3200, 0.4); this.whistle(1, 0.5); break;
-      case 'out': this.whistle(1, 0.12); break;
+      case 'out': if (e.kind !== 'freekick' && e.kind !== 'penalty') this.whistle(1, 0.12); break;
       case 'half': this.whistle(2); break;
       case 'full': this.whistle(3); break;
     }
