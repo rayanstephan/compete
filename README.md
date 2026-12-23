@@ -18,6 +18,7 @@ GitHub Pages serves the `main` branch as it is.
 | `src/render/` | Stadium, bodies, animation, camera | Reads the match, never changes it |
 | `src/audio/` | Match sounds and commentary | Reacts to `match.events` |
 | `src/ui/`, `src/input/` | Screens, scoreboard, controls | Input produces one small object per step: `{ x, z, sprint, pass, through, shoot, skill }` |
+| `src/net/`, `server/` | Playing with friends | Only names from a list, never typed text |
 | `data/` | Leagues, teams, players, kits, looks, ratings | One line per player, easy to swap |
 | `src/main.js` | Joins the parts and runs the clock | |
 
@@ -28,7 +29,7 @@ The match moves in fixed steps of 1/60 s: `step(match, [input, ...])`. The same 
 - **Looks:** `render/body.js` (`makePlayerMesh` says what a replacement must return), `atlas.js`, `anim.js`, `stadium.js`. Check bodies up close at `tools/dev/bodies.html?view=line`, `face`, `back` or `poses`.
 - **Gameplay:** all tuning numbers are in `sim/constants.js`. After a change run `node tools/sim-report.mjs 10 5 medium` and `node tools/bot-report.mjs easy`, then `medium` and `hard`: a simple stand-in player should win easily, usually, and seldom.
 - **Commentary:** `audio/commentary.js` gets every event with the player's name and number.
-- **Online play:** `createMatch({ humans: [{ team: 0 }, { team: 1 }] })` already takes several people, computer players fill the rest. The host runs `step` with everyone's input and sends the state. Goes in `src/net/`.
+- **Online play:** `net/games.js` (host and guests), `net/friends.js` (the connection), `server/` (the relay, with its own README). The host's device runs `step` and sends the whole match state as changes, 20 times a second. Guests play ahead on their own copy and slide into line. For that, everything in the match must stay plain data, and all chance must go through `rnd(m)`.
 - **Arcade mode:** add a format in `sim/constants.js` and `formations.js`.
 
 ### Change a name, number, kit or badge
