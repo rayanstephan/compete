@@ -30,6 +30,7 @@ class App {
     this.mode = 'menu'; this.acc = 0; this.slow = 0; this.frames = 0; this.time = 0;
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     for (const t of ['pointerup', 'keydown', 'touchend']) addEventListener(t, () => this.sound.unlock(), { capture: true, passive: true });
+    addEventListener('keydown', () => { this.keys = true; }, true); addEventListener('pointerdown', () => { this.keys = false; }, true); // move focus for keyboard players only
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
   }
 
@@ -52,7 +53,7 @@ class App {
   toggleSound() { this.sound.setOn(!this.sound.on); if (this.mode === 'menu') this.go('home'); }
 
   // --- moving between screens
-  async go(name, arg) { this.screen = name; if (name !== 'star') this.room.close = 0; $('menu').className = 'show ' + name; await screens[name](this, $('menu'), arg); $('menu').querySelector('button.big')?.focus({ preventScroll: true }); }
+  async go(name, arg) { this.screen = name; if (name !== 'star') this.room.close = 0; $('menu').className = 'show ' + name; await screens[name](this, $('menu'), arg); if (this.keys) $('menu').querySelector('button.big')?.focus({ preventScroll: true }); }
   play() {
     this.view?.dispose(); this.view = null;
     this.lineups = [this.lineup(0), this.lineup(1)]; const kits = pickKits(this.teams[0], this.teams[1]);

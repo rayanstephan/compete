@@ -22,6 +22,7 @@ h1, h2, p { margin: 0; }
 .big:active, .mid:active { transform: translateY(3px); box-shadow: none; } .small:active, .team:active, .club:active { transform: scale(.97); }
 @media (hover: hover) { .big:hover, .mid:hover, .small:hover, .team:hover, .club:hover { filter: brightness(1.1); } }
 .row { display: flex; gap: 10px; flex-wrap: wrap; } .row.end { justify-content: flex-end; align-items: center; padding-top: 4px; }
+.panel > .row.end { position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 8px 16px 16px; background: linear-gradient(transparent, rgba(12, 20, 42, .96) 30%); z-index: 2; }
 .homebox .row .small { flex: 1; padding: 0 8px; white-space: nowrap; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 16px; width: min(500px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 12px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); overflow-y: auto; margin-left: clamp(0px, 3vw, 50px); }
 .panel.wide { width: min(860px, 100%); margin: 0; } .panel.slim { width: min(320px, 100%); margin: 0; text-align: center; padding: 22px; } .panel.side { width: min(440px, 100%); overflow: hidden; }
