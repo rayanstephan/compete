@@ -40,10 +40,10 @@ export const DRIBBLE = {
 // back: how far opponents stay from a free kick, corner or kick-in, as in the real rules for that size of match.
 export const FORMATS = {
   // Arcade: three a side plus keepers inside walls. The ball never goes out.
-  4: { n: 4, length: 40, width: 25, goalW: 4.6, goalH: 2.3, boxDepth: 7.5, boxHalf: 6.5, spot: 7, circle: 3.5, back: 3.5, offside: false, arcade: true, corner: 4, roof: 7.5 },
-  5: { n: 5, length: 46, width: 30, goalW: 4.4, goalH: 2.2, boxDepth: 8, boxHalf: 8, spot: 7, circle: 4, back: 5, offside: false, subs: 5 },
-  7: { n: 7, length: 64, width: 42, goalW: 5.4, goalH: 2.3, boxDepth: 11, boxHalf: 12, spot: 8.5, circle: 6, back: 5, offside: false, subs: 5 },
-  11: { n: 11, length: 105, width: 68, goalW: 7.32, goalH: 2.44, boxDepth: 16.5, boxHalf: 20.16, spot: 11, circle: 9.15, back: 9.15, offside: true, subs: 5 },
+  4: { n: 4, length: 45, width: 28, goalW: 4.6, goalH: 2.3, boxDepth: 7.5, boxHalf: 6.5, spot: 7, circle: 3.5, back: 3.5, offside: false, arcade: true, corner: 4, roof: 7.5 },
+  5: { n: 5, length: 52, width: 34, goalW: 4.4, goalH: 2.2, boxDepth: 8, boxHalf: 8, spot: 7, circle: 4, back: 5, offside: false, subs: 5 },
+  7: { n: 7, length: 72, width: 47, goalW: 5.4, goalH: 2.3, boxDepth: 11, boxHalf: 12, spot: 8.5, circle: 6, back: 5, offside: false, subs: 5 },
+  11: { n: 11, length: 115, width: 75, goalW: 7.32, goalH: 2.44, boxDepth: 16.5, boxHalf: 20.16, spot: 11, circle: 9.15, back: 9.15, offside: true, subs: 5 },
 };
 
 // Arcade mode, over the top on purpose.
