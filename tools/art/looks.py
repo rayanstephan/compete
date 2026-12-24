@@ -35,7 +35,8 @@ LEAN = {'cheekFull': -.45, 'cheekInner': -.3, 'cheekBones': .35, 'jawBones': .3,
 
 def code(shape, turn, trend):
     out = ''  # a turned head measures wider than it is: take off what turning adds to everyone
-    for n in NAMES: a, b = trend[n]; v = (shape.get(n, 0) - a - b * abs(turn)) * STRONGER + a * .4 + LEAN.get(n, 0); out += ABC[int(round(np.clip(v, -1.4, 1.4) / 1.4 * 31.5 + 31.5))]
+    sure = 1 - np.clip((abs(turn) - .25) * 1.1, 0, .5)  # and is measured less well
+    for n in NAMES: a, b = trend[n]; v = (shape.get(n, 0) - a - b * abs(turn)) * STRONGER * sure + a * .4 + LEAN.get(n, 0); out += ABC[int(round(np.clip(v, -1.4, 1.4) / 1.4 * 31.5 + 31.5))]
     return out
 
 
