@@ -56,7 +56,8 @@ for (const [n, delay, format, off] of [[2, 3, 5, 0.6], [4, 6, 5, 1], [8, 12, 11,
   const goals = (d) => d.log.filter((e) => e.type === 'goal').length; for (let i = 0; i < 40; i++) tick(play); dev.forEach((d) => assert.ok(Math.abs(goals(d) - goals(dev[0])) <= 1));
 });
 test('your own player answers at once, however far away the host is', () => {
-  const { dev, tick } = party(2, 12); for (let t = 0; t < 400; t++) tick(() => emptyInput());
+  const { dev, tick } = party(2, 12); for (let t = 0; t < 400 && dev[1].game.match?.phase !== 'play'; t++) tick((i) => ({ ...emptyInput(), pass: !i && t > 60 })); // nobody moves before the kick-off
+  for (let t = 0; t < 30; t++) tick(() => emptyInput());
   const g = dev[1].game, c = g.pred.controllers.find((x) => x.name === 'p2'); let moved = 0; for (let t = 0; t < 12; t++) { const p = { ...g.match.players[c.player] }; tick((i) => ({ ...emptyInput(), z: i ? 1 : 0 })); const q = g.match.players[c.player]; moved = Math.max(moved, Math.hypot(q.vx, q.vz)); assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < 1.5, 'no jump'); }
   assert.ok(moved > 0.7, String(moved));
 });
