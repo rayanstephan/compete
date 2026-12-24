@@ -6,3 +6,4 @@ export { emptyInput, chargeTime } from './control.js';
 export { FORMATS, DIFFICULTY, ARCADE, DT, BALL_R } from './constants.js';
 export { FORMATIONS } from './formations.js';
 export { pickReceiver, dirOf } from './kicks.js';
+export { createShootout, stepShootout, tellOf, path as kickPath, LEVELS as SHOOTOUT_LEVELS, SQUAD, BEST_OF } from './shootout.js';
