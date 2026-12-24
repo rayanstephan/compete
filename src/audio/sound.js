@@ -46,8 +46,8 @@ export class Sound {
   }
   hush(t) { for (const { s, g } of this.shouts) { g.gain.setTargetAtTime(0, this.c.currentTime, t); s.stop(this.c.currentTime + t * 5); } this.shouts.clear(); }
   // One part of the commentary: plays len seconds of a recording and returns a function that cuts it off.
-  speak(buffer, delay, from, len) {
-    const c = this.c, s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer; s.connect(g); g.connect(this.voice); s.start(c.currentTime + delay, from, len);
+  speak(buffer, delay, from, len, volume = 1) {
+    const c = this.c, s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer; s.connect(g); g.gain.value = volume; g.connect(this.voice); s.start(c.currentTime + delay, from, len);
     return () => { g.gain.setTargetAtTime(0, c.currentTime, 0.02); s.stop(c.currentTime + 0.1); };
   }
   duck(len) { const g = this.stand.gain, t = this.c.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.6, t, 0.08); g.setTargetAtTime(1, t + len, 0.4); }
