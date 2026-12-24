@@ -6,7 +6,7 @@ import { flyBall, hitWalls, newBall } from './ball.js';
 import { integrate, movePlayer, newPlayer, separate, turnTo } from './players.js';
 import { aimAt, dirOf, laneClear, pickReceiver } from './kicks.js';
 import { FORMATIONS } from './formations.js';
-import { levelOf, readBall, runBrains, shapeSpot, steer } from './ai.js';
+import { levelOf, readBall, runBrains, shapeSpot, meetPass, steer } from './ai.js';
 import { runKeeper, tryStop } from './keeper.js';
 import { meetBall, orderKick, runAction, startTackle, takeBall } from './actions.js';
 import { aimed, clearKeeper, keepLegal, legalSpot, makeSubs, penaltySpot, placeFreeKick, sendOff, stopPlay } from './rules.js';
@@ -434,12 +434,12 @@ export function step(m, inputs = []) {
         v = { x: inp.x, z: inp.z }; sprint = inp.sprint;
         const L = hyp(v.x, v.z), c = m.controllers[ci - 1];
         if (c.charge > HOLD.tap && has) mult *= 0.9;
-        // Help a receiver on to the ball: fully with the stick at rest, partly otherwise.
+        // Whoever a pass is meant for goes to meet it. The thumb still points where the pass was aimed, so it only counts
+        // once it is moved somewhere else, and then just nudges the run.
         if (b.owner < 0 && b.lastTeam === p.team && b.target === p.i) {
-          p.tx = p.chase.x; p.tz = p.chase.z;
-          const s = steer(p), w = L < 0.2 || b.sure ? 1 : 0.6;
-          v = { x: lerp(v.x, s.x, w), z: lerp(v.z, s.z, w) };
-          sprint = sprint || (L < 0.2 && dist(p, p.chase) > 2);
+          if (b.freeT < 0.1) c.meant = L > 0.2 ? { x: v.x / L, z: v.z / L } : null;
+          const moved = L > 0.2 && !b.sure && b.freeT > 0.2 && !(c.meant && (v.x * c.meant.x + v.z * c.meant.z) / L > 0.5), s = meetPass(m, p), w = moved ? HELP.meet : 1;
+          v = { x: lerp(v.x, s.x, w), z: lerp(v.z, s.z, w) }; sprint = sprint || s.fast;
         }
       } else { v = steer(p); sprint = p.sprint; mult *= lv.speed; }
       if (p.gk) { mult *= 0.5; sprint = false; }

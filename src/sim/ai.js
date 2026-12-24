@@ -308,6 +308,13 @@ function lunge(m, p, c, lv, tackle) {
   if (danger && beaten && g > 1 && g < 2.3 && hyp(c.vx, c.vz) > 5 && rnd(m) < 0.4 * lv.lead * DT) tackle(p, true);
 }
 
+// Going for a pass: to the first place the ball can be met, and on towards the ball when there early.
+export function meetPass(m, p) {
+  const b = m.ball, c = p.chase, g = dist(p, c), L = dist(p, b) || 1, early = g < 1.2 && b.y < 1.5 && L > 0.6;
+  if (early) return { x: (b.x - p.x) / L, z: (b.z - p.z) / L, fast: false };
+  return { x: (c.x - p.x) / (g || 1) * Math.min(1, g / 0.5), z: (c.z - p.z) / (g || 1) * Math.min(1, g / 0.5), fast: g > 1.2 };
+}
+
 // Steering towards a spot, slowing down on arrival.
 export function steer(p) {
   const dx = p.tx - p.x, dz = p.tz - p.z, L = hyp(dx, dz);

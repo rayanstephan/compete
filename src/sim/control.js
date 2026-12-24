@@ -13,7 +13,7 @@ import { SPINS } from './spins.js';
 export const emptyInput = () => ({ x: 0, z: 0, sprint: false, pass: false, through: false, shoot: false, skill: false, cross: false, set: 0 });
 
 export const newController = (team, name = '') => ({
-  team, name, player: -1, prev: emptyInput(), charge: -1, key: null, style: null, tapT: 9, buffer: null, switchT: 0,
+  team, name, player: -1, prev: emptyInput(), charge: -1, key: null, style: null, meant: null, tapT: 9, buffer: null, switchT: 0,
   head: 0, run: 0, from: 0, pace: 0, // heading and speed over the last tenth of a second, and the same at the moment Skill was pressed
 });
 
