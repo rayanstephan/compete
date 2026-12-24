@@ -37,7 +37,7 @@ export function runKeeper(m, p, steered) {
   const shot = incoming(m, p);
   if (shot) {
     // Nobody reads every shot. A misread one is only seen for what it is when it is well on its way.
-    if (m.tick - (p.sawAt ?? -99) > 30) p.late = m.once < 0 && rnd(m) < lv.misread * (1.6 - p.r.gk / 140) ? shot.t * (0.4 + rnd(m) * 0.35) : 0;
+    if (m.tick - (p.sawAt ?? -99) > 30) p.late = m.once < 0 && rnd(m) < lv.misread * (b.shot?.quick ? 2.2 : 1) * (1.6 - p.r.gk / 140) ? shot.t * (0.4 + rnd(m) * 0.35) : 0;
     p.sawAt = m.tick; p.reactT = (p.reactT ?? 0) + DT;
     const blind = m.once >= 0 && m.restartWall ? (P.goalW > 7 ? 0.05 : 0.42) : 0; // the wall hides the ball at first
     if (p.reactT > lv.keeper * (0.75 + (100 - p.r.gk) / 100) + blind + p.late) {
