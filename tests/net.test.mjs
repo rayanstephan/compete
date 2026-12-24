@@ -74,3 +74,18 @@ test('a silent player is let go, then replaced by the computer until they return
 test('codes are forgiving and only short plain values pass', () => {
   assert.equal(cleanCode(' ab-cdf hj9x'), 'CDFHJ9'); assert.ok(plainOnly({ a: 1, b: '#fff', c: ['x-y'] })); assert.ok(!plainOnly({ a: 'hello there' })); assert.ok(!plainOnly({ a: 'x'.repeat(60) })); assert.equal(new Set(NICKS).size, NICKS.length);
 });
+
+test('a player who sits out leaves the club’s real squad on the pitch, and the others still join in', async () => {
+  const { readFile } = await import('node:fs/promises'), was = globalThis.fetch;
+  globalThis.fetch = async (u) => new Response(await readFile(new URL(u, import.meta.url)));
+  try {
+    const { buildMatch, makeGo, packStar } = await import('../src/net/setup.js'), { DEFAULT_STAR } = await import('../src/data/peter.js');
+    const person = (id, side, plays) => ({ id, side, nick: id, me: JSON.parse(JSON.stringify(packStar(DEFAULT_STAR, plays))) });
+    for (const format of [4, 5, 11]) {
+      const b = await buildMatch(makeGo({ format, clubs: ['al-nassr', 'real-madrid'] }, [person(1, 0, false), person(2, 0, true), person(3, 1, false)]));
+      assert.deepEqual(b.lineups.map((l) => l.filter((p) => p.star).map((p) => p.id)), [['star-2'], []]);
+      for (const l of b.lineups) assert.equal(new Set(l.map((p) => p.id)).size, format);
+      assert.ok(plainOnly(person(1, 0, false).me));
+    }
+  } finally { globalThis.fetch = was; }
+});

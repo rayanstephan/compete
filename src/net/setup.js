@@ -16,7 +16,8 @@ export const cleanSettings = (s) => ({
 export const room = (format) => Math.min(4, FORMATS[format].n - 1);
 
 // Your own player as the others will see them: a number, a height and picks from the look screen. No name.
-export const packStar = (s) => ({ n: s.number, h: s.height, f: s.foot, b: s.boots, skin: s.look.skin, hair: s.look.hair, style: s.look.style, eyes: s.look.eyes });
+// out: they would rather play with the club's real squad, so their own player is left off the team.
+export const packStar = (s, plays = true) => ({ out: !plays, n: s.number, h: s.height, f: s.foot, b: s.boots, skin: s.look.skin, hair: s.look.hair, style: s.look.style, eyes: s.look.eyes });
 export function unpackStar(me, person) {
   const d = DEFAULT_STAR, name = NICKS[person.nick] ?? 'Player';
   const s = starPlayer({ name, number: whole(me?.n, 1, 99, d.number), height: whole(me?.h, 130, 200, d.height), foot: from(me?.f, ['L', 'R'], 'R'), boots: colour(me?.b, d.boots),
@@ -31,7 +32,7 @@ export async function buildMatch(go) {
   const s = cleanSettings(go), teams = await Promise.all(s.clubs.map(findTeam));
   if (!teams[0] || !teams[1]) throw new Error('Unknown team');
   const lineups = teams.map((t, side) => {
-    const stars = (Array.isArray(go.stars) ? go.stars : []).filter((p) => p.side === side).slice(0, room(s.format)).map((p) => unpackStar(p.me, p));
+    const stars = (Array.isArray(go.stars) ? go.stars : []).filter((p) => p.side === side).slice(0, room(s.format)).filter((p) => p.me?.out !== true).map((p) => unpackStar(p.me, p));
     const line = pickLineup(t, s.format, stars[0] ?? null); // the first takes the wing, the rest fill in from the front
     for (const x of stars.slice(1)) { let at = line.length - 1; while (at > 0 && line[at].star) at--; line[at] = x; }
     return line;

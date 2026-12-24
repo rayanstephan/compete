@@ -18,14 +18,14 @@ const extra = {
   setShoot(o) { Object.assign(this.shootOpts(), o); try { localStorage.setItem(KEY, JSON.stringify(this._shoot)); } catch { /* fine without */ } },
 
   playShootout() {
-    const o = this.shootOpts(), star = this.starInfo();
+    const o = this.shootOpts(), on = this.opts.star, star = this.starInfo(); // on: your own player is on the team
     const squad = (t, i) => {
       const by = (f) => [...t.squad].sort((a, b) => f(b) - f(a)), keep = by((p) => (p.pos === 'GK' ? 1000 : 0) + p.ratings.gk)[0], kick = by((p) => (p.pos === 'GK' ? -1000 : 0) + p.ratings.sho).slice(0, 5);
-      if (i) return [keep, ...kick];
+      if (i || !on) return [keep, ...kick];
       return [o.keeper === 'star' ? star : keep, star, ...kick.slice(0, 4)];
     };
     const lineups = this.teams.map(squad), plain = (p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star });
-    const s = createShootout({ kind: o.kind, difficulty: this.opts.difficulty, seed: (Math.random() * 2 ** 31) | 0, humans: [0], takers: [o.kicker === 'star' ? 1 : 5, 5], lineups: lineups.map((l) => l.map(plain)) });
+    const s = createShootout({ kind: o.kind, difficulty: this.opts.difficulty, seed: (Math.random() * 2 ** 31) | 0, humans: [0], takers: [on && o.kicker === 'star' ? 1 : 5, 5], lineups: lineups.map((l) => l.map(plain)) });
     const kits = pickKits(this.teams[0], this.teams[1]);
     this.view?.dispose(); this.game = { match: s, team: 0, online: false }; this.match = s; this.lineups = lineups; this.sides = [...this.teams]; this.slowT = 0; this.roster = new Map(lineups.flat().map((p) => [p.id, p]));
     this.view = new ShootoutView(this.r, { match: s, lineups, kits, teams: this.teams, quality: this.quality, team: 0 }); this.view.tape = new Tape(this.view);
