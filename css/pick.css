@@ -102,3 +102,5 @@
   .profile { min-height: 0; grid-template-columns: 92px 1fr; } .facts { padding: 7px 10px 5px 8px; } .facts h3 { font-size: 24px; } .facts .no { font-size: 36px; top: 7px; } .facts p { margin: 1px 0 4px; font-size: 13px; } .facts dl { grid-template-columns: repeat(3, 1fr); gap: 3px 8px; } .facts dl div { grid-template-columns: 1fr auto; font-size: 12.5px; gap: 3px; } .facts dl div > i { display: none; } .facts dd { font-size: 17px; } .credit { margin-top: 3px; font-size: 10.5px; } .squadroom > .note { padding: 6px 12px 4px 0; font-size: 14px; } .reserves { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 6px; } .player .name { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .preview.swap .trio { animation: none; } }
+/* Safari before 16 cannot size the pictures by the room they have: keep them clear of the names on a phone on its side. */
+@supports not (width: 1cqw) { @media (max-height: 480px) { .club-side .figure { width: 24%; margin: 0 -3%; } .club-side .figure.lead { width: 37%; } } }

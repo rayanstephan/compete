@@ -7,7 +7,8 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0; width: 100%; background: var(--night); color: var(--ink); font: 500 16px/1.35 "Sofia Sans", -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+/* align-items: older Safari gives buttons flex-start, which shrinks what is inside a flex button to nothing. */
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; align-items: normal; touch-action: manipulation; }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--night); color: var(--dim); font-weight: 700; padding: 30px; text-align: center; z-index: 9; }
 
