@@ -22,7 +22,8 @@ export function readBall(m) {
       if (Math.max(0, dist(p, s) - 0.5) / v + 0.08 <= s.t + 0.02) { hit = s; t = s.t; break; }
     }
     if (t === 9) t = 3.5 + dist(p, hit) / v;
-    p.chase = { x: hit.x, z: hit.z, t };
+    // Whoever took the restart has to leave the ball for someone else.
+    p.chase = m.once === p.i ? { x: p.x, z: p.z, t: 99 } : { x: hit.x, z: hit.z, t };
   }
 }
 

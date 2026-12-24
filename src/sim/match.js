@@ -9,7 +9,7 @@ import { FORMATIONS } from './formations.js';
 import { levelOf, readBall, runBrains, shapeSpot, steer } from './ai.js';
 import { runKeeper, tryStop } from './keeper.js';
 import { meetBall, orderKick, runAction, startTackle, takeBall } from './actions.js';
-import { makeSubs, penaltySpot, placeFreeKick, sendOff, stopPlay } from './rules.js';
+import { keepLegal, legalSpot, makeSubs, penaltySpot, placeFreeKick, sendOff, stopPlay } from './rules.js';
 import { attach } from './state.js';
 import { autoSwitch, newController, readController } from './control.js';
 
@@ -39,6 +39,7 @@ export function createMatch(o) {
     plans: [null, null],                                                           // who is making which run: see ai.js
     controllers: (o.humans ?? []).map((h) => newController(h.team, h.name)),
     human: [false, false], steered: {}, events: [], useBuffer: null, tick: 0,
+    once: -1, indirect: false, // who took the restart and may not touch the ball again yet, and whether it may go straight in
   };
   for (const team of [0, 1]) slots.forEach((s, k) => m.players.push(newPlayer(m.players.length, team, s, o.lineups[team][k])));
   for (const p of m.players) p.arcade = m.arcade;
@@ -74,11 +75,13 @@ function kickOff(m, team) {
     if (p.team !== team && hyp(x, z) < P.circle + 0.5) x = -(P.circle + 0.8);
     return { x: x * d, z };
   });
-  setPiece(m, { type: 'kickoff', team, x: 0, z: 0, taker: fw.i });
+  const r = { type: 'kickoff', team, x: 0, z: 0, taker: fw.i };
+  keepLegal(m, r);
+  setPiece(m, r);
 }
 
 function setPiece(m, r) {
-  m.phase = 'set'; m.phaseT = 0; m.restart = r;
+  m.phase = 'set'; m.phaseT = 0; m.restart = r; m.once = -1;
   const b = m.ball, t = m.players[r.taker];
   Object.assign(b, newBall(), { x: r.x, z: r.z, owner: r.taker, last: r.taker, lastTeam: r.team });
   if (r.type === 'throw') { b.held = true; b.y = 2; }
@@ -91,7 +94,12 @@ function ballOut(m) {
   const b = m.ball, P = m.pitch, X = P.length / 2, Z = P.width / 2;
   const past = Math.abs(b.x) > X + BALL_R, wide = Math.abs(b.z) > Z + BALL_R;
   if (!past && !wide) return;
-  if (past && Math.abs(b.z) < P.goalW / 2 && b.y < P.goalH) return goal(m, Math.sign(b.x));
+  if (past && Math.abs(b.z) < P.goalW / 2 && b.y < P.goalH) {
+    // Nobody else has touched the restart: it cannot be an own goal, and some kicks may not go straight in.
+    const straight = !m.arcade && m.once >= 0, own = dirOf(m, b.lastTeam) !== Math.sign(b.x);
+    if (!straight || !(own || m.indirect)) return goal(m, Math.sign(b.x));
+    m.events.push({ type: 'nogoal', team: b.lastTeam });
+  }
   if (m.arcade) return;
   let r;
   if (past) {
@@ -296,15 +304,8 @@ function takeRestart(m) {
       return s;
     });
   }
-  if (r.shot) for (const p of m.players) if (!p.gk && !p.off && p.team !== r.team && dist(p, r) < r.wall - 0.4) { const s = place(p); p.x = s.x; p.z = s.z; }
-  for (const p of m.players) {
-    // Opponents give the ball some room.
-    const g = dist(p, r), need = r.shot || r.type === 'penalty' ? 0 : P.offside ? 6 : 3.5;
-    if (p.team !== r.team && g < need && !p.gk) {
-      const ux = g > 0.1 ? (p.x - r.x) / g : 0, uz = g > 0.1 ? (p.z - r.z) / g : -Math.sign(r.z);
-      p.x = r.x + ux * need; p.z = clamp(r.z + uz * need, -P.width / 2 + 0.5, P.width / 2 - 0.5);
-    }
-  }
+  // If anyone is still far from where they are allowed to be, cut to them there.
+  if (keepLegal(m, r) > 3) m.cut++;
   stand();
   setPiece(m, r);
 }
@@ -360,8 +361,8 @@ export function step(m, inputs = []) {
   }
 
   // Decide.
-  // Everyone waits for a penalty or a shot at goal from a free kick.
-  const wait = m.phase === 'set' && (m.restart.type === 'penalty' || m.restart.shot);
+  // Everyone stands still for a kick-off, a penalty or a shot at goal from a free kick.
+  const wait = m.phase === 'set' && (m.restart.type === 'penalty' || m.restart.type === 'kickoff' || m.restart.shot);
   if ((m.phase === 'play' || m.phase === 'set') && !wait) {
     runBrains(m, (p, o) => { if (m.phase === 'play') orderKick(m, p, o); }, (p, s) => { if (m.phase === 'play') startTackle(m, p, s); });
     const k = m.players[b.owner];
@@ -389,6 +390,10 @@ export function step(m, inputs = []) {
       else if (p.team === hero.team && !p.gk && !hero.own) { p.tx = s.x; p.tz = s.z; const v = dist(p, s) > 1.8 ? steer(p) : { x: 0, z: 0 }; movePlayer(p, v.x, v.z, true, 0.9); }
       else movePlayer(p, 0, 0, false);
       if (hyp(p.vx, p.vz) > 0.6) turnTo(p, Math.atan2(p.vx, p.vz));
+    } else if (m.phase === 'out') {
+      // Walk away from the ball, or out of the box, while it is being fetched.
+      const s = legalSpot(m, m.restart, p), g = dist(p, s);
+      if (g > 0.2) { movePlayer(p, (s.x - p.x) / g, (s.z - p.z) / g, false); turnTo(p, Math.atan2(p.vx, p.vz)); } else movePlayer(p, 0, 0, false);
     } else if (!live) movePlayer(p, 0, 0, false);
     else if (p.gk && !(ci && b.owner === p.i)) runKeeper(m, p, false);
     else {
@@ -426,11 +431,7 @@ export function step(m, inputs = []) {
     if (m.arcade) keepIn(p, P); else { p.x = clamp(p.x, -X, X); p.z = clamp(p.z, -Z, Z); }
   }
   separate(m.players);
-  if (m.phase === 'set' && !wait) {
-    // Opponents stay back until the kick is taken.
-    const r = m.restart, need = P.offside ? 6 : 3;
-    for (const p of m.players) { const g = dist(p, b); if (p.team !== r.team && !p.gk && g < need && g > 0.05) { p.x += ((p.x - b.x) / g) * Math.min(0.1, need - g); p.z += ((p.z - b.z) / g) * Math.min(0.1, need - g); } }
-  }
+  if (m.phase === 'set') keepLegal(m, m.restart);
 
   // The ball.
   const prev = { x: b.x, y: b.y, z: b.z };
@@ -439,6 +440,11 @@ export function step(m, inputs = []) {
   if (m.phase === 'set') {
     if (b.held) carryBall(m, owner, DT);
   } else if (owner) {
+    if (b.held && owner.gk && m.phase === 'play') {
+      // A keeper cannot carry it out of the box in their hands.
+      const d = dirOf(m, owner.team);
+      owner.x = d * Math.min(owner.x * d, P.boxDepth - P.length / 2 - 0.5); owner.z = clamp(owner.z, 0.5 - P.boxHalf, P.boxHalf - 0.5);
+    }
     carryBall(m, owner, DT);
     if (m.phase === 'play' && !b.held && b.owner >= 0) stealLoose(m, owner);
   } else {
@@ -454,6 +460,7 @@ export function step(m, inputs = []) {
       if (!stopped) meetBall(m, prev, (p) => { const c = m.controllers[(m.steered[p.i] ?? 0) - 1]; return c?.buffer ?? null; });
     }
   }
+  if (m.once >= 0 && b.last !== m.once) { m.once = -1; m.predT = 0; }
   if (m.phase === 'play' && !b.held) ballOut(m);
   return m;
 }

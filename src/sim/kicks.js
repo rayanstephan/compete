@@ -17,7 +17,7 @@ export function release(m, p, v, spin, target = -1) {
   Object.assign(b, v, spin);
   b.owner = -1; b.held = false; b.freeT = 0;
   b.last = p.i; b.lastTeam = p.team; b.block = p.i; b.blockT = 0.35;
-  b.target = target; b.shot = null; b.over = false; b.hot = 0;
+  b.target = target; b.shot = null; b.over = false; b.hot = 0; b.foot = false;
   p.guard = 0;
   m.predT = 0;
 }
@@ -96,6 +96,7 @@ export function doPass(m, p, { to, through = false, lob = false, aim = null, ben
     const v = Math.min(m.arcade ? 32 : 25, rollSpeed(L, m.arcade ? 10 : through ? 3.4 : 6)) * (1 + rndN(m) * 0.04 * err * skill);
     release(m, p, { vx: (x - b.x) / L * v, vy: 0.4, vz: (z - b.z) / L * v }, { sx: 0, sy: 0, sz: 0 }, q.i);
   }
+  b.foot = q.gk;
   m.events.push({ type: 'pass', p: p.i, to: q.i, loft, through, lob });
 }
 

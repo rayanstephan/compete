@@ -79,7 +79,7 @@ function holdBall(m, p, lv, steered) {
 // Try to stop a ball passing close by. Called for every tick of a loose ball.
 export function tryStop(m, p, prev) {
   const b = m.ball, d = dirOf(m, p.team), P = m.pitch;
-  if (b.owner >= 0 || (b.block === p.i && b.blockT > 0)) return false;
+  if (b.owner >= 0 || (b.block === p.i && b.blockT > 0) || m.once === p.i) return false;
   const line = (-d * P.length) / 2;
   const inBox = (b.x - line) * d < P.boxDepth && (b.x - line) * d > -0.1 && Math.abs(b.z) < P.boxHalf;
   if (!inBox) return false;
@@ -101,7 +101,7 @@ export function tryStop(m, p, prev) {
   const speed = hyp(b.vx, b.vz);
   if (gap > (b.hot === 2 ? 0.27 : 0.36)) return false;
   const friendly = b.lastTeam === p.team && !b.shot;
-  if (friendly && b.last >= 0 && y < 0.5) return false; // a back pass is played with the feet
+  if (friendly && b.last >= 0 && (b.foot || y < 0.5)) return false; // a back pass is played with the feet
   const hold = speed < (m.arcade ? 18 : 13) || b.hot !== 2 && (rnd(m) < clamp(1.35 - speed / 26 + (p.r.gk - 75) / 120 - gap - (dive ? 0.25 : 0), 0, 0.9) );
   const wasShot = b.shot;
   if (b.hot === 2 && !dive) { p.act = { type: 'flung', t: 0, dur: 1.1, lock: true, a: Math.atan2(b.vx, b.vz), spin: 1 }; p.vx = b.vx * 0.12; p.vz = b.vz * 0.12; }
@@ -115,8 +115,9 @@ export function tryStop(m, p, prev) {
   } else {
     // Push it wide, away from goal.
     const out = dive ? dive.dir : Math.sign(b.z - p.z) || (rnd(m) < 0.5 ? 1 : -1);
+    const flag = m.flag; // a save does not put an offside player onside
     release(m, p, { vx: d * (2 + rnd(m) * 4), vy: 1.5 + rnd(m) * 2.5, vz: out * (4 + rnd(m) * 5) }, { sx: 0, sy: 0, sz: 0 });
-    b.blockT = 0.5;
+    b.blockT = 0.5; m.flag = flag;
     m.events.push({ type: 'save', p: p.i, held: false, shot: !!wasShot, power: speed });
   }
   return true;
