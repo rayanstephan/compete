@@ -1,7 +1,7 @@
 // Starts everything and runs the clock. The parts stay separate:
 //   sim/ rules and physics   render/ drawing   ui/ screens   input/ controls   audio/ sound and commentary   data/ teams
 import * as T from '../vendor/three.js';
-import { createMatch, subsLeft, DT, powerOf } from './sim/index.js';
+import { canCross, createMatch, subsLeft, DT, powerOf } from './sim/index.js';
 import { findTeam, pickKits, pickLineup } from './data/teams.js';
 import { loadStar, saveStar, starPlayer } from './data/peter.js';
 import { MatchView } from './render/view.js';
@@ -116,7 +116,7 @@ class App {
         this.acc -= DT; this.view.beforeStep(); const ev = this.game.step(this.kickInput(m) ?? this.input.read());
         if (ev.length) { evs.push(...ev); this.onSubs(ev); if (slow && m.arcade) this.onBig(ev); this.view.onEvents(ev); }
       }
-      const c0 = m.controllers[0], b = m.ball; this.input.power(c0?.charge >= 0 ? c0.key : null, c0 ? powerOf(m, c0) : 0); const own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === this.game.team, m.arcade); const kick = this.showKicks(m, evs);
+      const c0 = m.controllers[0], b = m.ball; this.input.power(c0?.charge >= 0 ? c0.key : null, c0 ? powerOf(m, c0) : 0); const own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === this.game.team, m.arcade); const wide = !!c0 && (canCross(m, m.players[c0.player]) || c0.key === 'cross'); this.input.crossing(wide); this.hud.tip = wide && !this.input.usedTouch ? 'Press U to cross' : ''; const kick = this.showKicks(m, evs);
       this.sound.onEvents(evs, m); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt, m); this.hud.update(m, dt, kick, !!kick && this.canPass(m)); this.sound.level(this.view.joy);
       if (m.phase === 'full' && m.phaseT > 3) this.endMatch();
     }

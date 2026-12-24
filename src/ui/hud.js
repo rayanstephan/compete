@@ -54,7 +54,7 @@ export class Hud {
       const ch = powerOf(m, c), k = c.key ?? ''; this.put('p', `${Math.round(ch * 50)} ${k}`, () => { this.power.classList.toggle('on', ch > 0); this.power.firstChild.style.width = ch * 100 + '%'; this.power.classList.toggle('hot', k === 'shoot' && ch > 0.88); });
     }
     this.put('f', m.arcade ? (m.fire >= 0 ? `f${m.fire}` : `s${m.streak[0]},${m.streak[1]}`) : '', () => { const t = m.fire >= 0 ? m.fire : m.streak[1] > m.streak[0] ? 1 : 0, n = m.fire >= 0 ? 3 : m.streak[t]; this.flames.className = 'flames' + (m.fire >= 0 ? ' lit' : ''); wipe(this.flames, n > 0 && [h('em', this.teams[t].short), ...[1, 2, 3].map((k) => h('i' + (k <= n ? '.on' : '')))]); });
-    let t = kick ?? '';
+    let t = kick ?? this.tip ?? '';
     if (kick === null && m.phase === 'set' && c && m.restart.team === c.team) t = { kickoff: 'Kick-off: aim and pass', corner: 'Corner: aim, hold Pass for a longer one', throw: 'Throw-in: aim, hold Pass for a longer one', goalkick: 'Goal kick: aim, hold Pass for a longer one', penalty: 'Penalty', freekick: m.restart.shot ? 'Free kick' : 'Free kick: aim and pass' }[m.restart.type];
     this.put('h', t, (v) => { this.hint.textContent = v; this.hint.className = 'hint' + (v ? ' on' : ''); });
     if (this.capT > 0 && (this.capT -= dt) <= 0) this.cap.classList.remove('on');

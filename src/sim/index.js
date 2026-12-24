@@ -6,6 +6,7 @@ export { saveMatch, loadMatch, setHumans } from './state.js';
 export { emptyInput, powerOf, kickInputs, diveInputs } from './control.js';
 export { FORMATS, DIFFICULTY, LEVEL_NAMES, ARCADE, DT, BALL_R } from './constants.js';
 export { FORMATIONS } from './formations.js';
+export { canCross } from './cross.js';
 export { duelScene } from './duel.js';
 export { aimAt, aimedKick, pickReceiver, dirOf } from './kicks.js';
 export { flyBall } from './ball.js';

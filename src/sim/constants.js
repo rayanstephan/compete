@@ -65,6 +65,11 @@ export const ARCADE = {
 };
 
 // A header: seconds from leaving the ground to meeting the ball, lowest ball worth jumping for, and how far above their own height a player gets, m.
+// A cross. deep: how much of the pitch, from their goal line, it can come from   wide: how far from the middle, as a share of the width
+// drop: where it can come down, in box depths from the goal line   high: height there, m   time, perMetre: seconds in the air   run: speed teammates can arrive at, m/s
+// wait: how far short of the spot they hold their run, m   err: how far it can drift, m
+// guard: how near a defender must be to cut it out in the air, m, by difficulty (0.74 for any other ball)
+export const CROSS = { deep: 0.34, wide: 0.2, drop: [0.45, 0.62, 0.85], high: 1.95, time: 0.72, perMetre: 0.02, run: 5.5, wait: 2, err: 1.1, guard: { easy: 0.2, medium: 0.32, hard: 0.46, extreme: 0.6 } };
 export const HEADER = { jump: 0.25, low: 1.5, rise: 0.4 };
 
 // Bicycle kicks outside arcade. hang: seconds from leaving the ground to the strike.  low, high: height of the ball, m, when it is struck.

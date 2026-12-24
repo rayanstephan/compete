@@ -1,4 +1,5 @@
-import { ARCADE, BICYCLE, DT, HEADER, HELP, HOLD, REF } from './constants.js';
+import { doCross } from './cross.js';
+import { ARCADE, BICYCLE, CROSS, DT, HEADER, HELP, HOLD, REF } from './constants.js';
 import { clamp, dist, hyp, rnd, segDist, wrap } from './util.js';
 import { flyBall, solveKick } from './ball.js';
 import { dirOf, doClear, doPass, doShot, planAimed, release } from './kicks.js';
@@ -125,6 +126,7 @@ function kick(m, p, o) {
   if (o.type === 'shot' && m.wallMen) for (const i of m.wallMen) m.players[i].stun = 0.5; // the wall holds until the ball is past
   if (o.type === 'shot') doShot(m, p, { ...o, setPiece });
   else if (o.type === 'clear') doClear(m, p, o.power);
+  else if (o.cross) doCross(m, p, o);
   else doPass(m, p, { ...o, setPiece });
   m.freeKick = false;
   if (setPiece === 'penalty' && o.type === 'shot' && !m.duel) {
@@ -210,7 +212,7 @@ export function meetBall(m, prev, buffered) {
     if (m.arcade && !p.gk && !(b.shot && b.shot.team !== p.team) && canFly(m, p, s.d, buffered)) return overhead(m, p, buffered(p));
     if (b.block === p.i && b.blockT > 0) continue;
     if (p.gk && !(b.lastTeam === p.team && !b.shot) ) continue; // keepers use their hands, see keeper.js
-    const reach = b.shot ? 0.42 : b.target === p.i ? 0.95 : 0.74;
+    const reach = b.shot ? 0.42 : b.target === p.i ? 0.95 : b.cross && p.team !== b.lastTeam && b.y > 1 ? CROSS.guard[m.difficulty] : 0.74;
     if (s.d < reach && s.d < bd) { bd = s.d; who = p; }
   }
   if (!who || b.y > 2.5) return;

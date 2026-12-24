@@ -10,6 +10,7 @@ export const newBall = () => ({
   last: -1, lastTeam: 0,      // who touched it last
   block: -1, blockT: 0,       // player who may not touch it again just yet (they kicked it)
   target: -1,                 // player a pass is meant for
+  cross: false,               // a cross into the box, see cross.js
   shot: null,                 // { by, team, t } while a shot is in flight
   freeT: 0,
   tT: 0, tt: 0, ux: 0, uz: 0, tv: 0, lead: 0, fix: 0, slip: 0, // the last dribbling touch: length, time since, direction, speed, how far ahead
