@@ -91,7 +91,7 @@ export class Sound {
       case 'wall': this.kick(Math.min(0.6, e.power / 36), 0.8); break;
       case 'smash': this.kick(1, 0.55); this.hiss(0.4, 500, 0.25); this.shout('ooh', 0.7, 0.15); break;
       case 'super': this.kick(1, 0.7); this.sweep(260, 1500, 0.35, 0.16); break;
-      case 'overhead': this.sweep(300, 900, 0.4, 0.1); break;
+      case 'overhead': if (m?.arcade) this.sweep(300, 900, 0.4, 0.1); break;
       case 'fire': this.sweep(120, 900, 0.9, 0.2); this.hiss(0.5, 900, 1.2); break;
       case 'fireout': this.hiss(0.3, 3600, 0.7); break;
       case 'block': this.kick(0.45, 0.8); break;
