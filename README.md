@@ -27,6 +27,7 @@ The match moves in fixed steps of 1/60 s: `step(match, [input, ...])`. The same 
 ### Where to work on each thing
 
 - **Looks:** `render/body.js` (`makePlayerMesh` says what a replacement must return), `hair.js`, `atlas.js` (skin, face and kit paint), `gait.js` (walking to sprinting), `anim.js` (kicks, tackles, dives), `stadium.js`. Check bodies at `tools/dev/bodies.html?view=line`, `face`, `back` or `poses`, movements at `tools/dev/motion.html?v=1.5,4,8` or `?act=shot,pass,tackle&v=5,4,3`, and any moment of a match at `tools/dev/match.html?t=9`.
+- **Title page tricks:** `render/tricks.js` lists when and with what Peter touches the ball, and the poses around it; `render/showroom.js` has the light and camera. After a change open `tools/dev/tricks.html`: it measures the gap between ball and body.
 - **Models and textures in `assets/`:** made by the scripts in `tools/art/`, see the README there.
 - **Gameplay:** all tuning numbers are in `sim/constants.js`. After a change run `node tools/sim-report.mjs 10 5 medium` and `node tools/bot-report.mjs easy`, then `medium` and `hard`: a simple stand-in player should win easily, usually, and seldom. Add `4` or `11` after the number of matches for other formats.
 - **Commentary:** `audio/commentary.js` decides what to say for each event. To change the words or how a name sounds, see `tools/voice/README.md`.

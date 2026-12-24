@@ -107,3 +107,7 @@ img.badge { object-fit: contain; flex: none; } #hud .side { white-space: nowrap;
 .panel .me { flex: none; } .panel .me .face { width: 30%; } .panel .me { background: linear-gradient(100deg, #f7cf2e, #e8b70f 35%, rgba(190, 203, 225, .14) 35.4%); }
 @media (max-height: 640px) { .me .face { width: 27%; } .me { background: linear-gradient(100deg, #f7cf2e, #e8b70f 31%, rgba(20, 29, 52, .82) 31.4%); } .me-text strong { font-size: 26px; } .panel .me { display: none; } }
 @media (max-height: 480px) { .me .face { width: 14%; } .homebox .me { background: linear-gradient(100deg, #f7cf2e, #e8b70f 16%, rgba(20, 29, 52, .82) 16.4%); } .me-text { flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; } .me-text strong { font-size: 23px; } }
+/* Title page on an upright screen: logo at the top, buttons at the bottom, Peter and his ball in between. */
+@media (orientation: portrait) { #menu.home.show { align-items: flex-end; } .homebox { width: min(460px, 88vw); margin: 0 auto; padding-bottom: 8px; } .homebox .logo { position: fixed; top: max(22px, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; } }
+@media (orientation: portrait) { .homebox .me { height: 84px; background: linear-gradient(100deg, #f7cf2e, #e8b70f 104px, rgba(20, 29, 52, .82) 105px); } .homebox .me .face { width: 82px; } }
+@media (orientation: portrait) and (max-width: 620px) { .homebox { gap: 9px; } .homebox .mid { min-height: 46px; } }

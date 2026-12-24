@@ -67,7 +67,7 @@ class App {
   toggleSound() { this.sound.setOn(!this.sound.on); if (this.mode === 'menu') this.go('home'); }
 
   // --- moving between screens
-  async go(name, arg) { this.screen = name; if (this.mode === 'menu' || this.mode === 'result') this.music.play(); else this.music.stop(); if (name !== 'star') this.room.close = 0; $('menu').className = 'show ' + name; await screens[name](this, $('menu'), arg); if (this.keys) $('menu').querySelector('button.big')?.focus({ preventScroll: true }); }
+  async go(name, arg) { this.screen = name; if (this.mode === 'menu' || this.mode === 'result') this.music.play(); else this.music.stop(); if (name !== 'star') this.room.close = 0; this.room.play = name !== 'star'; $('menu').className = 'show ' + name; await screens[name](this, $('menu'), arg); this.frameHome(); if (this.keys) $('menu').querySelector('button.big')?.focus({ preventScroll: true }); }
   play() {
     const lineups = [[...this.lineup(0)], [...this.lineup(1)]];
     const plain = (p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star, pos: p.pos, overall: p.overall });
@@ -90,7 +90,9 @@ class App {
   quit() { this.leave(); if (this.friends) this.leaveRoom(); else this.go(this.match?.shootout ? 'shootout' : 'setup'); }
   leave() { if (this.match?.shootout && this.mode !== 'menu') this.endShootout(); this.mode = 'menu'; this.tags.clear(); this.view?.dispose(); this.view = null; this.hud.hide(); this.input.setActive(false); this.sound.quiet(); this.talk.end(); }
 
-  resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.room.resize(w, h); this.view?.resize(w, h); }
+  // Upright screens: tell the title page where the gap between the logo and the buttons is.
+  frameHome() { const l = $('menu').querySelector('.homebox > .logo'), n = l?.nextElementSibling; if (n && innerHeight > innerWidth) this.room.band = [l.getBoundingClientRect().bottom / innerHeight, n.getBoundingClientRect().top / innerHeight]; }
+  resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.room.resize(w, h); this.frameHome(); this.view?.resize(w, h); }
 
   // A change of player: new name, new body.
   onSubs(ev) { for (const e of ev) if (e.type === 'sub') { const p = this.roster.get(e.in); this.lineups[e.team][e.p % this.match.format] = p; this.view.swap(e.p, p); } }
