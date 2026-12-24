@@ -13,4 +13,4 @@ To add photos: put the originals in a folder as `<team>~<player>.jpg` (or .webp,
     python3 tools/photos/crop.py list.json originals cutouts    # needs opencv, onnxruntime, pillow and mtcnn-onnxruntime
 
 `list.json` is `{ team: { "Player name": { file, by, licence } } }`. Look at the contact sheet it writes: the check for the right player is the name in the file's title, description or categories on Commons, so leave out any picture where the name appears in none of them.
-Never add a photo of Peter or of anyone who is not a listed player.
+`photos/star/peter.webp` is Peter's own photo, added at his parent's request: only him, no background, no metadata. It is not free to reuse. Never add a photo of anyone else who is not a listed player.

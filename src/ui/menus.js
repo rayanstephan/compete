@@ -1,7 +1,7 @@
 // Menu screens (choosing teams and players is in pick.js). Each function fills the #menu element; `app` (main.js) holds the choices and moves between them.
 import { h, wipe } from './dom.js';
 import { badge } from './badge.js';
-import { commons, photoList, photoTeams } from './faces.js';
+import { commons, face, photoList, photoTeams } from './faces.js';
 import { loadIndex, loadLeague, SKINS } from '../data/teams.js';
 import { DEFAULT_STAR } from '../data/peter.js';
 import { requestSub, subsLeft } from '../sim/index.js';
@@ -16,9 +16,12 @@ export const seg = (label, opts, value, set) => {
 
 export const musicButton = (app) => h('button.small.music', { onclick: (e) => { app.music.setOn(!app.music.on); e.target.textContent = app.music.on ? 'Music on' : 'Music off'; e.target.classList.toggle('off', !app.music.on); } }, app.music.on ? 'Music on' : 'Music off');
 
+// His card on the menus: photo, name and number.
+const me = (app, onclick) => { const p = app.starInfo(); return h(onclick ? 'button.me' : 'div.me', onclick ? { onclick, 'aria-label': `${p.name}, number ${p.n}. Open my player` } : {}, face(app, p, app.teams[0].kits.home), h('span.me-text', h('strong', p.name), h('span', `Number ${p.n}`))); };
+
 export function home(app, el) {
   const s = app.star;
-  wipe(el, h('div.homebox', logo(), h('p.tag', `${s.name}, number ${s.number}. Your pitch.`),
+  wipe(el, h('div.homebox', logo(), me(app, () => app.go('star')),
     h('button.big', { onclick: () => app.go('setup') }, 'Play'),
     app.canPlayOnline() && h('button.mid', { onclick: () => app.go('online') }, 'Play with friends'),
     h('button.mid', { onclick: () => app.go('star') }, 'My player'),
@@ -39,7 +42,7 @@ export function star(app, el) {
     swatch('Eyes', [['#4a2b17', 'Dark brown'], ['#7a4d25', 'Brown'], ['#5f7d4a', 'Green'], ['#5b86a5', 'Blue'], ['#6d7780', 'Grey']], s.look.eyes, (v) => upd({}, { eyes: v })),
     swatch('Boots', [['#f2c230', 'Gold'], ['#f4f4f4', 'White'], ['#1b1b1e', 'Black'], ['#e0402f', 'Red'], ['#27b1e6', 'Blue'], ['#d6f03c', 'Lime'], ['#f07ab0', 'Pink']], s.boots, (v) => upd({ boots: v })),
     seg('Kicks with', [['R', 'Right foot'], ['L', 'Left foot']], s.foot, (v) => upd({ foot: v })));
-  wipe(el, h('div.panel.side', h('header', back(app, 'home'), h('h2', s.name), h('button.small', { onclick: (e) => { app.room.close = app.room.close ? 0 : 1; e.target.textContent = app.room.close ? 'Whole body' : 'Face'; } }, 'Face')), body,
+  wipe(el, h('div.panel.side', h('header', back(app, 'home'), h('h2', s.name), h('button.small', { onclick: (e) => { app.room.close = app.room.close ? 0 : 1; e.target.textContent = app.room.close ? 'Whole body' : 'Face'; } }, 'Face')), me(app), body,
     h('div.row.end', h('button.mid', { onclick: () => { app.room.spin += Math.PI / 2; } }, 'Turn'), h('button.big', { onclick: () => app.go('home') }, 'Done'))));
 }
 
@@ -66,7 +69,7 @@ export function credits(app, el) {
     h('p', '3D drawing uses ', a('https://threejs.org', 'three.js'), ' (MIT licence). Lettering is ', a('https://github.com/lettersoup/Sofia-Sans', 'Sofia Sans'), ' (SIL Open Font Licence). Player bodies and skin start from ', a('https://static.makehumancommunity.org/', 'MakeHuman'), ' (CC0), then get our own faces, hair, kits and movement. The evening sky is a photograph from ', a('https://polyhaven.com/a/qwantani_moonrise_puresky', 'Poly Haven'), ' (CC0). The menu music, “Seven Up Front”, was written for ComPete.'),
     h('p', 'The commentator is an AI voice, ', a('https://github.com/hexgrad/kokoro', 'Kokoro'), ' (Apache 2.0), not a copy of a real person. Stadium sounds are recordings from Freesound, shortened and mixed: by Quistard and Pablo-F (', a('https://creativecommons.org/licenses/by/3.0/', 'CC BY 3.0'), '), paulw2k, Dan_AudioFile and Zabuhailo (', a('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), '), and D.jones, Sandermotions, musita182 and bittermelonheart (CC0). The post uses "Oculus Audio Pack 01" by Oculus VR, LLC (CC BY 4.0). ', a('data/sounds/CREDITS.md', 'Full list'), '.'),
     h('p', 'Your player and settings are saved only on this device. The game collects nothing. When you play with friends, the game sends your player’s look and your moves through our server to the others in the room. Nothing is kept once the room closes.'),
-    h('p', 'Player photos come from Wikimedia Commons, each under the licence shown. We cut out the background and cropped them, and the CC BY-SA ones stay under the same licence. The players and photographers have no part in this game.'), photoCredits(a))));
+    h('p', 'Peter’s photo is a family photo and may not be reused. The other player photos come from Wikimedia Commons, each under the licence shown. We cut out the background and cropped them, and the CC BY-SA ones stay under the same licence. The players and photographers have no part in this game.'), photoCredits(a))));
 }
 // One closed list for each club, filled when it is opened.
 function photoCredits(a) {
