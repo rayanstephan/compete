@@ -1,6 +1,6 @@
 # ComPete
 
-A free soccer game that runs in the browser: nothing to install, no account. Pick any of 126 clubs, put Peter on the wing and play the computer at 5, 7 or 11 a side, with fouls, cards, offside (11 a side) and substitutions. Or play arcade mode: three a side inside walls, with turbo, big tackles, overhead kicks and a ball that catches fire after three goals in a row.
+A free soccer game that runs in the browser: nothing to install, no account. Pick any of 126 clubs, put Peter on the wing and play the computer at 5, 7 or 11 a side, with fouls, cards, offside (11 a side) and substitutions. Or play arcade mode: three a side inside walls, with turbo, big tackles, overhead kicks and a ball that catches fire after three goals in a row. Or take turns at penalties or free kicks: you shoot, then you keep goal.
 
 - **Laptop:** arrows or WASD to run, Shift to sprint, J pass, K or Space shoot (hold for power), L through ball, I skill move. While holding Shoot, I curls it, L chips it and J fakes it.
 - **iPad and phone:** left thumb runs (push further to sprint), buttons on the right.
@@ -32,8 +32,10 @@ The match moves in fixed steps of 1/60 s: `step(match, [input, ...])`. The same 
 - **Commentary:** `audio/commentary.js` decides what to say for each event. To change the words or how a name sounds, see `tools/voice/README.md`.
 - **Online play:** `net/games.js` (host and guests), `net/friends.js` (the connection), `server/` (the relay, with its own README). The host's device runs `step` and sends the whole match state as changes, 20 times a second. Guests play ahead on their own copy and slide into line. For that, everything in the match must stay plain data, and all chance must go through `rnd(m)`.
 - **Free camera:** opened from the pause menu, not in online matches. `render/freecam.js` moves it and keeps it out of the grass, players, stands and roof, `ui/freecam.js` reads touch, keys and mouse. The stand behind the match camera is built only then (`fourthSide` in `render/stadium.js`).
-- **Rules:** fouls, cards, offside, free kicks, penalties and substitutions are in `sim/rules.js`. How strict the referee is: `REF` in `sim/constants.js`. Where players may stand at each restart: `legalSpot` in `sim/rules.js`.
+- **Rules:** fouls, cards, offside, free kicks, penalties and substitutions are in `sim/rules.js`. How strict the referee is: `REF` in `sim/constants.js`. Where players may stand at each restart: `legalSpot` in `sim/rules.js`. Lining up a free kick or penalty: `SETKICK` in `sim/constants.js`, drawn by `render/aim.js`.
 - **Arcade mode:** format 4. Numbers are in `ARCADE` in `sim/constants.js`, walls and fire in `render/arcade.js`.
+- **Goal explosions:** `render/blast.js`, which any mode can use (its first lines say how). `explode` in `render/view.js` picks the colours and size, `goalBlast` in `audio/sound.js` plays the boom and the roar. In arcade `render/goal-sign.js` adds the scorer's name and the team's badge. Keep the light to one rise and fade: no flickering.
+- **Shootout (penalties and free kicks):** the rules, keepers and all difficulty numbers are in `sim/shootout.js`, the two cameras in `render/shootout-view.js`, reading a drawn shot in `input/swipe.js`, keys and flow in `src/shootout.js`, screens in `ui/shootout.js`, words in `audio/shootout-talk.js`. After a change to `LEVELS` run `node tools/shootout-report.mjs`: a stand-in player should win nearly always, about half the time, and about one in five.
 - **Shooting help:** `HELP` in `sim/constants.js`. Check it with `node tools/shot-report.mjs`.
 
 ### The choosing screens, photos and music

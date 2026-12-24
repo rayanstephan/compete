@@ -7,9 +7,9 @@ export class Hud {
   start(teams, kits, infoOf) {
     this.infoOf = infoOf; const side = (t, k) => h('span.side', h('i', { style: { background: `linear-gradient(90deg, ${k.shirt} 50%, ${k.pattern === 'plain' ? k.shorts : k.shirt2} 50%)` } }), t.short);
     this.score = h('b.nums', '0 – 0'); this.clock = h('span.clock', '1′');
-    this.name = h('strong'); this.stam = h('i'); this.power = h('div.power', h('i')); this.cap = h('div.caption', { role: 'status' }); this.banner = h('div.banner'); this.shout = h('div.shout'); this.flames = h('span.flames'); this.hint = h('div.hint');
+    this.name = h('strong'); this.stam = h('i'); this.power = h('div.power', h('i')); this.cap = h('div.caption', { role: 'status' }); this.banner = h('div.banner'); this.shout = h('div.shout'); this.flames = h('span.flames'); this.hint = h('div.hint'); this.ref = h('div.ref', { role: 'status' });
     wipe(this.el, h('div.board', side(teams[0], kits[0]), this.score, side(teams[1], kits[1]), this.clock, this.flames), h('button.pausebtn', { onclick: this.onPause, 'aria-label': 'Pause' }, h('i'), h('i')),
-      h('div.who', this.name, h('div.stam', this.stam), this.power), this.cap, this.banner, this.shout, this.hint);
+      h('div.who', this.name, h('div.stam', this.stam), this.power), this.cap, this.banner, this.shout, this.hint, this.ref);
     this.teams = teams; this.last = {}; this.capT = 0; this.el.classList.add('show');
   }
   hide() { this.el.classList.remove('show'); }
@@ -17,23 +17,32 @@ export class Hud {
   put(k, v, f) { if (this.last[k] !== v) { this.last[k] = v; f(v); } }
   // Big words in the middle for a moment. kind picks the colour.
   yell(text, small, kind = '') { this.shout.className = 'shout'; void this.shout.offsetWidth; wipe(this.shout, h('b', text), small && h('small', small)); this.shout.className = 'shout on ' + kind; clearTimeout(this.st); this.st = setTimeout(() => { this.shout.className = 'shout'; }, kind === 'fire' ? 2300 : 1500); }
+  // The referee's decision: what happened, any card, and who gets the kick.
+  decide(foul, ev) {
+    const card = ev.find((e) => e.type === 'card'), pen = ev.some((e) => e.type === 'penalty'), by = this.infoOf(foul.p), on = this.infoOf(foul.on), team = this.teams[ev.find((e) => e.type === 'out')?.team ?? 0];
+    const what = !card ? (pen ? 'Penalty!' : 'Foul!') : card.colour === 'yellow' ? 'Yellow card' : card.second ? 'Second yellow: off!' : 'Red card!';
+    wipe(this.ref, card ? h('i.card.' + card.colour, card.second && h('i.card.yellow')) : h('i.arm'), h('div', h('b', what), h('strong', `${by.name} fouled ${on.name}`), h('small', `${pen ? 'Penalty' : 'Free kick'} to ${team.name}`)));
+    this.ref.className = 'ref on'; clearTimeout(this.rt); this.rt = setTimeout(() => { this.ref.className = 'ref'; }, card ? 3300 : 2500);
+  }
   onEvents(ev, m) {
+    const foul = ev.find((e) => e.type === 'foul'); if (foul) this.decide(foul, ev);
     for (const e of ev) {
       const who = this.infoOf(e.p)?.name;
       if (e.type === 'smash') this.yell('BOOM!', '', 'hit'); else if (e.type === 'super') this.yell('SUPER SHOT!', '', 'super'); else if (e.type === 'overhead') this.yell('OVERHEAD KICK!', who, 'super');
       else if (e.type === 'fire') setTimeout(() => this.yell('ON FIRE!', `${this.teams[e.team].name}: three in a row`, 'fire'), 2100);
-      else if (e.type === 'offside') this.yell('Offside', who); else if (e.type === 'foul') this.yell('Foul', who);
-      else if (e.type === 'card') this.yell(e.colour === 'red' ? (e.second ? 'Second yellow: sent off' : 'Red card') : 'Yellow card', who, e.colour); else if (e.type === 'penalty') setTimeout(() => this.yell('Penalty!', this.teams[e.team].name), 1300);
+      else if (e.type === 'offside') this.yell('Offside', who);
       else if (e.type === 'nogoal') this.yell('No goal', 'Someone else has to touch it first');
       else if (e.type === 'sub') this.yell('Substitution', `${who} comes on`);
       if (e.type === 'goal') {
         const p = this.infoOf(e.p), as = e.assist >= 0 ? this.infoOf(e.assist) : null;
         wipe(this.banner, badge(this.teams[e.team], 74), h('div', h('b', e.over ? 'OVERHEAD GOAL!' : e.dist > m.pitch.length * 0.25 && !m.arcade ? 'WHAT A GOAL!' : 'GOAL!'), h('strong', e.own ? 'Own goal' : `${p.n}  ${p.name}`), as && h('small', `Set up by ${as.name}`)));
-        this.banner.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => this.banner.classList.remove('on'), 3900);
+        clearTimeout(this.bt); const show = () => { this.banner.classList.add('on'); this.bt = setTimeout(() => this.banner.classList.remove('on'), m.arcade ? 1500 : 3900); };
+        if (m.arcade) { this.banner.classList.remove('on'); this.bt = setTimeout(show, 2200); } else show(); // in arcade the name and badge burst out of the explosion first (render/goal-sign.js)
       }
       if (e.type === 'half') { wipe(this.banner, h('div', h('b', 'Half-time'), h('strong', `${this.teams[0].short} ${e.score[0]} – ${e.score[1]} ${this.teams[1].short}`))); this.banner.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => this.banner.classList.remove('on'), 4000); }
     }
   }
+  lining(m, c, kind) { return m.restart.go || m.restart.ran || m.restart.taker !== c.player ? '' : c.charge >= 0 ? 'Push left or right to curl it, let go to shoot' : `${kind}: move the target, then hold Shoot`; }
   update(m, dt, touch) {
     this.put('s', `${m.score[0]} – ${m.score[1]}`, (v) => { this.score.textContent = v; }); this.put('c', clockMinute(m) + '′', (v) => { this.clock.textContent = v; });
     const c = m.controllers[0], p = c && m.players[c.player];
@@ -44,8 +53,8 @@ export class Hud {
     }
     this.put('f', m.arcade ? (m.fire >= 0 ? `f${m.fire}` : `s${m.streak[0]},${m.streak[1]}`) : '', () => { const t = m.fire >= 0 ? m.fire : m.streak[1] > m.streak[0] ? 1 : 0, n = m.fire >= 0 ? 3 : m.streak[t]; this.flames.className = 'flames' + (m.fire >= 0 ? ' lit' : ''); wipe(this.flames, n > 0 && [h('em', this.teams[t].short), ...[1, 2, 3].map((k) => h('i' + (k <= n ? '.on' : '')))]); });
     let t = '';
-    if (m.phase === 'set' && c && m.restart.team === c.team) t = { kickoff: 'Kick-off: aim and pass', corner: 'Corner: aim and pass', throw: 'Throw-in: aim and pass', kickin: 'Kick-in: aim and pass', goalkick: 'Goal kick: aim and pass', penalty: 'Penalty: aim up or down and hold Shoot', freekick: m.restart.shot ? 'Free kick: hold Shoot, or pass' : 'Free kick: aim and pass' }[m.restart.type];
-    this.put('h', t, (v) => { this.hint.textContent = v; this.hint.classList.toggle('on', !!v); });
+    if (m.phase === 'set' && c && m.restart.team === c.team) t = { kickoff: 'Kick-off: aim and pass', corner: 'Corner: aim and pass', throw: 'Throw-in: aim and pass', kickin: 'Kick-in: aim and pass', goalkick: 'Goal kick: aim and pass', penalty: this.lining(m, c, 'Penalty'), freekick: m.restart.shot ? this.lining(m, c, 'Free kick') : 'Free kick: aim and pass' }[m.restart.type];
+    this.put('h', t, (v) => { this.hint.textContent = v; this.hint.className = 'hint' + (v ? ' on' : '') + (/Shoot$|shoot$/.test(v) ? ' up' : ''); });
     if (this.capT > 0 && (this.capT -= dt) <= 0) this.cap.classList.remove('on');
   }
 }

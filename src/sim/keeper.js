@@ -9,8 +9,14 @@ function incoming(m, p) {
   const b = m.ball, d = dirOf(m, p.team), P = m.pitch, line = (-d * P.length) / 2;
   if (b.owner >= 0 || b.vx * d > -5) return null;
   const plane = clamp(p.x * d, line * d, line * d + 6) * d;
-  for (const s of m.pred) {
+  for (let i = 0; i < m.pred.length; i++) {
+    let s = m.pred[i];
     if ((s.x - plane) * d <= 0.15) {
+      if (m.once >= 0 && i) {
+        // A kick they have had time to line up with is read exactly, not to the nearest tenth of a second.
+        const a = m.pred[i - 1], f = clamp((a.x - plane) / (a.x - s.x || 1), 0, 1);
+        s = { x: plane, y: lerp(a.y, s.y, f), z: lerp(a.z, s.z, f), t: lerp(a.t, s.t, f) };
+      }
       const wide = P.goalW / 2 + 0.7;
       const k = s.t > 0 ? Math.abs((line - plane) / (b.vx || 1)) : 0; // extra time to the goal line
       const zGoal = s.z + b.vz * k;
@@ -31,10 +37,13 @@ export function runKeeper(m, p, steered) {
   const shot = incoming(m, p);
   if (shot) {
     p.reactT = (p.reactT ?? 0) + DT;
-    if (p.reactT > lv.keeper * (0.75 + (100 - p.r.gk) / 100)) {
+    const blind = m.once >= 0 && m.restartWall ? (P.goalW > 7 ? 0.05 : 0.42) : 0; // the wall hides the ball at first
+    if (p.reactT > lv.keeper * (0.75 + (100 - p.r.gk) / 100) + blind) {
       const dz = shot.z - p.z;
-      if (Math.abs(dz) > 0.75 && shot.t < (P.goalW > 7 ? 0.75 : 0.62)) {
-        const speed = clamp(Math.abs(dz) / Math.max(shot.t, 0.12), 2, 6.2 * lv.reach * (0.7 + p.r.gk / 280) * (m.arcade ? 1.55 : P.goalW > 7 ? 1.35 : 1));
+      // From a free kick there is time to set, step across and get the hands, not the body, to the ball.
+      const set = m.once >= 0;
+      if (Math.abs(dz) > 0.75 && shot.t < (set ? (P.goalW > 7 ? 0.5 : 0.36) : P.goalW > 7 ? 0.75 : 0.62)) {
+        const speed = clamp((Math.abs(dz) - (set ? 0.85 : 0)) / Math.max(shot.t, 0.12), set ? 0.8 : 2, 6.2 * lv.reach * (0.7 + p.r.gk / 280) * (m.arcade ? 1.55 : P.goalW > 7 ? 1.35 : 1));
         p.act = { type: 'dive', t: 0, dur: 0.95, lock: true, dir: Math.sign(dz), high: clamp(shot.y / P.goalH, 0, 1), speed, reach: Math.abs(dz) };
         p.vx *= 0.2; p.vz = Math.sign(dz) * speed;
         return;
@@ -71,7 +80,6 @@ export function runKeeper(m, p, steered) {
 
 function holdBall(m, p, lv, steered) {
   const d = dirOf(m, p.team);
-  p.holdT = (p.holdT ?? 0) + DT;
   if (!steered) movePlayer(p, p.holdT < 0.8 ? d * 0.4 : 0, 0, false);
   if (!steered) turnTo(p, Math.atan2(d, 0));
 }

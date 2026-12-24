@@ -40,10 +40,10 @@ export const DRIBBLE = {
 // back: how far opponents stay from a free kick, corner or kick-in, as in the real rules for that size of match.
 export const FORMATS = {
   // Arcade: three a side plus keepers inside walls. The ball never goes out.
-  4: { n: 4, length: 40, width: 25, goalW: 4.6, goalH: 2.3, boxDepth: 7.5, boxHalf: 6.5, spot: 7, circle: 3.5, back: 3.5, offside: false, arcade: true, corner: 4, roof: 7.5 },
-  5: { n: 5, length: 46, width: 30, goalW: 4.4, goalH: 2.2, boxDepth: 8, boxHalf: 8, spot: 7, circle: 4, back: 5, offside: false, subs: 5 },
-  7: { n: 7, length: 64, width: 42, goalW: 5.4, goalH: 2.3, boxDepth: 11, boxHalf: 12, spot: 8.5, circle: 6, back: 5, offside: false, subs: 5 },
-  11: { n: 11, length: 105, width: 68, goalW: 7.32, goalH: 2.44, boxDepth: 16.5, boxHalf: 20.16, spot: 11, circle: 9.15, back: 9.15, offside: true, subs: 5 },
+  4: { n: 4, length: 45, width: 28, goalW: 4.6, goalH: 2.3, boxDepth: 7.5, boxHalf: 6.5, spot: 7, circle: 3.5, back: 3.5, offside: false, arcade: true, corner: 4, roof: 7.5 },
+  5: { n: 5, length: 52, width: 34, goalW: 4.4, goalH: 2.2, boxDepth: 8, boxHalf: 8, spot: 7, circle: 4, back: 5, offside: false, subs: 5 },
+  7: { n: 7, length: 72, width: 47, goalW: 5.4, goalH: 2.3, boxDepth: 11, boxHalf: 12, spot: 8.5, circle: 6, back: 5, offside: false, subs: 5 },
+  11: { n: 11, length: 115, width: 75, goalW: 7.32, goalH: 2.44, boxDepth: 16.5, boxHalf: 20.16, spot: 11, circle: 9.15, back: 9.15, offside: true, subs: 5 },
 };
 
 // Arcade mode, over the top on purpose.
@@ -56,6 +56,7 @@ export const ARCADE = {
   curl: 3,
   superAt: 0.93,            // charge that makes it a super shot
   smashSpeed: 12.5, smashReach: 0.95, throwBack: 10.5, floor: 1.15, safe: 1.9,
+  blast: 9, blastPush: 11,  // how near the goal its explosion knocks defenders over, and how hard in m/s
   hang: 0.4,                // seconds in the air before an overhead kick is struck
   streak: 3, fireGoals: 4,  // goals in a row to catch fire, and more goals before it burns out
   fireErr: 0.5, fireShot: 1.08,
@@ -71,8 +72,8 @@ export const ARCADE = {
 //  bite:    chance a skill move fools them    smash:   arcade big tackles per second when close
 export const DIFFICULTY = {
   easy:   { think: 0.4, err: 1.35, speed: 0.93, tackle: 1.4, win: -0.04, keeper: 0.28, reach: 1, shoot: 1, press: 1, lead: 0.5, bite: 0.85, smash: 0.25 },
-  medium: { think: 0.18, err: 0.9, speed: 1.02, tackle: 2.8, win: 0.12, keeper: 0.23, reach: 1.13, shoot: 1.1, press: 1, lead: 0.85, bite: 0.55, smash: 0.7 },
-  hard:   { think: 0.08, err: 0.5, speed: 1.09, tackle: 4.4, win: 0.24, keeper: 0.16, reach: 1.32, shoot: 1.2, press: 2, lead: 1, bite: 0.25, smash: 1.3 },
+  medium: { think: 0.18, err: 0.9, speed: 1.05, tackle: 2.8, win: 0.16, keeper: 0.23, reach: 1.13, shoot: 1.1, press: 1, lead: 0.85, bite: 0.55, smash: 0.7 },
+  hard:   { think: 0.08, err: 0.5, speed: 1.12, tackle: 4.4, win: 0.3, keeper: 0.16, reach: 1.32, shoot: 1.2, press: 2, lead: 1, bite: 0.25, smash: 1.3 },
 };
 // Computer teammates of a human always play at this level.
 export const TEAMMATE = { ...DIFFICULTY.medium, speed: 1, err: 0.9, tackle: 0.8, keeper: 0.25, reach: 1.06, smash: 0.35 };
@@ -85,4 +86,10 @@ export const HELP = {
 };
 
 // Realistic mode: how the referee sees things. Chances of a foul when a tackle misses the ball.
-export const REF = { stand: 0.17, slide: 0.5, behind: 1.7, yellowSlide: 0.35, yellowStand: 0.07, yellowBehind: 0.75, redBehind: 0.08 };
+// box: how much more careful defenders are in their own box. eleven: more at 11 a side, where there are fewer tackles. wait, card: seconds from the whistle to the next kick.
+export const REF = { stand: 0.42, slide: 0.7, behind: 1.5, box: 0.4, eleven: 1.5, wait: 2.6, card: 3.4, yellowSlide: 0.45, yellowStand: 0.14, yellowBehind: 0.75, redBehind: 0.08 };
+
+// Free kicks at goal and penalties, when a person lines them up.
+//  back: length of the run-up    time: seconds before it is taken for you    aim: how fast the target moves, 1/s
+//  curl: most sidespin, rad/s    err: how far it may miss, in metres at 20 m, by difficulty
+export const SETKICK = { back: 2.3, time: 15, aim: 1.25, curl: 60, slow: 17, fast: 30, err: { easy: 0.35, medium: 0.7, hard: 1.1 } };

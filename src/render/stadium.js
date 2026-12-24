@@ -69,7 +69,7 @@ function concourse(glow) {
 }
 
 export function makeStadium(P, home, away, quality) {
-  const group = new T.Group(), ground = group, W = P.length + 14, H = P.width + 12, u = { time: { value: 0 }, joy: { value: 0 } }, low = quality === 'low';
+  const group = new T.Group(), ground = group, W = P.length + 14, H = P.width + 12, u = { time: { value: 0 }, joy: { value: 0 }, wave: { value: new T.Vector4(0, 0, 0, 0) }, glow: { value: new T.Color(0, 0, 0) } }, low = quality === 'low';
   // Pitch: a ray-traced tile of real blades, read at two sizes so the repeat never shows.
   const mat = new T.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.12 }), marks = { value: pitchMarks(P, W, H, low ? 2048 : P.length > 80 ? 4096 : 2560) };
   const bands = Math.round(P.length / 5.5 / 2) * 2, sz = { value: new T.Vector4(W, H, P.length / bands, P.length / 2) };
@@ -184,37 +184,40 @@ export function makeStadium(P, home, away, quality) {
   const pos = new Float32Array(n * 4), col = new Float32Array(n * 4), hh = home.kits.home, aa = away.kits.home, cc = new T.Color(), plain = ['#d9dbde', '#20262f', '#5c6673', '#7c2a2a', '#2f527a', '#b7a274', '#10141b', '#3f5a48'], block = (s) => !closing && s > side + arc + far * 0.86 && s < LEN - side * 0.45; // away fans keep to one corner
   [...seats, ...pit].forEach(([x, y, z, light, s], i) => { const r = Math.random(), crew = i >= seats.length; cc.set(crew ? (r < 0.6 ? '#e8e52a' : '#f0642a') : block(s) ? (r < 0.6 ? aa.shirt : r < 0.72 ? aa.shirt2 : plain[i % 8]) : r < 0.4 ? hh.shirt : r < 0.5 ? hh.shirt2 : plain[(Math.random() * 8) | 0]); cc.offsetHSL((Math.random() - 0.5) * 0.02, -0.14, (Math.random() - 0.62) * 0.14); pos.set([x, y, z, light * (0.72 + Math.random() * 0.4)], i * 4); col.set([cc.r, cc.g, cc.b, ((Math.random() * PEOPLE) | 0) + (crew ? 100 : 0)], i * 4); });
   geo.setAttribute('seat', new T.InstancedBufferAttribute(pos, 4)); geo.setAttribute('tint', new T.InstancedBufferAttribute(col, 4)); geo.instanceCount = n;
-  const fans = new T.ShaderMaterial({ uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), people: { value: FANS }, shirts: { value: SHIRTS }, uT: u.time, uJ: u.joy }, fog: true,
-    vertexShader: `attribute vec4 seat, tint; uniform float uT, uJ; varying vec2 vU; varying vec4 vC; varying float vL;
+  const fans = new T.ShaderMaterial({ uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), people: { value: FANS }, shirts: { value: SHIRTS }, uT: u.time, uJ: u.joy, uW: u.wave, uG: u.glow }, fog: true,
+    vertexShader: `attribute vec4 seat, tint; uniform float uT, uJ; uniform vec4 uW; uniform vec3 uG; varying vec2 vU; varying vec4 vC; varying float vL; varying vec3 vG;
       #include <fog_pars_vertex>
-      void main() { float h = fract(sin(dot(seat.xz, vec2(12.9, 78.2))) * 43758.5), h2 = fract(h * 91.7), crew = step(50.0, tint.w), who = mod(tint.w, 100.0);
-        float up = step(h, 0.05 + uJ * 1.05) * (1.0 - crew), wild = step(0.55, uJ) * step(h2, uJ * 0.95 - 0.1), beat = floor(uT * (2.0 + h2 * 2.0) + h * 9.0);
+      void main() { // uW: a goal's x and z, how wild the fans are, seconds since. The eruption runs round the stands from the goal
+        float gap = distance(seat.xz, uW.xy), erupt = uW.z * smoothstep(0.0, 0.35, uW.w - gap / 75.0); vG = uG * exp(-gap * gap / 700.0);
+        float h = fract(sin(dot(seat.xz, vec2(12.9, 78.2))) * 43758.5), h2 = fract(h * 91.7), crew = step(50.0, tint.w), who = mod(tint.w, 100.0);
+        float up = max(step(h, 0.05 + uJ * 1.05), step(0.1, erupt)) * (1.0 - crew), wild = max(step(0.55, uJ) * step(h2, uJ * 0.95 - 0.1), step(h2, erupt * 1.3)), beat = floor(uT * (2.0 + h2 * 2.0) + h * 9.0);
         float pose = crew > 0.5 ? 1.0 : up < 0.5 ? 0.0 : (wild > 0.5 && mod(beat, 4.0) < 2.6) ? 2.0 : 1.0;
-        vec3 p = seat.xyz; p.y += pose < 0.5 ? 0.40 : 0.0; p.y += up * uJ * uJ * 0.26 * abs(sin(uT * (4.5 + h * 2.5) + h * 6.28)); 
+        vec3 p = seat.xyz; p.y += pose < 0.5 ? 0.40 : 0.0; p.y += up * uJ * uJ * 0.26 * abs(sin(uT * (4.5 + h * 2.5) + h * 6.28)); p.y += (1.0 - crew) * erupt * 0.55 * abs(sin(uT * (6.0 + h * 2.5) + h * 6.28));
         vec2 to = normalize(cameraPosition.xz - p.xz); float sway = sin(uT * (0.7 + h2) + h * 20.0) * 0.02 * (1.0 + uJ);
         p.xz += vec2(to.y, -to.x) * (position.x + sway * position.y); p.y += position.y;
         vU = vec2((who + uv.x) / ${PEOPLE}.0, (${POSES - 1}.0 - pose + uv.y) / ${POSES}.0); vC = tint; vL = seat.w * (0.94 + 0.06 * sin(uT + h * 40.0));
         vec4 mvPosition = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform sampler2D people, shirts; varying vec2 vU; varying vec4 vC; varying float vL;
+    fragmentShader: `uniform sampler2D people, shirts; varying vec2 vU; varying vec4 vC; varying float vL; varying vec3 vG;
       #include <fog_pars_fragment>
-      void main() { vec4 t = texture2D(people, vU); if (t.a < 0.45) discard; float m = texture2D(shirts, vU).r; vec3 c = mix(t.rgb, vC.rgb * t.rgb * 1.6, m); gl_FragColor = vec4(c * vL * 0.9, 1.0);
+      void main() { vec4 t = texture2D(people, vU); if (t.a < 0.45) discard; float m = texture2D(shirts, vU).r; vec3 c = mix(t.rgb, vC.rgb * t.rgb * 1.6, m); gl_FragColor = vec4(c * (vL * 0.9 + vG), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
       }` });
   const crowd = new T.Mesh(geo, fans); crowd.frustumCulled = false; group.add(crowd);
-  return { group, crowd: n, tiers, edge, back, roof: ry };
+  return { group, crowd: n, seats, tiers, edge, back, roof: ry };
   };
   const main = bowl(false); let fourth = null;
 
   return {
-    group, stats: { crowd: main.crowd },
+    group, stats: { crowd: main.crowd }, seats: main.seats,
     // Where the stands are, for a camera that must stay out of them: front line, corner sizes, rows and roof.
     shape: { x: x0, far: H / 2 + 3, farR: 9, near: sideEnd + closeR, nearR: closeR, tiers: main.tiers, edge: main.edge, back: main.back, roof: main.roof },
     fourthSide(on) { if (on && !fourth) { fourth = bowl(true); board(W - 1, 0, H / 2 - 0.4, Math.PI, 0.5, 0.95, 16, 0.85, fourth.group); } if (fourth) fourth.group.visible = on; },
-    update(dt, joy, hit) {
+    update(dt, joy, hit, blast) {
+      if (blast) { const t = blast.time.value; u.wave.value.set(blast.at.x, blast.at.z, blast.ending ? u.wave.value.z * Math.exp(-dt * 2) : t < 6 ? Math.min(1, blast.power) : 0, t); u.glow.value.copy(blast.colour).multiplyScalar(blast.lit * 0.8); }
       u.time.value += dt; u.joy.value += (joy - u.joy.value) * Math.min(1, dt * 3);
       boards.forEach((t) => { t.offset.x = (t.offset.x + dt * 0.012) % 1; });
       flags.forEach((f, i) => { f.rotation.y = Math.sin(u.time.value * 1.7 + i) * 0.4; });

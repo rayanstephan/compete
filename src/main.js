@@ -19,10 +19,12 @@ import * as cameraScreen from './ui/freecam.js';
 import { Tags } from './ui/tags.js';
 import { SoloGame } from './net/games.js';
 import { withFriends } from './net/play.js';
+import * as shootoutScreens from './ui/shootout.js';
+import { withShootout } from './shootout.js';
 
 const $ = (id) => document.getElementById(id);
-const screens = { ...menus, ...pick, ...onlineScreens, ...cameraScreen };
-const COVERS = new Set(['setup', 'teams', 'lineup']); // these hide the 3D view, so it is not drawn behind them
+const screens = { ...menus, ...pick, ...onlineScreens, ...cameraScreen, ...shootoutScreens };
+const COVERS = new Set(['setup', 'teams', 'lineup', 'shootout']); // these hide the 3D view, so it is not drawn behind them
 const SAVE = 'compete.match.v1';
 const DEFAULTS = { mode: 'real', difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid' };
 
@@ -85,8 +87,8 @@ class App {
   pause() { if (this.mode !== 'match' || this.match.phase === 'full') return; if (this.game.online) { this.input.setActive(false); return this.go('pause'); } this.mode = 'paused'; this.input.setActive(false); this.sound.quiet(); this.talk.stop(); this.go('pause'); }
   resume() { this.mode = 'match'; $('menu').className = ''; this.input.setActive(true); this.prev = performance.now(); }
   endMatch() { this.mode = 'result'; this.tags.clear(); this.matchOver?.(); this.input.setActive(false); this.hud.hide(); this.go('result'); }
-  quit() { this.leave(); if (this.friends) this.leaveRoom(); else this.go('setup'); }
-  leave() { this.mode = 'menu'; this.tags.clear(); this.view?.dispose(); this.view = null; this.hud.hide(); this.input.setActive(false); this.sound.quiet(); this.talk.end(); }
+  quit() { this.leave(); if (this.friends) this.leaveRoom(); else this.go(this.match?.shootout ? 'shootout' : 'setup'); }
+  leave() { if (this.match?.shootout && this.mode !== 'menu') this.endShootout(); this.mode = 'menu'; this.tags.clear(); this.view?.dispose(); this.view = null; this.hud.hide(); this.input.setActive(false); this.sound.quiet(); this.talk.end(); }
 
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.room.resize(w, h); this.view?.resize(w, h); }
 
@@ -99,6 +101,7 @@ class App {
 
   // --- every frame
   tick(dt) { // advance the match by dt seconds and draw it
+    if (this.match.shootout) return this.tickShootout(dt);
     const m = this.match, evs = [];
     if (this.mode === 'match') {
       const slow = m.arcade && !this.game.online; if (slow) dt *= this.pace(dt);
@@ -108,7 +111,7 @@ class App {
         if (ev.length) { evs.push(...ev); this.onSubs(ev); if (slow) this.onBig(ev); this.view.onEvents(ev); }
       }
       const b = m.ball, own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === this.game.team, m.arcade);
-      this.sound.onEvents(evs); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt, m); this.hud.update(m, dt); this.sound.level(this.view.joy);
+      this.sound.onEvents(evs, m); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt, m); this.hud.update(m, dt); this.sound.level(this.view.joy);
       if (m.phase === 'full' && m.phaseT > 3) this.endMatch();
     }
     this.view.draw(this.mode === 'paused' ? 0 : dt, this.acc / DT);
@@ -117,12 +120,13 @@ class App {
   frame(t) {
     requestAnimationFrame((q) => this.frame(q));
     const raw = Math.max(0, (t - this.prev) / 1000), dt = Math.min(0.1, raw); this.prev = t;
-    if (this.view && ['menu'].includes(this.mode) === false && !(this.mode === 'result' && this.screen !== 'result')) this.tick(dt); else { this.portraits.work(); if (!COVERS.has(this.screen)) this.room.draw(dt); }
+    if (this.view && ['menu'].includes(this.mode) === false && !(this.mode === 'result' && !this.screen.toLowerCase().endsWith('result'))) this.tick(dt); else { this.portraits.work(); if (!COVERS.has(this.screen)) this.room.draw(dt); }
     this.adapt(raw);
   }
   // Trade sharpness for smoothness when a device struggles.
   adapt(dt) {
-    if (dt > 0.25 || !dt) return; this.time += dt; if (++this.frames < 50) return;
+    if (dt > 0.25 || !dt) return; const boom = this.view?.blast; if (boom?.time.value < 1.6) return boom.pace(dt); // a short explosion must not blur the whole match
+    this.time += dt; if (++this.frames < 50) return;
     const fps = this.frames / this.time; this.frames = this.time = 0; let r = this.ratio;
     if (fps < 48) r = Math.max(0.7, r * 0.87); else if (fps > 57 && ++this.slow > 6 && r < this.maxRatio && !this.dropped) { r = Math.min(this.maxRatio, r * 1.12); this.slow = 0; }
     if (r < this.ratio) this.dropped = true;
@@ -130,6 +134,6 @@ class App {
   }
 }
 
-withFriends(App.prototype);
+withFriends(App.prototype); withShootout(App.prototype);
 const app = new App(); globalThis.compete = app;
 app.init().catch((e) => { console.error(e); const l = $('loading'); if (l) l.textContent = 'ComPete could not start. Check the internet connection, then reload the page.'; });

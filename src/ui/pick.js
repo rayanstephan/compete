@@ -20,23 +20,29 @@ const power = (team) => {
   return [['Attack', mean('FW')], ['Midfield', mean('MF')], ['Defence', mean('DF', 'GK')]];
 };
 
-export function setup(app, el) {
-  const o = app.opts, side = (t, who, i, stars) => dress(h('button.club-side' + (i ? '.right' : '.left'), { onclick: () => app.go('teams', i), 'aria-label': `${who}: ${t.name}. Change team` },
+// Two clubs facing each other, with choices underneath. here: the screen to come back to after picking a club.
+export function duel(app, el, here, title, choices) {
+  app.duel = here; const side = (t, who, i, stars) => dress(h('button.club-side' + (i ? '.right' : '.left'), { onclick: () => app.go('teams', i), 'aria-label': `${who}: ${t.name}. Change team` },
     h('span.club-head', badge(t, 64), h('span', h('small', who), h('strong', t.name)), h('span.change', 'Change team')), trio(app, stars, t.kits.home)), t.kits.home);
   const [mine, theirs] = app.teams, us = best(outfield(app.lineup(0))), star = us.find((p) => p.star), them = best(outfield(app.lineup(1)));
   wipe(el, h('div.duel',
-    h('div.topbar', back(app, 'home'), h('h2', 'New match'), musicButton(app)),
+    h('div.topbar', back(app, 'home'), h('h2', title), musicButton(app)),
     h('div.sides2', side(mine, 'You', 0, star ? [star, ...us.filter((p) => p !== star)] : us), side(theirs, 'Computer', 1, them), h('span.versus-mark', { 'aria-hidden': 'true' }, 'V')),
-    h('div.options',
+    h('div.options', choices)));
+}
+
+export function setup(app, el) {
+  const o = app.opts;
+  duel(app, el, 'setup', 'New match', [
       seg('Style', [['real', 'Realistic'], ['arcade', 'Arcade']], o.mode, (v) => { app.set({ mode: v }); setup(app, el); }),
       o.mode === 'arcade' ? h('div.field.wide', h('label', 'Arcade rules'), h('p.note', 'Three a side plus keepers, inside walls. No fouls. Three goals in a row sets the ball on fire.')) : seg('Players a side', [[5, '5'], [7, '7'], [11, '11']], o.format, (v) => { app.set({ format: v }); setup(app, el); }),
       seg('Difficulty', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']], o.difficulty, (v) => app.set({ difficulty: v })),
       seg('Match length', [[60, '2 min'], [120, '4 min'], [240, '8 min']], o.half, (v) => app.set({ half: v })),
-      h('div.go', h('button.mid', { onclick: () => app.go('lineup') }, 'Players'), h('button.big', { onclick: () => app.play() }, 'Kick off')))));
+      h('div.go', h('button.mid', { onclick: () => app.go('lineup') }, 'Players'), h('button.big', { onclick: () => app.play() }, 'Kick off'))]);
 }
 
 export async function teams(app, el, side) {
-  const ix = await loadIndex(), room = app.friends?.room, to = room ? 'room' : 'setup', now = room ? app.roomSettings().clubs[side] : app.teams[side].id;
+  const ix = await loadIndex(), room = app.friends?.room, to = room ? 'room' : app.duel ?? 'setup', now = room ? app.roomSettings().clubs[side] : app.teams[side].id;
   const grid = h('div.clubs', { role: 'group', 'aria-label': 'Clubs' }), tabs = h('div.leagues', { role: 'group', 'aria-label': 'League' }), show = h('section.preview'); let seen = null;
   const choose = (t) => { if (room) app.setRoom({ club: [side, t.id] }); else app.setTeam(side, t); app.go(to); };
   const preview = (t) => {

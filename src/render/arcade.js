@@ -1,4 +1,4 @@
-// Arcade mode's extras: glass walls with neon rails, a dark court, fire, trails, dust and confetti.
+// Arcade mode's extras: glass walls with neon rails, a dark court, fire, trails and dust.
 // view.js makes one of these when match.arcade is true. It only reads the match.
 import * as T from '../../vendor/three.js';
 
@@ -54,7 +54,7 @@ export class Arcade {
     const mouth = new T.PlaneGeometry(P.goalW, H - P.goalH).rotateY(Math.PI / 2); for (const e of [-1, 1]) { const m = new T.Mesh(mouth, new T.MeshBasicMaterial({ color: e < 0 ? HOME : AWAY, transparent: true, opacity: 0.12, side: T.DoubleSide, depthWrite: false })); m.position.set(e * P.length / 2, (H + P.goalH) / 2, 0); g.add(m); }
     scene.fog?.color.set('#221440');
 
-    // One cloud of glowing specks does the fire, sparks, dust and confetti in a single draw call.
+    // One cloud of glowing specks does the fire, sparks and dust in a single draw call.
     const G = (this.geo = new T.BufferGeometry()); this.pos = new Float32Array(MAX * 3); this.col = new Float32Array(MAX * 4); this.size = new Float32Array(MAX);
     G.setAttribute('position', new T.BufferAttribute(this.pos, 3)); G.setAttribute('tint', new T.BufferAttribute(this.col, 4)); G.setAttribute('size', new T.BufferAttribute(this.size, 1));
     this.mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { px: { value: 900 } },
@@ -71,7 +71,7 @@ export class Arcade {
   add(x, y, z, vx, vy, vz, o) { const q = this.p[this.next]; this.next = (this.next + 1) % MAX; Object.assign(q, { x, y, z, vx, vy, vz, grow: 0, fall: 0, slow: 1.5, solid: 0 }, o); q.max = q.life; }
   ring(x, z, colour) { const w = this.waves[this.wave++ % 3]; w.position.x = x; w.position.z = z; w.material.color.set(colour); w.userData.t = 0; }
 
-  onEvents(ev, m, colours) {
+  onEvents(ev, m) {
     for (const e of ev) {
       const p = m.players[e.p], q = m.players[e.on];
       if (e.type === 'smash') { this.ring(q.x, q.z, '#ffe27a'); for (let i = 0; i < 34; i++) { const a = rand(0, 6.28), s = rand(2, 8); this.add(q.x, rand(0.2, 1.3), q.z, Math.cos(a) * s, rand(0.5, 5), Math.sin(a) * s, { life: rand(0.25, 0.6), r: 1, g: rand(0.6, 0.95), b: 0.3, s: rand(0.08, 0.2), fall: 9 }); } this.dust(q.x, q.z, 14); }
@@ -79,7 +79,7 @@ export class Arcade {
       if (e.type === 'overhead') { this.ring(p.x, p.z, '#b79bff'); this.dust(p.x, p.z, 8); }
       if (e.type === 'fire') { this.ring(m.ball.x, m.ball.z, '#ff7a1a'); this.flash = 1; }
       if (e.type === 'wall') { const n = Math.min(16, e.power); for (let i = 0; i < n; i++) this.add(e.x, e.y, e.z, rand(-3, 3), rand(-1, 4), rand(-3, 3), { life: 0.4, r: 0.7, g: 0.8, b: 1, s: 0.1, fall: 6 }); }
-      if (e.type === 'goal') { const X = Math.sign(m.ball.x) * this.P.length / 2, c = colours[e.team], cs = c.map((k) => new T.Color(k)); for (let i = 0; i < 190; i++) { const k = cs[i % cs.length]; this.add(X, rand(0.5, 3), rand(-3, 3), -Math.sign(X) * rand(1, 13), rand(3, 11), rand(-8, 8), { life: rand(1.4, 3), r: k.r, g: k.g, b: k.b, s: rand(0.1, 0.2), fall: 5, slow: 1.3, solid: 0.9 }); } this.flash = 1; }
+      if (e.type === 'goal') this.flash = 1; // the explosion itself is in blast.js
     }
   }
   dust(x, z, n) { for (let i = 0; i < n; i++) this.add(x + rand(-0.4, 0.4), 0.15, z + rand(-0.4, 0.4), rand(-2.5, 2.5), rand(0.3, 1.6), rand(-2.5, 2.5), { life: rand(0.4, 0.9), r: 0.2, g: 0.19, b: 0.26, s: 0.35, grow: 1.2, solid: 0.25 }); }
@@ -106,7 +106,7 @@ export class Arcade {
     for (const w of this.waves) { w.userData.t += dt; const t = w.userData.t / 0.45; w.visible = t < 1; if (t < 1) { w.scale.setScalar(0.4 + t * 3.2); w.material.opacity = (1 - t) * 0.9; } }
     this.flash = Math.max(0, this.flash - dt * 1.4);
     this.light.intensity = burn ? 26 + Math.sin(this.t * 31) * 6 + Math.sin(this.t * 17) * 5 : 0; this.light.position.set(b.x, b.y + 0.5, b.z);
-    const glow = 0.9 + Math.sin(this.t * 2.4) * 0.1 + this.flash * (1 + Math.sin(this.t * 40)); this.neon.color.setScalar(glow);
+    const glow = 0.9 + Math.sin(this.t * 2.4) * 0.1 + this.flash * 1.4; this.neon.color.setScalar(glow);
   }
   dispose() { this.group.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); this.group.removeFromParent(); }
 }
