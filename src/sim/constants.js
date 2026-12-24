@@ -71,8 +71,8 @@ export const ARCADE = {
 //  bite:    chance a skill move fools them    smash:   arcade big tackles per second when close
 export const DIFFICULTY = {
   easy:   { think: 0.4, err: 1.35, speed: 0.93, tackle: 1.4, win: -0.04, keeper: 0.28, reach: 1, shoot: 1, press: 1, lead: 0.5, bite: 0.85, smash: 0.25 },
-  medium: { think: 0.18, err: 0.9, speed: 1.02, tackle: 2.8, win: 0.12, keeper: 0.23, reach: 1.13, shoot: 1.1, press: 1, lead: 0.85, bite: 0.55, smash: 0.7 },
-  hard:   { think: 0.08, err: 0.5, speed: 1.09, tackle: 4.4, win: 0.24, keeper: 0.16, reach: 1.32, shoot: 1.2, press: 2, lead: 1, bite: 0.25, smash: 1.3 },
+  medium: { think: 0.18, err: 0.9, speed: 1.05, tackle: 2.8, win: 0.16, keeper: 0.23, reach: 1.13, shoot: 1.1, press: 1, lead: 0.85, bite: 0.55, smash: 0.7 },
+  hard:   { think: 0.08, err: 0.5, speed: 1.12, tackle: 4.4, win: 0.3, keeper: 0.16, reach: 1.32, shoot: 1.2, press: 2, lead: 1, bite: 0.25, smash: 1.3 },
 };
 // Computer teammates of a human always play at this level.
 export const TEAMMATE = { ...DIFFICULTY.medium, speed: 1, err: 0.9, tackle: 0.8, keeper: 0.25, reach: 1.06, smash: 0.35 };
@@ -85,4 +85,10 @@ export const HELP = {
 };
 
 // Realistic mode: how the referee sees things. Chances of a foul when a tackle misses the ball.
-export const REF = { stand: 0.17, slide: 0.5, behind: 1.7, yellowSlide: 0.35, yellowStand: 0.07, yellowBehind: 0.75, redBehind: 0.08 };
+// box: how much more careful defenders are in their own box. eleven: more at 11 a side, where there are fewer tackles. wait, card: seconds from the whistle to the next kick.
+export const REF = { stand: 0.42, slide: 0.7, behind: 1.5, box: 0.4, eleven: 1.5, wait: 2.6, card: 3.4, yellowSlide: 0.45, yellowStand: 0.14, yellowBehind: 0.75, redBehind: 0.08 };
+
+// Free kicks at goal and penalties, when a person lines them up.
+//  back: length of the run-up    time: seconds before it is taken for you    aim: how fast the target moves, 1/s
+//  curl: most sidespin, rad/s    err: how far it may miss, in metres at 20 m, by difficulty
+export const SETKICK = { back: 2.3, time: 15, aim: 1.25, curl: 60, slow: 17, fast: 30, err: { easy: 0.35, medium: 0.7, hard: 1.1 } };

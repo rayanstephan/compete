@@ -1,4 +1,4 @@
-import { ARCADE, BALL_R } from './constants.js';
+import { ARCADE, BALL_R, SETKICK } from './constants.js';
 import { clamp, dist, hyp, lerp, rnd, rndN, segDist, wrap } from './util.js';
 import { flyBall, rollSpeed, solveKick } from './ball.js';
 import { noteOffside } from './rules.js';
@@ -102,7 +102,8 @@ export function doPass(m, p, { to, through = false, lob = false, aim = null, ben
 
 // power 0..1, aimZ -1..1 across the goal (null picks the side away from the goalkeeper).
 // style: 'chip' floats it over the keeper, 'curl' bends it round them, null is a straight strike.
-export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over = false, style = null, setPiece = null }) {
+export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over = false, style = null, setPiece = null, aim = null }) {
+  if (aim) return doAimed(m, p, aim, power);
   const b = m.ball, P = m.pitch, d = dirOf(m, p.team), arc = m.arcade, fire = arc && m.fire === p.team;
   const gx = d * P.length / 2, half = P.goalW / 2;
   const L = hyp(gx - b.x, b.z);
@@ -144,6 +145,34 @@ export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over
   m.stats[p.team].shots++;
   if (big) m.events.push({ type: 'super', p: p.i });
   m.events.push({ type: 'shot', p: p.i, power: over ? 1 : power, header, dist: L, over, style });
+}
+
+// A free kick or penalty someone lined up. side, bend: -1..1 along z. up: 0..1. Returns how the ball leaves
+// the foot; `off` is how far from the target it is meant to go. The aiming line on screen uses this too.
+export function aimedKick(m, p, { side, up, bend }, power, men, wall, off = { y: 0, z: 0 }) {
+  const b = m.ball, P = m.pitch, d = dirOf(m, p.team), x = (d * P.length) / 2, over = Math.max(0, power - 0.9) / 0.1;
+  const z = side * (P.goalW / 2 - 0.35) + off.z, y = Math.max(BALL_R, lerp(0.3, P.goalH - 0.3, up) + over * 0.5 + off.y);
+  const L = hyp(x - b.x, z - b.z), spin = { sx: 0, sy: bend * d * SETKICK.curl, sz: -d * 6 };
+  let T = L / lerp(SETKICK.slow, SETKICK.fast, power), v = solveKick(b, { x, y, z }, T, spin);
+  // Over the wall unless it bends round it: slow it down until it clears their heads.
+  for (let k = 0; k < 14 && men?.length && hitsWall(m, b, v, spin, men, wall); k++) { T *= 1.07; v = solveKick(b, { x, y, z }, T, spin); }
+  return { v, spin, L };
+}
+
+function hitsWall(m, b, v, spin, men, wall) {
+  const g = { x: b.x, y: b.y, z: b.z, ...v, ...spin };
+  for (let k = 0; k < 90 && hyp(g.x - b.x, g.z - b.z) < wall - 0.5; k++) flyBall(g, 1 / 60);
+  return g.y < 2 && men.some((i) => Math.abs((m.players[i].x - b.x) * (g.z - b.z) - (m.players[i].z - b.z) * (g.x - b.x)) / hyp(g.x - b.x, g.z - b.z) < 0.6);
+}
+
+function doAimed(m, p, aim, power) {
+  const b = m.ball, far = hyp((dirOf(m, p.team) * m.pitch.length) / 2 - b.x, b.z) / 20, skill = 0.6 + clamp((100 - p.r.sho) / 40, 0.1, 1.4);
+  const miss = SETKICK.err[m.difficulty] * (0.4 + 0.6 * far) * skill * (1 + Math.max(0, power - 0.85) * 5) * (m.restartWall ? 1 : 1.5);
+  const { v, spin, L } = aimedKick(m, p, aim, power, m.wallMen, m.restartWall, { z: rndN(m) * miss, y: rndN(m) * miss * 0.6 });
+  release(m, p, v, spin);
+  b.shot = { by: p.i, team: p.team, t: 0, dist: L };
+  m.stats[p.team].shots++;
+  m.events.push({ type: 'shot', p: p.i, power, header: false, dist: L, over: false, style: Math.abs(aim.bend) > 0.4 ? 'curl' : null });
 }
 
 function heightAt(b, v, spin, D) {
