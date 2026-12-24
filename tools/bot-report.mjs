@@ -19,7 +19,7 @@ for (let s = 0; s < n; s++) {
       else if (m.phase === 'set') { inp.x = -D * 0.5; inp.z = -Math.sign(p.z || 1) * 0.6; inp.pass = m.tick % 24 === 0; }
       else if (b.owner === p.i) {
         if (hold > 0 || L < 13) { if (hold === 0) { hold = 2 + (r % 3); aim = r % 2 ? 1 : -1; } inp.x = D * 0.5; inp.z = aim * 0.8; inp.shoot = --hold > 0; }
-        else { inp.x = D; inp.z = -Math.sign(p.z) * 0.3 + (nd < 3 && (near.x - p.x) * D > 0 ? -Math.sign(near.z - p.z || 1) * 1.2 : 0); inp.sprint = nd > 2.5; inp.pass = nd < 1.8 && r % 3 === 0; inp.skill = nd < 2 && r % 5 === 0; }
+        else { inp.x = D; inp.z = -Math.sign(p.z) * 0.3 + (nd < 3 && (near.x - p.x) * D > 0 ? -Math.sign(near.z - p.z || 1) * 1.2 : 0); inp.sprint = nd > 2.5; inp.pass = b.held ? p.holdT > 1 && m.tick % 24 === 0 : nd < 1.8 && r % 3 === 0; inp.skill = nd < 2 && r % 5 === 0; }
       } else { hold = 0; const q = m.players[b.owner] ?? b, dx = q.x + (q.vx ?? 0) * 0.3 - p.x, dz = q.z + (q.vz ?? 0) * 0.3 - p.z, k = Math.hypot(dx, dz) || 1; inp.x = dx / k; inp.z = dz / k; inp.sprint = k > 3; inp.shoot = b.owner >= 0 && m.players[b.owner].team === 1 && k < 1.3 && r % 2 === 0; }
     }
     const was = m.phase; step(m, [inp]);

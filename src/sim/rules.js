@@ -1,6 +1,6 @@
 // The referee and the bench: fouls, cards, offside, free kicks, penalties and substitutions.
 // Arcade mode uses none of this.
-import { REF } from './constants.js';
+import { DT, REF } from './constants.js';
 import { clamp, dist, hyp, rnd } from './util.js';
 import { dirOf } from './kicks.js';
 
@@ -126,6 +126,21 @@ export function keepLegal(m, r) {
 
 // A kick at goal that is lined up first, with a run-up.
 export const aimed = (r) => r?.type === 'penalty' || !!r?.shot;
+
+// A keeper holding the ball may not be challenged or crowded. Opponents step back, whoever steers them.
+export function clearKeeper(m) {
+  const b = m.ball, k = m.players[b.owner];
+  if (m.phase !== 'play' || !b.held || !k?.gk) return;
+  const need = m.pitch.offside ? 5 : 3.5, X = m.pitch.length / 2, Z = m.pitch.width / 2;
+  for (const p of m.players) {
+    const g = dist(p, k);
+    if (p.team === k.team || p.off || g >= need) continue;
+    const ux = g > 0.05 ? (p.x - k.x) / g : dirOf(m, k.team), uz = g > 0.05 ? (p.z - k.z) / g : 0, into = p.vx * ux + p.vz * uz, back = Math.min(need - g, 5.5 * DT);
+    if (into < 0) { p.vx -= ux * into; p.vz -= uz * into; }
+    p.x = clamp(p.x + ux * back, -X, X); p.z = clamp(p.z + uz * back, -Z, Z);
+    if (p.act?.type === 'tackle' || p.act?.type === 'slide') p.act.tried = true;
+  }
+}
 
 // --- Free kicks and penalties: where everyone stands -------------------------------------------
 export function placeFreeKick(m, r, spot) {

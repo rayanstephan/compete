@@ -80,7 +80,6 @@ export function runKeeper(m, p, steered) {
 
 function holdBall(m, p, lv, steered) {
   const d = dirOf(m, p.team);
-  p.holdT = (p.holdT ?? 0) + DT;
   if (!steered) movePlayer(p, p.holdT < 0.8 ? d * 0.4 : 0, 0, false);
   if (!steered) turnTo(p, Math.atan2(d, 0));
 }
