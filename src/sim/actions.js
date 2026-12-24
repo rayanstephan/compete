@@ -14,7 +14,7 @@ const NO_SPIN = { sx: 0, sy: 0, sz: 0 };
 export function orderKick(m, p, o) {
   if (o.type === 'skill') return startSkill(m, p, o);
   if (p.act && p.act.type !== 'skill') return;
-  if (m.phase === 'set' && aimed(m.restart) && !m.restart.ran) { m.restart.go ??= o.aim ? { ...o, plan: planAimed(m, p, o) } : o; return; } // run up first
+  if (m.phase === 'set' && aimed(m.restart) && !m.restart.ran) { m.restart.from ??= { x: p.x, z: p.z, face: p.face }; m.restart.go ??= o.aim ? { ...o, plan: planAimed(m, p, o) } : o; return; } // run up first
   const hands = m.ball.held;
   const hit = o.first ? 0.04 : { shot: 0.13, pass: 0.07, clear: 0.12 }[o.type];
   const thrown = hands && m.phase === 'set'; // a throw-in: back behind the head first

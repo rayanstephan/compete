@@ -22,12 +22,13 @@ const SPOTS = [[19, 3], [21, -7], [23, 5], [20, 10], [25, -4], [18.5, -3], [22, 
 //  Their keeper: read: chance of going the right way at a penalty    slow: seconds before moving    dive: m/s
 //                reach: how close is close enough, m                 err: misjudging where it will cross, m   swerve: fooled by curl
 //  Their kicks:  power, wide: from and to      stray: how wild       mess: chance of a poor free kick     tricks: chance of a dip, float or knuckleball
-//  Your keeper:  tell: seconds before the strike that the target shows (null: never)   hands: how close is close enough, m    spring: your dive at a free kick, m/s
+//  Your keeper:  tell: seconds before the strike that the target shows (null: never)    flash: and for how long, if not until the ball arrives
+//                patient: waits with an early dive until it will meet the ball, otherwise you time it too     hands: how close is close enough, m    spring: your dive at a free kick, m/s
 export const LEVELS = {
-  easy: { aim: 0.3, lift: 12, guide: 1, read: 0.42, slow: 0.12, dive: 6.6, reach: 0.36, err: 0.8, swerve: 1, power: [0.35, 0.62], wide: [1.5, 3], stray: 0.35, mess: 0.15, tricks: 0.1, tell: 0.28, spring: 7.6, hands: 0.55 },
-  medium: { aim: 0.5, lift: 5, guide: 0.5, read: 0.5, slow: 0.08, dive: 7.2, reach: 0.38, err: 0.6, swerve: 0.8, power: [0.45, 0.75], wide: [1.6, 3], stray: 0.4, mess: 0.08, tricks: 0.25, tell: 0.24, spring: 7.4, hands: 0.52 },
-  hard: { aim: 0.7, lift: 3, guide: 0, read: 0.54, slow: 0.07, dive: 7.9, reach: 0.4, err: 0.58, swerve: 0.75, power: [0.55, 0.85], wide: [1.9, 3.1], stray: 0.42, mess: 0.03, tricks: 0.4, tell: null, spring: 6, hands: 0.56 },
-  extreme: { aim: 0.7, lift: 3, guide: 0, read: 0.58, slow: 0.05, dive: 8.4, reach: 0.42, err: 0.5, swerve: 0.65, power: [0.62, 0.9], wide: [2.1, 3.2], stray: 0.38, mess: 0.01, tricks: 0.6, tell: null, spring: 6, hands: 0.54 },
+  easy: { aim: 0.3, lift: 12, guide: 1, read: 0.42, slow: 0.12, dive: 6.6, reach: 0.36, err: 0.8, swerve: 1, power: [0.35, 0.62], wide: [1.5, 3], stray: 0.35, mess: 0.15, tricks: 0.1, tell: 0.32, patient: true, spring: 7.6, hands: 0.58 },
+  medium: { aim: 0.5, lift: 5, guide: 0.5, read: 0.5, slow: 0.08, dive: 7.2, reach: 0.38, err: 0.6, swerve: 0.8, power: [0.45, 0.75], wide: [1.6, 3], stray: 0.4, mess: 0.08, tricks: 0.25, tell: 0.28, patient: true, spring: 7.4, hands: 0.55 },
+  hard: { aim: 0.7, lift: 3, guide: 0, read: 0.54, slow: 0.07, dive: 7.9, reach: 0.4, err: 0.58, swerve: 0.75, power: [0.55, 0.85], wide: [1.9, 3.1], stray: 0.42, mess: 0.03, tricks: 0.4, tell: 0.32, flash: 0.18, spring: 6, hands: 0.59 },
+  extreme: { aim: 0.7, lift: 3, guide: 0, read: 0.58, slow: 0.05, dive: 8.4, reach: 0.42, err: 0.5, swerve: 0.65, power: [0.62, 0.9], wide: [2.1, 3.2], stray: 0.38, mess: 0.01, tricks: 0.6, tell: null, spring: 6, hands: 0.57 },
 };
 const SIGHT = 0.3, HEAVY = 0.6; // free kicks: seconds the wall hides the ball from their goalkeeper, and how much slower a dive from a standing start is
 
@@ -67,6 +68,8 @@ const human = (s, team) => s.humans.includes(team);
 export const levelOfShootout = (s) => LEVELS[s.difficulty];
 export const isFree = (s) => s.kind === 'free';
 
+const homeOf = (s) => (isFree(s) ? -Math.sign(s.spot.z) * 0.55 : 0); // where the goalkeeper waits
+
 // --- Setting the scene -----------------------------------------------------------------------------
 function setUp(s) {
   const n = s.kicks[s.turn].length, foe = 1 - s.turn, b = Object.assign(s.ball, newBall());
@@ -79,7 +82,7 @@ function setUp(s) {
   const plant = { x: b.x - Math.sin(to) * 0.42 + Math.cos(to) * side * 0.12, z: b.z - Math.cos(to) * 0.42 - Math.sin(to) * side * 0.12 };
   s.from = { x: plant.x - Math.sin(a) * 3.1, z: plant.z - Math.cos(a) * 3.1, px: plant.x, pz: plant.z, to };
   Object.assign(k, { off: false, x: s.from.x, z: s.from.z, face: Math.atan2(b.x - s.from.x, b.z - s.from.z) });
-  Object.assign(g, { off: false, x: GOAL - 0.45, z: isFree(s) ? -Math.sign(b.z) * 0.55 : 0 }); g.face = Math.atan2(b.x - g.x, b.z - g.z);
+  Object.assign(g, { off: false, x: GOAL - 0.45, z: (s.home = homeOf(s)) }); g.face = Math.atan2(b.x - g.x, b.z - g.z);
   const seen = new Set([k.id, g.id]); // the star can be both kicker and goalkeeper: never show the same person twice
   s.wall = []; if (s.people) s.by = [0, 1].map((t) => turnOf(s, t));
   if (isFree(s)) {
@@ -125,11 +128,20 @@ function startRun(s, kick) {
   const k = { power, spin: spinOf(kick.spin).id, curl: clamp(kick.curl ?? 0, -1, 1), z: clamp(kick.z, -7, 7) + rndN(s) * stray * 0.8, y: Math.max(BALL_R, clamp(kick.y, 0, 5) + rndN(s) * stray * 0.55 + past * 0.35 * lv.aim) };
   const lift = mine ? lv.lift : kick.mess ? 0 : 12, f = flightOf(s, k, lift, k.spin === 'knuckle' ? rnd(s) : null);
   s.shot = { ...k, ...f, spun: f.spin, spin: k.spin, bend: bendOf(k.spin, k.curl), t: -RUN };
-  s.phase = 'run'; s.phaseT = 0;
+  s.waited = s.phaseT; s.phase = 'run'; s.phaseT = 0;
   // Where and when it reaches the goalkeeper, and where a goalkeeper would expect a knuckleball.
   const reach = ({ v, spin }) => { const b = { ...newBall(), x: s.spot.x, z: s.spot.z, ...v, ...spin }; let t = 0; while (b.x < s.players[s.keeper].x && t < 4) { flyBall(b, DT); t += DT; } return { t, z: b.z, y: b.y }; };
   s.shot.at = reach(f); s.shot.looks = k.spin === 'knuckle' ? reach(flightOf(s, k, lift)) : s.shot.at;
   if (!human(s, 1 - s.turn)) keeperPlan(s);
+}
+
+// The person taking it has changed their mind during the run-up: back to the start of the same kick, with nothing used up.
+// Not once the goalkeeper has gone, or you could wait to see which way, nor once your time for the kick has run out.
+export const canCallOff = (s) => s.phase === 'run' && human(s, s.turn) && !(s.people && s.waited > PATIENCE) && !s.dive && !(human(s, 1 - s.turn) && s.asked && s.shot.t > EARLIEST);
+function callOff(s) {
+  const k = s.players[s.kicker], g = s.players[s.keeper], b = s.ball, f = s.from;
+  Object.assign(k, { x: f.x, z: f.z, vx: 0, vz: 0, act: null, face: Math.atan2(b.x - f.x, b.z - f.z) }); Object.assign(g, { z: s.home, vx: 0, vz: 0, act: null }); g.face = Math.atan2(b.x - g.x, b.z - g.z);
+  s.shot = s.plan = s.asked = s.dive = null; s.phase = 'set'; s.phaseT += s.waited; s.cut++; // the time already taken still counts
 }
 
 const TRICKS = SPINS.filter((k) => !k.turn && k.id !== 'straight').map((k) => k.id);
@@ -162,7 +174,17 @@ const ARMS = 1.2; // from the hips to the hands at full stretch
 
 const yours = (s) => ({ dive: isFree(s) ? LEVELS[s.difficulty].spring : 8.4 });
 // You choose where; on easy and medium your goalkeeper holds an early dive until it will meet the ball. On hard you time it too.
-export const goodTime = (s, to) => (LEVELS[s.difficulty].tell == null ? -9 : s.shot.at.t - diveTime(yours(s), Math.abs(to.z - s.players[s.keeper].z)) - 0.08);
+const goodTime = (s, to) => (!LEVELS[s.difficulty].patient ? -9 : s.shot.at.t - diveTime(yours(s), Math.abs(to.z - s.players[s.keeper].z)) - 0.08);
+
+// What a person asked their goalkeeper to do. Until it is time to dive they step across towards that side, so that it is
+// plain the choice was heard, and another choice can still be made. Also used in matches, see duel.js.
+const EARLIEST = -0.65, STEP = 1.5, AWAY = 0.5; // the first moment they may go, in seconds from the strike, the pace of the steps in m/s, and how far they take you: a full dive covers more than standing there
+export const patient = (s) => !!LEVELS[s.difficulty].patient;
+export const gone = (s, asked) => !!s.dive || (!!asked && s.shot.t > EARLIEST);
+export function goFor(s, to) {
+  if (s.shot.t <= EARLIEST) return; if (s.shot.t >= goodTime(s, to)) return startDive(s, to, true);
+  const g = s.players[s.keeper], d = clamp(clamp(to.z, -3.75, 3.75), s.home - AWAY, s.home + AWAY) - g.z, v = Math.sign(d) * Math.min(STEP, Math.abs(d) / DT); g.z += v * DT; g.vz = v;
+}
 
 export function startDive(s, to, mine) {
   const g = s.players[s.keeper], lv = LEVELS[s.difficulty], z = clamp(to.z, -3.75, 3.75), y = clamp(to.y, 0.12, 2.5), d = z - g.z, D = Math.abs(d), dir = Math.sign(d) || 1;
@@ -215,14 +237,17 @@ export function chanceNow(s) {
 /**
  * Move on by one tick. inputs[i] belongs to s.humans[i]:
  *   Online, s.hold keeps a kick from starting while someone is away.
- *   kick: { z, y, power, curl, spin } to shoot, dive: { z, y } to dive to that point. Both are ignored when it is not the time.
+ *   kick: { z, y, power, curl, spin } to shoot, cancel: true to call it off again before the strike, dive: { z, y } to dive to that point.
+ *   Each is ignored when it is not the time.
  */
 export function stepShootout(s, inputs = []) {
   s.events.length = 0; s.tick++; s.phaseT += DT;
   const b = s.ball, k = s.players[s.kicker], g = s.players[s.keeper], of = (t) => inputs[s.humans.indexOf(t)] ?? {};
   for (const p of s.players) if (p !== g && p.act && (p.act.t += DT) >= p.act.dur) p.act = null;
 
+  const dive = human(s, 1 - s.turn) && of(1 - s.turn).dive;
   if (s.phase === 'set') {
+    if (dive && patient(s)) s.asked = dive;
     if (s.hold) { s.phaseT = 0; return s; }
     if (human(s, s.turn)) { const kick = of(s.turn).kick; if (kick) startRun(s, kick); else if (s.phaseT > (s.people ? PATIENCE : 45) && !s.practice) startRun(s, { z: rndN(s) * 2, y: 0.8, power: 0.3, curl: 0 }); }
     else if (s.phaseT > 1.9) startRun(s, kickerIdea(s));
@@ -230,8 +255,8 @@ export function stepShootout(s, inputs = []) {
   }
   if (s.phase === 'full') return s;
 
-  const dive = of(1 - s.turn).dive;
-  s.shot.t += DT;
+  if (of(s.turn).cancel && canCallOff(s)) { callOff(s); return s; }
+  s.shot.t += DT; if (!s.dive) g.vz = 0;
   if (s.phase === 'run') {
     // Speed up into the ball, and turn to face the goal at the end.
     const u = clamp(s.phaseT / RUN, 0, 1), e = Math.pow(u, 1.7), f = s.from, x = lerp(f.x, f.px, e), z = lerp(f.z, f.pz, e);
@@ -246,8 +271,8 @@ export function stepShootout(s, inputs = []) {
   } else { k.vx *= 0.9; k.vz *= 0.9; k.x += k.vx * DT; k.z += k.vz * DT; }
 
   // The goalkeeper gets one dive.
-  if (!s.dive && (s.phase === 'play' || (s.phase === 'run' && s.phaseT > 0.3))) {
-    if (human(s, 1 - s.turn)) { if (dive && !s.asked) s.asked = dive; if (s.asked && s.shot.t >= goodTime(s, s.asked)) startDive(s, s.asked, true); } else if (s.plan && s.shot.t >= s.plan.t) startDive(s, s.plan, false);
+  if (!s.dive && (s.phase === 'play' || s.phase === 'run')) {
+    if (human(s, 1 - s.turn)) { if (dive) s.asked = dive; if (s.asked) goFor(s, s.asked); } else if (s.plan && s.shot.t >= s.plan.t) startDive(s, s.plan, false);
   }
   moveKeeper(s);
   if (s.phase === 'run') return s;
@@ -291,7 +316,7 @@ export function stepShootout(s, inputs = []) {
 }
 // The point the computer is aiming at, once the difficulty lets you see it. Null otherwise.
 export function tellOf(s) {
-  const early = LEVELS[s.difficulty].tell, at = s.shot?.at; if (early == null || !at || !(s.phase === 'run' || s.phase === 'play')) return null;
+  const { tell: early, flash = 9 } = LEVELS[s.difficulty], at = s.shot?.at; if (early == null || !at || !(s.phase === 'run' || s.phase === 'play')) return null;
   const from = isFree(s) ? at.t * (0.4 - early) : -early; // a free kick flies long enough to follow with the eye
-  return s.shot.t < from ? null : { z: at.z, y: at.y, left: clamp((at.t - s.shot.t) / (at.t - from), 0, 1) };
+  return s.shot.t < from || s.shot.t > from + flash ? null : { z: at.z, y: at.y, left: clamp((at.t - s.shot.t) / (at.t - from), 0, 1) };
 }

@@ -1,5 +1,5 @@
 // Joins the shootout to the game: adds it to the App in main.js. Rules are in sim/shootout.js, drawing in render/shootout-view.js.
-import { createShootout, stepShootout, tellOf, kickPath, SHOOTOUT_LEVELS, SQUAD, DT, PATIENCE } from './sim/index.js';
+import { createShootout, stepShootout, tellOf, kickPath, SHOOTOUT_LEVELS, SQUAD, DT, PATIENCE, canCallOff, patient } from './sim/index.js';
 import { NICKS } from './net/protocol.js';
 import { pickKits } from './data/teams.js';
 import { ShootoutView } from './render/shootout-view.js';
@@ -40,7 +40,7 @@ const extra = {
   myGo(s) { return !this.game.online || s.by[this.game.team] === 'p' + this.friends?.you; },
   nickOf(name) { const p = this.friends?.room?.people.find((q) => 'p' + q.id === name); return p ? NICKS[p.nick] : ''; },
   // How things stand for the controls in kick-controls.js. Null when someone else has this go.
-  shootNow() { const s = this.match; if (this.mode !== 'match' || !s?.shootout || !this.myGo(s)) return null; const run = s.phase === 'run'; return { mine: s.turn === this.game.team, set: s.phase === 'set' && !s.hold && this.game.kicked !== s.cut, run, live: s.phase === 'play' || (run && s.phaseT > 0.3), asked: !!(s.dive || s.asked), d: 1, plane: s.players[s.keeper].x }; },
+  shootNow() { const s = this.match; if (this.mode !== 'match' || !s?.shootout || !this.myGo(s)) return null; const run = s.phase === 'run', set = s.phase === 'set' && !s.hold, sent = set && this.game.kicked === s.cut, mine = s.turn === this.game.team; return { mine, set: set && !sent, run, stop: mine && (sent || canCallOff(s)), live: s.phase === 'play' || run || (set && patient(s)), asked: !!s.dive, d: 1, plane: s.players[s.keeper].x }; },
 
   // --- every frame
   tickShootout(dt) {

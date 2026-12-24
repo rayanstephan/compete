@@ -69,3 +69,16 @@ test('the room’s choices build it: your own player shoots, and saves when alon
     b = await build([who(1, 0, true)]); assert.deepEqual(b.match.humans, [0]); assert.equal(cleanSettings({}).play, 'match'); assert.equal(cleanSettings({ play: 'hack' }).play, 'match');
   } finally { globalThis.fetch = was; }
 });
+test('a friend far away can call a kick off and take it again, and everyone sees the same', () => {
+  assert.deepEqual(unpackAsks(Uint8Array.from([0, ...packAsk({ cancel: true }), 0]), 0), [{}, { set: 1, cancel: true }, {}]);
+  for (const delay of [2, 9]) for (const early of [0, 12, 25]) {
+    const P = party(2, delay), act = person(), left = [2, 2], at = [0, 0], cuts = [];
+    finish(P, (d) => {
+      const s = d.game.match, t = d.p.side, mine = s.turn === t, sent = s.phase === 'run' || d.game.kicked === s.cut;
+      if (mine && left[t] && sent && s.phase !== 'play') { if (at[t]++ >= early) { left[t]--; at[t] = 0; cuts.push(s.cut); return { cancel: true }; } return null; }
+      return mine ? act(d) : s.shot?.t > -0.05 ? act(d) : null;
+    });
+    assert.deepEqual(left, [0, 0]); const s = P.real, all = s.kicks[0].length + s.kicks[1].length; assert.ok(s.cut >= all - 1 + 4, `${s.cut} ${all}`); assert.ok(!P.net.again);
+    for (const d of P.dev) { assert.deepEqual([...d.game.match.score], s.score); assert.equal(d.log.filter((e) => e.type === 'shot').length, all); assert.equal(d.log.filter((e) => e.type === 'so_result').length, all); }
+  }
+});

@@ -4,7 +4,7 @@ import { clamp, dist, hyp, wrap } from './util.js';
 import { aimAt, dirOf, kickOffMate, pickReceiver } from './kicks.js';
 import { orderKick, startTackle } from './actions.js';
 import { aimed } from './rules.js';
-import { askDive, inGoal } from './duel.js';
+import { askDive, callOff, canCallOff, inGoal } from './duel.js';
 import { ahead } from './practice.js';
 import { SPINS } from './spins.js';
 
@@ -126,15 +126,17 @@ export function readController(m, c, inp) {
 
 // --- Free kicks at goal and penalties. The person's device works out the whole kick, or the dive (src/kick-controls.js),
 // and sends it as a few ticks of ordinary controls with `set` on them, so it travels online like everything else.
-//   set 1: a point on the goal line    2: bend and power    3: the spin, and go
+//   set 1: a point on the goal line    2: bend and power    3: the spin, and go.   1 during the run-up calls the kick off
 const WIDE = 0.8, HIGH = 0.75; // how far outside the goal a point can be, as shares of its width and height
 const point = (m, { z, y }) => ({ ...emptyInput(), set: 1, x: clamp(z / (m.pitch.goalW * WIDE), -1, 1), z: clamp(y / (m.pitch.goalH * HIGH) - 1, -1, 1) });
 const unpoint = (m, i) => ({ z: i.x * m.pitch.goalW * WIDE, y: (i.z + 1) * m.pitch.goalH * HIGH });
 export const kickInputs = (m, k) => [point(m, k), { ...emptyInput(), set: 2, x: k.curl, z: k.power * 2 - 1 }, { ...emptyInput(), set: 3, x: Math.max(0, SPINS.findIndex((s) => s.id === k.spin)) / 10 }];
+export const cancelInputs = () => [{ ...emptyInput(), set: 1 }];
 export const diveInputs = (m, to) => [point(m, to)];
 
 function lineUp(m, p, inp, down) {
   const r = m.restart, a = r.aim;
+  if (r.go && inp.set === 1 && canCallOff(m)) callOff(m);
   if (r.go || r.ran) return;
   if (inp.set === 1) Object.assign(a, aimAt(m, unpoint(m, inp)));
   else if (inp.set === 2) { a.bend = inp.x; a.power = (inp.z + 1) / 2; }
