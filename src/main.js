@@ -15,6 +15,7 @@ import * as pick from './ui/pick.js';
 import { Portraits } from './ui/portraits.js';
 import { Music } from './audio/music.js';
 import * as onlineScreens from './ui/online.js';
+import * as cameraScreen from './ui/freecam.js';
 import { Tags } from './ui/tags.js';
 import { SoloGame } from './net/games.js';
 import { withFriends } from './net/play.js';
@@ -22,7 +23,7 @@ import * as shootoutScreens from './ui/shootout.js';
 import { withShootout } from './shootout.js';
 
 const $ = (id) => document.getElementById(id);
-const screens = { ...menus, ...pick, ...onlineScreens, ...shootoutScreens };
+const screens = { ...menus, ...pick, ...onlineScreens, ...cameraScreen, ...shootoutScreens };
 const COVERS = new Set(['setup', 'teams', 'lineup', 'shootout']); // these hide the 3D view, so it is not drawn behind them
 const SAVE = 'compete.match.v1';
 const DEFAULTS = { mode: 'real', difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid' };

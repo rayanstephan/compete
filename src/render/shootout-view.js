@@ -14,34 +14,12 @@ export class ShootoutView extends MatchView {
     this.aimRing = flat(0.2, 0.27, '#ffd23c'); this.aimDot = flat(0, 0.07, '#ffd23c'); this.tell = flat(0.84, 1, '#ffd23c'); this.dived = flat(0.1, 0.17, '#ffffff');
     // The way the ball will go, as dots; and the streak it leaves behind.
     const dots = (n, size, color) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(n * 4), 4)); const p = new T.Points(g, new T.PointsMaterial({ size, map: blob(), color, vertexColors: true, transparent: true, depthWrite: false })); p.frustumCulled = false; p.visible = false; this.scene.add(p); return p; };
-    this.closeBowl(renderer);
+    // Seen from behind the goal, the side a match leaves open needs its stand, and it stays when the free camera closes.
+    this.stadium.fourthSide(true); this.stadium.fourthSide = () => {};
+    this.nets = this.stadium.group.children.filter((o) => o.isMesh && o.material.transparent && (!o.frustumCulled || Math.abs(o.position.x) === X)); // the backs and sides of both goals
     this.guide = dots(60, 0.3, '#ffe98a'); this.trail = dots(TRAIL, 0.24, '#ffffff'); this.past = [];
     this.players.forEach((v, i) => { const u = v.anim.update.bind(v.anim); v.anim.update = (dt, s) => { u(dt, s); if (i % SQUAD === 0) this.stance(this.m.players[i], v.mesh.bones, dt, i); else if (this.m.wall.includes(i)) this.guard(this.m.players[i], v.mesh.bones); }; });
     this.set = {};
-  }
-
-  // The match stadium is open on the side its camera sits. Seen from behind the goal that side needs a stand too:
-  // turn a copy of the bowl half round, and cut both where the corners meet.
-  closeBowl(renderer) {
-    const P = this.m.pitch, H = P.width + 12, W = P.length + 14, cut = H / 2 - 6, g = this.stadium.group, twin = new T.Group(), box = new T.Box3(); twin.rotation.y = Math.PI; renderer.localClippingEnabled = true;
-    const lower = new T.Plane(new T.Vector3(0, 0, -1), cut), upper = new T.Plane(new T.Vector3(0, 0, 1), -cut), clip = (mat, plane) => { const m = mat.clone(); m.clippingPlanes = [plane]; if (mat.map) m.map = mat.map; return m; };
-    this.nets = [];
-    for (const o of [...g.children]) {
-      if (o.isSprite) { if (o.position.z < -cut) twin.add(o.clone()); continue; }
-      const seat = o.geometry?.attributes.seat;
-      if (seat) { // the crowd: one list of people, each at x, y, z
-        const a = seat.array, c = o.geometry.attributes.tint.array, pos = [], tint = [];
-        for (let i = 0; i < o.geometry.instanceCount; i++) { const q = i * 4; if (a[q + 2] < cut) { pos.push(a[q], a[q + 1], a[q + 2], a[q + 3]); tint.push(...c.subarray(q, q + 4)); } if (a[q + 2] < -cut) { pos.push(-a[q], a[q + 1], -a[q + 2], a[q + 3]); tint.push(...c.subarray(q, q + 4)); } }
-        o.geometry.setAttribute('seat', new T.InstancedBufferAttribute(new Float32Array(pos), 4)); o.geometry.setAttribute('tint', new T.InstancedBufferAttribute(new Float32Array(tint), 4)); o.geometry.instanceCount = pos.length / 4; continue;
-      }
-      if (!o.isMesh) continue;
-      if (o.material.transparent && Math.abs(o.position.x) + 0.1 > P.length / 2 || (o.material.transparent && !o.frustumCulled)) { this.nets.push(o); continue; }
-      if (o.isInstancedMesh) { const t = o.clone(); t.material = clip(o.material, upper); o.material = clip(o.material, lower); twin.add(t); continue; }
-      box.setFromObject(o); const deep = box.max.z - box.min.z, wide = box.max.x - box.min.x;
-      if (Array.isArray(o.material)) { if (wide > W / 2 && o.position.z < -H / 4) twin.add(o.clone()); } // the long board
-      else if (wide > W + 2 && deep > H / 2 && box.max.y > 0.5) { const t = o.clone(); t.material = clip(o.material, upper); o.material = clip(o.material, lower); twin.add(t); } // the stands
-    }
-    this.scene.add(twin); this.twin = twin;
   }
 
   // Goalkeepers wait on bent knees with their hands ready, and block low balls. Added on top of the normal pose.
@@ -108,9 +86,10 @@ export class ShootoutView extends MatchView {
     const m = this.m, b = m.ball; if (this.cut !== m.cut) this.past.length = 0;
     if (m.phase === 'play' || (m.phase === 'goal' && !m.net)) { this.past.unshift([b.x, b.y, b.z]); if (this.past.length > TRAIL) this.past.pop(); } else if (dt) this.past.splice(-2, 2);
     this.trail.visible = this.past.length > 1; const p = this.trail.geometry.attributes; this.past.forEach((q, i) => { p.position.setXYZ(i, ...q); p.color.setXYZW(i, 1, 1, 1, 0.42 * (1 - i / TRAIL) ** 1.5); }); p.position.needsUpdate = p.color.needsUpdate = true; this.trail.geometry.setDrawRange(0, this.past.length);
+    if (this.free) { this.marks(); for (const n of this.nets) n.visible = true; }
     super.draw(dt, a);
   }
-  dispose() { for (const q of [this.aimRing, this.aimDot, this.tell, this.dived, this.guide, this.trail]) { q.geometry.dispose(); q.material.map?.dispose(); q.material.dispose(); } this.twin.traverse((o) => { for (const m of [o.material ?? []].flat()) m.dispose(); }); super.dispose(); }
+  dispose() { for (const q of [this.aimRing, this.aimDot, this.tell, this.dived, this.guide, this.trail]) { q.geometry.dispose(); q.material.map?.dispose(); q.material.dispose(); } super.dispose(); }
 }
 function blob() { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, '#fff'); r.addColorStop(0.45, 'rgba(255,255,255,.85)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new T.CanvasTexture(c); }
 const _v = new T.Vector3();

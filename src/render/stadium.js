@@ -69,7 +69,7 @@ function concourse(glow) {
 }
 
 export function makeStadium(P, home, away, quality) {
-  const group = new T.Group(), W = P.length + 14, H = P.width + 12, u = { time: { value: 0 }, joy: { value: 0 } }, low = quality === 'low';
+  const group = new T.Group(), ground = group, W = P.length + 14, H = P.width + 12, u = { time: { value: 0 }, joy: { value: 0 } }, low = quality === 'low';
   // Pitch: a ray-traced tile of real blades, read at two sizes so the repeat never shows.
   const mat = new T.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.12 }), marks = { value: pitchMarks(P, W, H, low ? 2048 : P.length > 80 ? 4096 : 2560) };
   const bands = Math.round(P.length / 5.5 / 2) * 2, sz = { value: new T.Vector4(W, H, P.length / bands, P.length / 2) };
@@ -122,12 +122,18 @@ export function makeStadium(P, home, away, quality) {
 
   // Boards round three sides
   const bt = boardTexture(home, away), boards = [], shell = new T.MeshStandardMaterial({ color: '#14181f', roughness: 0.8 });
-  const board = (len, x, z, ry, y = 0.5, h = 0.95, m = 16, bright = 0.85) => { const t = bt.clone(); t.repeat.x = len / m; const f = new T.MeshBasicMaterial({ map: t, color: new T.Color(bright, bright, bright) }); const b = new T.Mesh(new T.BoxGeometry(len, h, 0.14), [shell, shell, shell, shell, f, shell]); b.position.set(x, y, z); b.rotation.y = ry; group.add(b); boards.push(t); };
+  const board = (len, x, z, ry, y = 0.5, h = 0.95, m = 16, bright = 0.85, into = group) => { const t = bt.clone(); t.repeat.x = len / m; const f = new T.MeshBasicMaterial({ map: t, color: new T.Color(bright, bright, bright) }); const b = new T.Mesh(new T.BoxGeometry(len, h, 0.14), [shell, shell, shell, shell, f, shell]); b.position.set(x, y, z); b.rotation.y = ry; into.add(b); boards.push(t); };
   board(W - 1, 0, -H / 2 + 0.4, 0); board(H - 6, -W / 2 + 0.4, -1, Math.PI / 2); board(H - 6, W / 2 - 0.4, -1, -Math.PI / 2);
 
   // The bowl: a line round the left, far and right sides with rounded corners. o metres back from the front row.
-  const R = 9, x0 = W / 2 + 3, z0 = H / 2 + 3, near = H / 2 + 6, side = near + z0 - R, far = 2 * (x0 - R), arc = (Math.PI / 2) * R, LEN = 2 * side + 2 * arc + far;
-  const at = (s) => { // point on the front line and the way out
+  // The fourth side is left open for the match camera. closing = true builds the stand that shuts it: the same line turned
+  // round, starting where the sides stop. fourthSide() makes it the first time a camera turns that way.
+  const x0 = W / 2 + 3, sideEnd = H / 2 + 6, closeR = 4;
+  const bowl = (closing) => {
+  const group = new T.Group(); ground.add(group);
+  const R = closing ? closeR : 9, z0 = closing ? sideEnd + R : H / 2 + 3, near = closing ? -sideEnd : sideEnd, side = near + z0 - R, far = 2 * (x0 - R), arc = (Math.PI / 2) * R, LEN = 2 * side + 2 * arc + far, turn = closing ? -1 : 1;
+  const at = (s) => along(s).map((v) => v * turn);
+  const along = (s) => { // point on the front line and the way out
     if (s < side) return [-x0, near - s, -1, 0]; s -= side;
     if (s < arc) { const a = s / R; return [-x0 + R - R * Math.cos(a), -z0 + R - R * Math.sin(a), -Math.cos(a), -Math.sin(a)]; } s -= arc;
     if (s < far) return [-x0 + R + s, -z0, 0, -1]; s -= far;
@@ -172,10 +178,10 @@ export function makeStadium(P, home, away, quality) {
 
   // Spectators: pictures of modelled people that turn to face the camera, all drawn in one call.
   const seats = [], gap = low ? 0.68 : 0.54;
-  tiers.forEach((t, ti) => { for (let r = 0; r < t.n; r++) { const o = t.o + (r + 0.62) * t.tread, y = t.y + r * t.rise; for (let s = 0.4 + Math.random() * 0.3; s < LEN - 0.3; s += gap) { const m = ((s % 13) + 13) % 13; if (Math.abs(m - 6.5) < 0.62 || Math.random() < (ti ? 0.07 : 0.035)) continue; const [x, z, nx, nz] = at(s + (Math.random() - 0.5) * 0.12); if (z + nz * o > near + 1) continue; seats.push([x + nx * o, y, z + nz * o, ti ? 0.5 - (r / t.n) * 0.2 : 0.72 - (r / t.n) * 0.34, s]); } } });
+  tiers.forEach((t, ti) => { for (let r = 0; r < t.n; r++) { const o = t.o + (r + 0.62) * t.tread, y = t.y + r * t.rise; for (let s = 0.4 + Math.random() * 0.3; s < LEN - 0.3; s += gap) { const m = ((s % 13) + 13) % 13; if (Math.abs(m - 6.5) < 0.62 || Math.random() < (ti ? 0.07 : 0.035)) continue; const [x, z, nx, nz] = at(s + (Math.random() - 0.5) * 0.12); if (!closing && z + nz * o > near + 1) continue; seats.push([x + nx * o, y, z + nz * o, ti ? 0.5 - (r / t.n) * 0.2 : 0.72 - (r / t.n) * 0.34, s]); } } });
   const pit = []; for (let s = 2; s < LEN - 2; s += 1.6 + Math.random() * 3.4) { const [x, z, nx, nz] = at(s); pit.push([x - nx * 1.7, 0, z - nz * 1.7, 0.95, s]); } // stewards and photographers behind the boards
   const n = seats.length + pit.length, quad = new T.PlaneGeometry(1.4, 2.24).translate(0, 1.05, 0), geo = new T.InstancedBufferGeometry(); geo.index = quad.index; geo.setAttribute('position', quad.attributes.position); geo.setAttribute('uv', quad.attributes.uv);
-  const pos = new Float32Array(n * 4), col = new Float32Array(n * 4), hh = home.kits.home, aa = away.kits.home, cc = new T.Color(), plain = ['#d9dbde', '#20262f', '#5c6673', '#7c2a2a', '#2f527a', '#b7a274', '#10141b', '#3f5a48'], block = (s) => s > side + arc + far * 0.86 && s < LEN - side * 0.45; // away fans keep to one corner
+  const pos = new Float32Array(n * 4), col = new Float32Array(n * 4), hh = home.kits.home, aa = away.kits.home, cc = new T.Color(), plain = ['#d9dbde', '#20262f', '#5c6673', '#7c2a2a', '#2f527a', '#b7a274', '#10141b', '#3f5a48'], block = (s) => !closing && s > side + arc + far * 0.86 && s < LEN - side * 0.45; // away fans keep to one corner
   [...seats, ...pit].forEach(([x, y, z, light, s], i) => { const r = Math.random(), crew = i >= seats.length; cc.set(crew ? (r < 0.6 ? '#e8e52a' : '#f0642a') : block(s) ? (r < 0.6 ? aa.shirt : r < 0.72 ? aa.shirt2 : plain[i % 8]) : r < 0.4 ? hh.shirt : r < 0.5 ? hh.shirt2 : plain[(Math.random() * 8) | 0]); cc.offsetHSL((Math.random() - 0.5) * 0.02, -0.14, (Math.random() - 0.62) * 0.14); pos.set([x, y, z, light * (0.72 + Math.random() * 0.4)], i * 4); col.set([cc.r, cc.g, cc.b, ((Math.random() * PEOPLE) | 0) + (crew ? 100 : 0)], i * 4); });
   geo.setAttribute('seat', new T.InstancedBufferAttribute(pos, 4)); geo.setAttribute('tint', new T.InstancedBufferAttribute(col, 4)); geo.instanceCount = n;
   const fans = new T.ShaderMaterial({ uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), people: { value: FANS }, shirts: { value: SHIRTS }, uT: u.time, uJ: u.joy }, fog: true,
@@ -199,9 +205,15 @@ export function makeStadium(P, home, away, quality) {
         #include <fog_fragment>
       }` });
   const crowd = new T.Mesh(geo, fans); crowd.frustumCulled = false; group.add(crowd);
+  return { group, crowd: n, tiers, edge, back, roof: ry };
+  };
+  const main = bowl(false); let fourth = null;
 
   return {
-    group, stats: { crowd: n },
+    group, stats: { crowd: main.crowd },
+    // Where the stands are, for a camera that must stay out of them: front line, corner sizes, rows and roof.
+    shape: { x: x0, far: H / 2 + 3, farR: 9, near: sideEnd + closeR, nearR: closeR, tiers: main.tiers, edge: main.edge, back: main.back, roof: main.roof },
+    fourthSide(on) { if (on && !fourth) { fourth = bowl(true); board(W - 1, 0, H / 2 - 0.4, Math.PI, 0.5, 0.95, 16, 0.85, fourth.group); } if (fourth) fourth.group.visible = on; },
     update(dt, joy, hit) {
       u.time.value += dt; u.joy.value += (joy - u.joy.value) * Math.min(1, dt * 3);
       boards.forEach((t) => { t.offset.x = (t.offset.x + dt * 0.012) % 1; });

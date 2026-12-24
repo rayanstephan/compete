@@ -26,11 +26,15 @@ test('nothing happens until the person shoots, and an unread corner goes in', ()
   stepShootout(s, [{ kick: { z: 3, y: 0.6, power: 0.8, curl: 0 } }]); assert.equal(s.phase, 'run'); s.plan = null;
   for (let i = 0; i < 200 && !s.kicks[0].length; i++) stepShootout(s, [{}]); assert.equal(s.kicks[0][0].how, 'goal');
 });
-test('diving to where the ball goes saves it; diving the other way does not', () => {
+test('diving to where the ball goes, in good time, nearly always saves it; diving the other way never does', () => {
   for (const way of [1, -1]) {
-    const s = make({ kind: 'free', difficulty: 'easy' }); s.turn = 1; s.kicks[0].push({ ok: true }); let saved = 0, seen = 0;
-    for (let k = 0; k < 3000 && !s.kicks[1].length; k++) { const a = s.shot?.at, i = {}; if (a && Math.abs(a.z) > 0.8 && s.shot.t > a.t - 0.75) { seen = 1; i.dive = { z: a.z * way, y: a.y }; } if (s.phase === 'set' && s.kicker < SQUAD) { s.kicker += SQUAD; s.keeper = 0; } stepShootout(s, [i]); }
-    if (seen) { saved = s.kicks[1][0].how === 'save'; assert.equal(saved, way === 1, s.kicks[1][0].how); }
+    let saved = 0, all = 0;
+    for (let seed = 1; seed < 80; seed++) {
+      const s = make({ kind: 'free', difficulty: 'easy', seed }); stepShootout(s, [{ kick: { z: 0, y: 9, power: 1, curl: 0 } }]); let far = false;
+      for (let k = 0; k < 3000 && !s.kicks[1].length; k++) { const a = s.shot?.at, i = {}; if (a && s.turn === 1) { far = Math.abs(a.z) > 1.3; if (s.shot.t > a.t - 0.2 - Math.abs(a.z - s.players[0].z) / 7.6) i.dive = { z: a.z * way, y: a.y }; } stepShootout(s, [i]); }
+      const { how } = s.kicks[1][0]; if (far && (how === 'save' || how === 'goal')) { all++; saved += how === 'save'; }
+    }
+    assert.ok(all > 30); assert.ok(way > 0 ? saved / all > 0.85 : saved === 0, `${way}: ${saved} of ${all}`);
   }
 });
 test('curl bends out to its own side and still arrives', () => {

@@ -95,6 +95,10 @@ export class MatchView {
       const far = jump || Math.hypot(p.x - q.x, p.z - q.z) > 1.5, x = far ? p.x : lerp(q.x, p.x, a), z = far ? p.z : lerp(q.z, p.z, a);
       let face = far ? p.face : q.face + wrap(p.face - q.face) * a;
       if (p.act?.type === 'celebrate') face -= wrap(face) * clamp((p.act.t - 1.8) / 0.35, 0, 1); // turn to the camera to celebrate
+      // The match may turn a player on the spot in one step, into a tackle or a header: show the turn, quick but whole.
+      const was = v.face ?? face, step = wrap(face - was) - (v.spin ?? 0) * dt, top = 13 * dt;
+      v.off = far || v.face == null ? 0 : (v.off ?? 0) - (Math.abs(step) > top ? step - Math.sign(step) * top : 0); v.spin = dt > 0 && Math.abs(wrap(face - was)) < top ? wrap(face - was) / dt : 0; v.face = face;
+      v.off = wrap(v.off) * Math.exp(-dt * 12); face += v.off;
       g.position.set(x, 0, z); g.rotation.y = face;
       const sn = Math.sin(face), cs = Math.cos(face), fwd = p.vx * sn + p.vz * cs, side = p.vx * cs - p.vz * sn;
       const holding = b.held && b.owner === i;
@@ -120,7 +124,7 @@ export class MatchView {
     const high = b.owner < 0 && by > 1.6 && m.phase === 'play' && m.pred.length;
     this.drop.visible = !!high; if (high) { const s = m.pred.find((q) => q.t > 0.05 && q.y < 0.4) ?? m.pred[m.pred.length - 1]; this.drop.position.set(s.x, 0.03, s.z); }
 
-    this.moveCamera(dt, bx, by, bz, jump);
+    if (this.free) this.free.place(this); else this.moveCamera(dt, bx, by, bz, jump); // free: render/freecam.js, while paused
     this.joy = lerp(this.joy, m.phase === 'goal' ? 1 : Math.abs(b.x) > P.length * 0.3 && m.phase === 'play' ? 0.3 : 0.12, Math.min(1, dt * 0.8));
     const hit = m.net && m.tick - m.net.t < 200 ? { ...m.net, age: (m.tick - m.net.t) / 60 } : null;
     this.stadium.update(dt, this.joy, hit);

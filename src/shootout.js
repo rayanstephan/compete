@@ -41,7 +41,7 @@ const extra = {
     const hud = document.getElementById('hud'); hud.insertBefore(el, hud.firstChild);
     const mine = () => this.mode === 'match' && this.match.turn === 0, clear = () => line.setAttribute('points', '');
     followFinger(el, {
-      start: (p) => { if (this.mode !== 'match') return; this.keyAim.on = false; if (!mine()) { const g = this.match.players[this.match.keeper], q = this.view.goalPoint(p.x, p.y, null, g.x); if (q && !this.match.dive) { this.want = { dive: q }; } } },
+      start: (p) => { if (this.mode !== 'match') return; this.keyAim.on = false; if (!mine()) { const g = this.match.players[this.match.keeper], q = this.view.goalPoint(p.x, p.y, null, g.x); if (q && !this.match.dive && !this.match.asked) { this.want = { dive: q }; } } },
       move: (ps) => { if (!mine() || this.match.phase !== 'set') return clear(); line.setAttribute('points', ps.map((p) => `${p.x | 0},${p.y | 0}`).join(' ')); this.stroke(ps); },
       end: (ps) => { clear(); if (!mine() || this.match.phase !== 'set') return; const k = this.stroke(ps); if (k) this.want = { kick: k }; else this.mark = null; },
       cancel: () => { clear(); this.mark = null; },
@@ -62,7 +62,7 @@ const extra = {
       this.mark = { z: a.z, y: a.y, power: Math.max(0, a.charge), curl: a.curl }; return null;
     }
     // In goal: a direction dives that way, with a moment to add up or down. Shoot alone jumps where you stand.
-    if (s.dive || !(s.phase === 'play' || (s.phase === 'run' && s.phaseT > 0.3))) { a.wait = 0; return null; }
+    if (s.dive || s.asked || !(s.phase === 'play' || (s.phase === 'run' && s.phaseT > 0.3))) { a.wait = 0; return null; }
     if (!(Math.abs(i.x) > 0.4 || Math.abs(i.z) > 0.4 || i.shoot)) { a.wait = 0; return null; }
     if ((a.wait += DT) < 0.055) return null;
     const x = Math.abs(i.x) > 0.3 ? -Math.sign(i.x) : 0, up = i.z < -0.3, down = i.z > 0.3; // seen from behind the goal, right on the screen is -z
@@ -76,13 +76,13 @@ const extra = {
       dt *= this.pace(dt); this.acc = Math.min(this.acc + dt, 0.1);
       while (this.acc >= DT) {
         this.acc -= DT; v.beforeStep(); const keys = this.keysNow(), i = this.want ?? keys ?? {}; this.want = null;
-        if (i.dive && !s.dive && s.phase !== 'set') this.mark = i.dive;
+        if (i.dive && !s.dive && !s.asked && s.phase !== 'set') this.mark = i.dive;
         stepShootout(s, [i]); if (!s.events.length) continue;
         const ev = s.events.map((e) => ({ ...e })); evs.push(...ev); v.onEvents(ev);
         for (const e of ev) { if (e.type === 'so_turn') this.newTurn(); if (e.type === 'save' || e.type === 'post') { this.slowT = 0.45; this.slowK = 0.35; } }
       }
       const mine = s.turn === 0, set = s.phase === 'set', keys = this.keyAim.on, lv = SHOOTOUT_LEVELS[s.difficulty], m = this.mark;
-      v.marks({ aim: mine && (set || s.phase === 'run') ? m : null, guide: mine && set && m && lv.guide ? kickPath(s, { ...m, power: m.power || 0.55 }, lv.guide) : null, tell: mine ? null : tellOf(s), dive: !mine && s.dive && s.phase !== 'dead' && s.phase !== 'goal' ? m : null });
+      v.marks({ aim: mine && (set || s.phase === 'run') ? m : null, guide: mine && set && m && lv.guide ? kickPath(s, { ...m, power: m.power || 0.55 }, lv.guide) : null, tell: mine ? null : tellOf(s), dive: !mine && (s.dive || s.asked) && s.phase !== 'dead' && s.phase !== 'goal' ? m : null });
       const p = s.players[mine ? s.kicker : s.keeper], q = hud.infoOf(p.i);
       hud.results(evs, s, 0); hud.show(s, { label: `${q.n}  ${q.name}`, power: mine && set && m ? m.power : 0, hint: !set && !(s.phase === 'run' && !mine) ? '' : mine ? (keys ? 'Arrows aim. Hold Space for power, then left or right to bend it' : 'Draw your shot from the ball to the goal. Bend the line to curl it') : keys ? 'Dive: left or right, plus up or down' : 'Tap where the ball is going' }, dt);
       this.sound.onEvents(evs); this.shootTalk.onEvents(evs, hud.infoOf, dt); this.sound.level(v.joy);
