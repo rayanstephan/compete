@@ -16,7 +16,7 @@ export class Sound {
   setOn(v) { this.on = v; try { localStorage.setItem('compete.sound', v ? 'on' : 'off'); } catch { /* ignore */ } if (this.out) this.out.gain.setTargetAtTime(v ? 0.9 : 0, this.c.currentTime, 0.05); }
   build() {
     const c = (this.c = new AC()), gain = (v, to) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
-    const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 14; lim.knee.value = 6; lim.attack.value = 0.002; lim.release.value = 0.15; lim.connect(gain(0.8, c.destination)); // keeps a goal roar from crackling
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 14; lim.knee.value = 6; lim.attack.value = 0.002; lim.release.value = 0.15; lim.connect((this.master = gain(0.8, c.destination))); // keeps a goal roar from crackling
     this.out = gain(this.on ? 0.9 : 0, lim); this.pitch = gain(1, this.out); this.voice = gain(1.15, this.out);
     this.stand = gain(1, this.out); this.murmur = gain(0, this.stand); // everything from the crowd goes through the stand, which drops while the commentator speaks
     this.nextChant = between(20, 40); this.load();

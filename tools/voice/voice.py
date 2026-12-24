@@ -62,6 +62,8 @@ def spell(text, lang):
         p = p.replace('x', 'h'); p = ''.join(ONE.get(c, c) for c in p)
         p = re.sub(r'ɒ$', 'Q', re.sub(r'ɛ$', 'A', p)); p = re.sub(r'ˈi(?!ː)', 'ˈiː', p); p = re.sub(r'ˈu(?!ː)', 'ˈuː', p)
         p = re.sub(r'(?<=[^aeiouɑɒɔəɛɜɪʊʌ])ː', '', re.sub(r'ɪ$', 'i', p))
+        p = re.sub(r'ɒˈ?[uʊ]ː?', lambda m: 'ˈuː' if 'ˈ' in m[0] else 'uː', p.replace('ɹɹ', 'ɹ'))
+        for end, british in ('aɹ', 'ɑː'), ('ɛɹ', 'ɛː'), ('ɒɹ', 'ɔː'), ('iːɹ', 'ɪə'), ('uːɹ', 'ʊə'): p = re.sub(end + r'(?= |$)', british, p)  # British voices drop a last r
         if lang == 'es' and 'v' in text.lower() and 'b' not in text.lower(): p = p.replace('b', 'v')
     else: p = p.replace('r', 'ɹ').replace('ɐ', 'ə').replace('e', 'ɛ')
     return re.sub(r'([hlnmsdtkpbv])\1', r'\1', ''.join(c for c in p if c in KEEP)).strip()
