@@ -18,7 +18,7 @@ function shots(difficulty, far = 7) {
 }
 
 test('goalkeepers stop most shots even from close, catch many, and get better with the level', () => {
-  const r = ['easy', 'medium', 'hard', 'extreme'].map(shots);
+  const r = ['easy', 'medium', 'hard', 'extreme'].map((l) => shots(l));
   assert.ok(r[0].stopped > 0.8 && r[0].caught > 0.3);
   assert.ok(r[3].stopped >= r[0].stopped && r[3].caught > r[0].caught + 0.1);
 });
