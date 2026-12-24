@@ -104,22 +104,36 @@ export class MatchView {
     m.players.forEach((p, i) => {
       const v = this.players[i], q = v.prev, g = v.mesh.group;
       g.visible = !p.off; if (p.off) return;
-      const far = jump || Math.hypot(p.x - q.x, p.z - q.z) > 1.5, x = far ? p.x : lerp(q.x, p.x, a), z = far ? p.z : lerp(q.z, p.z, a);
+      const far = jump || Math.hypot(p.x - q.x, p.z - q.z) > 1.5; let x = far ? p.x : lerp(q.x, p.x, a), z = far ? p.z : lerp(q.z, p.z, a), vx = p.vx, vz = p.vz;
+      // The computer's players change speed several times a second. Nobody runs like that: show the run they are making,
+      // never more than a step from where the match has them. The player you steer, anyone with the ball and anyone kicking, tackling or diving is shown exactly.
+      const exact = far || v.x == null || dt <= 0 || p.act || p.gk || b.owner === i || m.phase !== 'play' || m.controllers.some((c) => c.player === i);
+      if (far || v.x == null) { v.x = x; v.z = z; v.vx = vx; v.vz = vz; }
+      else if (dt > 0) {
+        const k = 1 - Math.exp(-dt / (exact ? 0.03 : 0.22)), pull = 1 - Math.exp(-dt / (exact ? 0.05 : 0.3)); v.vx += (vx - v.vx) * k; v.vz += (vz - v.vz) * k;
+        const nx = v.x + v.vx * dt + (x - v.x - v.vx * dt) * pull, nz = v.z + v.vz * dt + (z - v.z - v.vz * dt) * pull; vx = (nx - v.x) / dt; vz = (nz - v.z) / dt; v.x = nx; v.z = nz;
+        const e = Math.hypot(x - nx, z - nz); if (e > 0.45) { v.x = x + (nx - x) * 0.45 / e; v.z = z + (nz - z) * 0.45 / e; }
+        x = v.x; z = v.z;
+      }
       let face = far ? p.face : q.face + wrap(p.face - q.face) * a;
       if (p.act?.type === 'celebrate') face -= wrap(face) * clamp((p.act.t - 1.8) / 0.35, 0, 1); // turn to the camera to celebrate
       // The match may turn a player on the spot in one step, into a tackle or a header: show the turn, quick but whole.
-      const was = v.face ?? face, step = wrap(face - was) - (v.spin ?? 0) * dt, top = 13 * dt;
-      v.off = far || v.face == null ? 0 : (v.off ?? 0) - (Math.abs(step) > top ? step - Math.sign(step) * top : 0); v.spin = dt > 0 && Math.abs(wrap(face - was)) < top ? wrap(face - was) / dt : 0; v.face = face;
-      v.off = wrap(v.off) * Math.exp(-dt * 12); face += v.off;
+      // A body cannot spin as fast as the match turns it: the shoulders come round after the feet have changed
+      // direction, slower the faster he runs. For a moment he steps sideways or backwards, as real players do.
+      const sp = Math.hypot(vx, vz), own = b.owner === i, quick = p.act || p.gk, top = quick ? 14 : lerp(own ? 11 : 9.5, own ? 7 : 5, clamp((sp - 2.5) / 4.5, 0, 1)), w = quick ? 20 : own ? 13 : 9.5;
+      if (far || v.yaw == null || dt <= 0) { v.yaw = face; v.turn = 0; }
+      else { const e = wrap(face - v.yaw); v.turn = clamp(v.turn + (w * w * e - 2 * w * v.turn) * dt, -top, top); if (Math.abs(v.turn * dt) > Math.abs(e) && Math.abs(e) < 0.02) { v.yaw = face; v.turn *= 0.5; } else v.yaw += v.turn * dt; }
+      face = v.yaw;
       g.position.set(x, 0, z); g.rotation.y = face;
-      const sn = Math.sin(face), cs = Math.cos(face), fwd = p.vx * sn + p.vz * cs, side = p.vx * cs - p.vz * sn;
+      const sn = Math.sin(face), cs = Math.cos(face), fwd = vx * sn + vz * cs, side = vx * cs - vz * sn;
       const holding = b.held && b.owner === i;
       let act = p.act;
       if (act?.type === 'dive') act = act; else if (holding && m.phase === 'set' && !act) act = { type: 'ready', t: 1, dur: 2 };
       v.anim.update(dt, {
-        speed: Math.hypot(p.vx, p.vz), forward: fwd, side, lean: p.lean, act, holding: holding && !act, stamina: p.stamina, left: p.left,
+        speed: Math.hypot(vx, vz), forward: fwd, side, lean: p.lean, act, holding: holding && !act, stamina: p.stamina, left: p.left,
         diveSide: act?.type === 'dive' ? Math.sign(-sn * act.dir) || 1 : 0,
-        lookAt: wrap(Math.atan2(bx - x, bz - z) - face), idle: m.phase !== 'play' && !act && Math.hypot(p.vx, p.vz) < 0.3,
+        lookAt: wrap(Math.atan2(bx - x, bz - z) - face), idle: m.phase !== 'play' && !act && Math.hypot(p.vx, p.vz) < 0.3, reset: far,
+        ready: m.phase !== 'play' ? 0 : p.gk ? 2 : Math.hypot(bx - x, bz - z) < 16 ? 1 : 0,
       });
       if (holding && act?.type !== 'throw') { const h = v.mesh.bones; h.handL.getWorldPosition(_a); h.handR.getWorldPosition(_b); this.ball.position.copy(_a.add(_b).multiplyScalar(0.5)); this.ball.position.y += act?.type === 'ready' ? 0.06 : 0.02; this.ball.position.x += sn * 0.06; this.ball.position.z += cs * 0.06; }
     });
