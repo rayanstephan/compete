@@ -145,7 +145,7 @@ export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over
   if (style === 'chip') y = P.goalH - 0.55 + rndN(m) * miss * 0.4;
   if (kick) y = Math.max(y, lerp(1, P.goalH - 0.3, power) + rndN(m) * miss * 0.3);
   y = Math.max(BALL_R, y);
-  let speed = header ? 11 + 6 * power : lerp(16, 32, Math.pow(power, 0.8)) * (0.86 + 0.14 * p.r.sho / 80);
+  let speed = header ? 13 + 8 * power : lerp(16, 32, Math.pow(power, 0.8)) * (0.86 + 0.14 * p.r.sho / 80);
   if (arc && !header) speed = lerp(ARCADE.shotMin, ARCADE.shotMax, over ? 0.65 : power) * (fire ? ARCADE.fireShot : 1);
   if (style === 'curl' || kick) speed *= 0.84;
   // Shots across the body bend back in towards the far corner. A curler bends much more.
@@ -160,7 +160,7 @@ export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over
     for (let k = 0; k < 9 && heightAt(b, v, spin, m.restartWall) < 2.15; k++) { T *= 1.07; v = solveKick(b, { x: gx, y, z }, T, spin); }
   }
   release(m, p, v, spin);
-  b.shot = { by: p.i, team: p.team, t: 0, dist: L };
+  b.shot = { by: p.i, team: p.team, t: 0, dist: L, quick: header || volley || over }; // no swing of the leg to read it from
   b.over = over; b.hot = big ? 2 : 0;
   m.stats[p.team].shots++;
   if (big) m.events.push({ type: 'super', p: p.i });
