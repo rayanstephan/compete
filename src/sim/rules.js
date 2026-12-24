@@ -8,7 +8,7 @@ import { dirOf } from './kicks.js';
 export function stopPlay(m, r, wait = 0.75) {
   const b = m.ball;
   b.owner = -1; b.target = -1; b.shot = null; b.held = false;
-  m.restart = r; m.phase = 'out'; m.phaseT = 0; m.wait = wait; m.flag = null;
+  m.restart = r; m.phase = 'out'; m.phaseT = 0; m.wait = wait; m.flag = null; m.once = -1;
   m.events.push({ type: 'out', kind: r.type, team: r.team });
 }
 
@@ -36,15 +36,16 @@ export function foul(m, p, on, { slide, behind }) {
   // Clean through on goal with nobody but the keeper to beat?
   const near = hyp(goalX - on.x, on.z) < P.length * 0.35;
   const denied = near && !m.players.some((q) => q.team === p.team && q !== p && !q.gk && !q.off && (q.x - on.x) * d > 0.5 && Math.abs(q.z - on.z) < 9);
+  const inBox = (on.x * d > P.length / 2 - P.boxDepth) && Math.abs(on.z) < P.boxHalf;
   let colour = null;
   const r = rnd(m);
-  if (slide && behind) colour = r < REF.redBehind || denied ? 'red' : r < REF.yellowBehind ? 'yellow' : null;
-  else if (denied) colour = 'yellow';
+  if (slide && behind) colour = r < REF.redBehind ? 'red' : r < REF.yellowBehind ? 'yellow' : null;
   else if (r < (slide ? REF.yellowSlide : REF.yellowStand)) colour = 'yellow';
+  // Stopping a clear chance is a red card, but in the box the penalty makes up for it.
+  if (denied && colour !== 'red') colour = inBox ? 'yellow' : 'red';
   if (colour === 'yellow' && ++p.yellow === 2) colour = 'red';
   // Never let a team fall apart: two short is the limit.
   if (colour === 'red' && m.players.filter((q) => q.team === p.team && q.off).length >= (m.format > 7 ? 2 : 1)) colour = 'yellow';
-  const inBox = (on.x * d > P.length / 2 - P.boxDepth) && Math.abs(on.z) < P.boxHalf;
   m.stats[p.team].fouls++;
   on.act = { type: 'down', t: 0, dur: 1.5, lock: true, fall: true };
   m.events.push({ type: 'foul', p: p.i, on: on.i, slide });
@@ -64,6 +65,65 @@ export function sendOff(m) {
   for (const p of m.players) if (p.leaving) { p.leaving = false; p.off = true; p.act = null; p.x = 0; p.z = -400; p.vx = p.vz = 0; }
 }
 
+// --- Restarts: where everyone may stand ---------------------------------------------------------
+// The nearest place to player p that the rules allow until restart r is taken.
+export function legalSpot(m, r, p) {
+  const P = m.pitch, X = P.length / 2, Z = P.width / 2, d = dirOf(m, r.team), mine = p.team === r.team;
+  let { x, z } = p;
+  if (p.i === r.taker || p.off) return { x, z };
+  if (r.type === 'kickoff') {
+    // Own half, and the other team outside the centre circle.
+    const own = dirOf(m, p.team), need = P.circle + 0.4;
+    x = own * Math.min(x * own, -0.4);
+    if (!mine && hyp(x, z) < need) x = -own * Math.sqrt(need * need - z * z);
+    return { x, z };
+  }
+  const line = { x: d * (X - 0.05), z: clamp(z, -P.goalW / 2, P.goalW / 2) }; // between the posts they defend
+  if (r.type === 'penalty') {
+    if (p.gk && !mine) return line;
+    // Outside the box, behind the ball and away from it.
+    x = d * Math.min(x * d, X - P.boxDepth - 0.4);
+    if (hyp(x - r.x, z - r.z) < P.back) x = r.x - d * Math.sqrt(P.back ** 2 - (z - r.z) ** 2);
+    return { x, z };
+  }
+  if (mine) {
+    // One metre from a wall of three or more.
+    if (r.men?.length > 2) for (let k = 0; k < 6; k++) for (const i of r.men) {
+      const q = m.players[i], g = hyp(x - q.x, z - q.z);
+      if (g < 1.05) { const u = g > 0.01 ? (x - q.x) / g : -d, w = g > 0.01 ? (z - q.z) / g : 0; x = q.x + u * 1.1; z = q.z + w * 1.1; }
+    }
+    return { x, z };
+  }
+  // From a goal kick, or a free kick in their own box, opponents wait outside that box.
+  const box = r.type === 'goalkick' || (r.type === 'freekick' && -r.x * d > X - P.boxDepth && Math.abs(r.z) < P.boxHalf);
+  const barred = (x, z) => box && -x * d > X - P.boxDepth - 0.3 && Math.abs(z) < P.boxHalf + 0.3;
+  if (barred(x, z)) x = -d * (X - P.boxDepth - 0.4);
+  const need = { throw: 2.2, goalkick: 0, corner: P.back + 1 }[r.type] ?? P.back;
+  const g = hyp(x - r.x, z - r.z);
+  if (g >= need || (Math.abs(x - line.x) < 0.1 && Math.abs(z) <= P.goalW / 2)) return { x, z };
+  if (p.gk) return line;
+  // Straight back from the ball, or round to the side where the pitch ends.
+  const a = g > 0.1 ? Math.atan2(z - r.z, x - r.x) : Math.atan2(-r.z, -r.x);
+  for (let k = 0; k < 64; k++) {
+    const t = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.1, u = r.x + Math.cos(t) * (need + 0.01), w = r.z + Math.sin(t) * (need + 0.01);
+    if (Math.abs(u) < X && Math.abs(w) < Z && !barred(u, w)) return { x: u, z: w };
+  }
+  return { x, z };
+}
+
+// Hold everyone to it while the kick is waiting. Returns the furthest anyone was moved.
+export function keepLegal(m, r) {
+  let far = 0;
+  for (const p of m.players) {
+    const s = legalSpot(m, r, p), dx = s.x - p.x, dz = s.z - p.z, g = hyp(dx, dz);
+    if (g < 1e-6) continue;
+    p.x = s.x; p.z = s.z; far = Math.max(far, g);
+    const into = (p.vx * dx + p.vz * dz) / g;
+    if (into < 0) { p.vx -= (dx / g) * into; p.vz -= (dz / g) * into; }
+  }
+  return far;
+}
+
 // --- Free kicks and penalties: where everyone stands -------------------------------------------
 export function placeFreeKick(m, r, spot) {
   const P = m.pitch, def = 1 - r.team, d = dirOf(m, r.team), gx = (d * P.length) / 2, L = hyp(gx - r.x, r.z);
@@ -73,8 +133,8 @@ export function placeFreeKick(m, r, spot) {
     // Players nearest the ball make a wall covering the near post.
     const n = Math.min(m.format > 7 ? 4 : 2, m.players.filter((q) => q.team === def && !q.gk && !q.off).length - 1);
     wall.push(...m.players.filter((q) => q.team === def && !q.gk && !q.off).sort((a, b) => dist(a, r) - dist(b, r)).slice(0, n));
-    const near = Math.sign(r.z || 1) * (P.goalW / 2 - 0.9), ux = gx - r.x, uz = near - r.z, U = hyp(ux, uz), D = Math.min(9.15, P.circle * 1.1 + 1, U * 0.55);
-    r.wall = D;
+    const near = Math.sign(r.z || 1) * (P.goalW / 2 - 0.9), ux = gx - r.x, uz = near - r.z, U = hyp(ux, uz), D = P.back + 0.1;
+    r.wall = D; r.men = wall.map((q) => q.i);
     wall.forEach((q, k) => { const s = (k - (n - 1) / 2) * 0.62; q.wallX = r.x + (ux / U) * D - (uz / U) * s; q.wallZ = r.z + (uz / U) * D + (ux / U) * s; });
   }
   return (p) => (wall.includes(p) ? { x: p.wallX, z: p.wallZ } : spot(p));

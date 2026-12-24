@@ -31,14 +31,15 @@ The match moves in fixed steps of 1/60 s: `step(match, [input, ...])`. The same 
 - **Gameplay:** all tuning numbers are in `sim/constants.js`. After a change run `node tools/sim-report.mjs 10 5 medium` and `node tools/bot-report.mjs easy`, then `medium` and `hard`: a simple stand-in player should win easily, usually, and seldom. Add `4` or `11` after the number of matches for other formats.
 - **Commentary:** `audio/commentary.js` decides what to say for each event. To change the words or how a name sounds, see `tools/voice/README.md`.
 - **Online play:** `net/games.js` (host and guests), `net/friends.js` (the connection), `server/` (the relay, with its own README). The host's device runs `step` and sends the whole match state as changes, 20 times a second. Guests play ahead on their own copy and slide into line. For that, everything in the match must stay plain data, and all chance must go through `rnd(m)`.
-- **Rules:** fouls, cards, offside, free kicks, penalties and substitutions are in `sim/rules.js`. How strict the referee is: `REF` in `sim/constants.js`.
+- **Free camera:** opened from the pause menu, not in online matches. `render/freecam.js` moves it and keeps it out of the grass, players, stands and roof, `ui/freecam.js` reads touch, keys and mouse. The stand behind the match camera is built only then (`fourthSide` in `render/stadium.js`).
+- **Rules:** fouls, cards, offside, free kicks, penalties and substitutions are in `sim/rules.js`. How strict the referee is: `REF` in `sim/constants.js`. Where players may stand at each restart: `legalSpot` in `sim/rules.js`.
 - **Arcade mode:** format 4. Numbers are in `ARCADE` in `sim/constants.js`, walls and fire in `render/arcade.js`.
 - **Shooting help:** `HELP` in `sim/constants.js`. Check it with `node tools/shot-report.mjs`.
 
 ### The choosing screens, photos and music
 
 - `ui/pick.js` and `css/pick.css` are the match-up, clubs and players screens. `ui/kit.js` dresses any part of a screen in a club's shirt colours and stripes.
-- Player photos are real, free to publish, and used only on those screens: see `tools/photos/README.md` before adding one. `ui/portraits.js` draws everyone else, and always Peter, from the game's own bodies.
+- Player photos are real, free to publish, and used only on those screens: see `tools/photos/README.md` before adding one. `ui/portraits.js` draws everyone else from the game's own bodies.
 - The menu music is made by `python3 tools/make-music.py` and played by `audio/music.js`, apart from the match sounds.
 
 ### Change a name, number, kit or badge
@@ -47,4 +48,4 @@ Edit the team in `data/leagues/<league>.json`. For a badge, add `"badge": "badge
 
 ## Credits
 
-Sounds and voice: see `data/sounds/CREDITS.md`. Squads and most kit colours: Wikipedia contributors, CC BY-SA 4.0 (see `data/LICENSE.md`). 3D: three.js, MIT. Bodies and skin: made from MakeHuman data, CC0. Sky photo: Poly Haven, CC0. Player photos: Wikimedia Commons, each under the licence in `data/photos/` (see `photos/LICENSE.md`). Lettering: Sofia Sans, SIL Open Font Licence (`fonts/OFL.txt`). Not connected to any club, league or player.
+Sounds and voice: see `data/sounds/CREDITS.md`. Squads and most kit colours: Wikipedia contributors, CC BY-SA 4.0 (see `data/LICENSE.md`). 3D: three.js, MIT. Bodies and skin: made from MakeHuman data, CC0. Sky photo: Poly Haven, CC0. Movement: the data used in this project was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. Player photos: Wikimedia Commons, each under the licence in `data/photos/` (see `photos/LICENSE.md`). Lettering: Sofia Sans, SIL Open Font Licence (`fonts/OFL.txt`). Not connected to any club, league or player.

@@ -13,7 +13,7 @@ export const relief = texture(), shade = texture(); // shared by every player: c
 const PIC = {}, SKIN = { light: [232, 175, 144], tan: [209, 162, 135], dark: [91, 57, 39] };
 
 export async function loadPaint() {
-  const names = ['relief.png', 'shade.png', 'hairline.png', 'collar.png', 'eyes-brown.jpg', 'eyes-light.jpg', 'eyes-blue.jpg', 'eyes-green.jpg', ...Object.keys(SKIN).flatMap((k) => [`skin-${k}-head.jpg`, `skin-${k}-limbs.jpg`])];
+  const names = ['relief.png', 'shade.png', 'hairline.png', 'collar.png', 'eyes-brown.jpg', 'eyes-light.jpg', 'eyes-blue.jpg', 'eyes-green.jpg', ...Object.keys(SKIN).flatMap((k) => [`skin-${k}-head.jpg`, `skin-${k}-limbs.jpg`]), 'skin-peter-head.jpg', 'hairline-peter.png'];
   await Promise.all(names.map(async (n) => { PIC[n.split('.')[0]] = await picture(n); }));
   relief.image = PIC.relief; shade.image = PIC.shade; relief.needsUpdate = shade.needsUpdate = true;
 }
@@ -36,9 +36,10 @@ function pattern(g, x, y, w, h, kit, bands) {
 }
 
 function paintSkin(g, box, look) {
-  const L = lum(look.skin), key = L > 0.68 ? 'light' : L > 0.3 ? 'tan' : 'dark', base = SKIN[key], want = rgb(look.skin).map((v, i) => v / base[i]);
+  const L = lum(look.skin), key = L > 0.68 ? 'light' : L > 0.3 ? 'tan' : 'dark', tint = (b) => rgb(look.skin).map((v, i) => v / SKIN[b][i]);
   for (const [n, k] of [[`skin-${key}-head`, 'head'], [`skin-${key}-limbs`, 'limbs']]) {
-    const [x, y, w, h] = box(k); g.drawImage(PIC[n], x, y, w, h);
+    let want = tint(key), base = SKIN[key]; const own = look.young && k === 'head'; if (own) { want = tint('light'); base = SKIN.light; } // Peter's own face is painted on the light base
+    const [x, y, w, h] = box(k); g.drawImage(PIC[own ? 'skin-peter-head' : n], x, y, w, h);
     g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${want.map((v) => Math.round(255 * Math.min(1, v))).join(',')})`; g.fillRect(x, y, w, h);
     const more = want.map((v, i) => Math.max(0, Math.round((v - 1) * base[i] * 0.8))); if (more.some((v) => v > 1)) { g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgb(${more.join(',')})`; g.fillRect(x, y, w, h); }
     g.globalCompositeOperation = 'source-over';
@@ -50,14 +51,14 @@ function paintFace(g, box, look) {
   g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
   const blot = (u, v, a, b, col) => { g.save(); g.translate(X(u), Y(v)); g.scale(a * w, b * h); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, col); q.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
   // Scalp under the hair
-  const bald = look.style === 'bald', sc = tinted(PIC.hairline, look.hair, 256, 256); g.globalAlpha = bald ? 0.12 : 0.88; g.drawImage(sc, x, y, w, h); g.globalAlpha = 1;
-  if (look.young) for (const k of [-1, 1]) blot(0.498 + k * 0.15, 0.62, 0.1, 0.09, 'rgba(205,70,50,.16)');
+  const bald = look.style === 'bald', sc = tinted(look.young ? PIC['hairline-peter'] : PIC.hairline, look.hair, 256, 256); g.globalAlpha = bald ? 0.12 : 0.88; g.drawImage(sc, x, y, w, h); g.globalAlpha = 1;
+  if (look.young) for (const k of [-1, 1]) blot(0.498 + k * 0.13, 0.63, 0.1, 0.1, 'rgba(214,84,48,.17)');
   // Brows, hair by hair
-  const n = 190, thick = look.young ? 1.05 : 1, hair = mix(look.hair, '#000000', 0.25);
-  for (const k of [-1, 1]) {
+  const n = 190, hair = mix(look.hair, '#000000', 0.25);
+  if (!look.young) for (const k of [-1, 1]) { // Peter's are in his own face picture
     blot(0.498 + k * 0.08, 0.412, 0.055, 0.016, rgba(look.hair, 0.4));
     for (let i = 0; i < n; i++) {
-      const t = i / n, u = 0.032 + t * 0.09, arch = 0.414 - 0.012 * Math.sin(t * 2.2) + 0.022 * t * t, wide = 0.0105 * thick * (1 - 0.75 * t * t), v = arch + (r() - 0.5) * wide * 1.6;
+      const t = i / n, u = 0.032 + t * 0.09, arch = 0.414 - 0.012 * Math.sin(t * 2.2) + 0.022 * t * t, wide = 0.0105 * (1 - 0.75 * t * t), v = arch + (r() - 0.5) * wide * 1.6;
       g.strokeStyle = hair; g.globalAlpha = (0.22 + 0.34 * r()) * Math.min(1, 0.35 + t * 5) * Math.min(1, (1 - t) * 3.5); g.lineWidth = Math.max(0.6, w * 0.0019); g.beginPath(); g.moveTo(X(0.498 + k * u), Y(v)); g.lineTo(X(0.498 + k * (u + 0.012 + 0.006 * r())), Y(v - 0.012 * (1 - t * 1.35))); g.stroke();
     }
     g.globalAlpha = 1;
@@ -77,7 +78,8 @@ function paintFace(g, box, look) {
   }
   g.restore();
   // Eyes
-  { const [ex, ey, ew, eh] = box('eye'), [R, G, B] = rgb(look.eyes), kind = B > R * 1.05 ? 'eyes-blue' : G > R ? 'eyes-green' : R > 110 ? 'eyes-light' : 'eyes-brown'; g.drawImage(PIC[kind], ex, ey, ew, eh); }
+  { const [ex, ey, ew, eh] = box('eye'), [R, G, B] = rgb(look.eyes), kind = B > R * 1.05 ? 'eyes-blue' : G > R ? 'eyes-green' : R > 110 ? 'eyes-light' : 'eyes-brown'; g.drawImage(PIC[kind], ex, ey, ew, eh);
+    if (look.young) { g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgb(8,13,9)'; g.fillRect(ex, ey, ew, eh); g.globalCompositeOperation = 'source-over'; } }
 }
 
 export function paintAtlas(canvas, info, kit, look) {

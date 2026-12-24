@@ -114,7 +114,8 @@ function kick(m, p, o) {
   const r = m.phase === 'set' ? m.restart : null, setPiece = r?.type ?? null;
   if (m.phase === 'set') { m.phase = 'play'; m.restart = null; }
   if (setPiece === 'throw' || setPiece === 'kickin') m.ball.z = Math.sign(m.ball.z) * Math.min(Math.abs(m.ball.z), m.pitch.width / 2 - 0.05); // in play as soon as it is taken
-  m.freeKick = ['throw', 'corner', 'goalkick', 'kickin', 'kickoff'].includes(setPiece); // no offside from these
+  m.freeKick = ['throw', 'corner', 'goalkick', 'kickin'].includes(setPiece); // no offside from these
+  if (r) { m.once = p.i; m.indirect = setPiece === 'throw' || setPiece === 'kickin' || (setPiece === 'freekick' && !r.direct); }
   m.restartWall = r?.shot ? r.wall : 0;
   if (o.type === 'shot') doShot(m, p, { ...o, setPiece });
   else if (o.type === 'clear') doClear(m, p);
@@ -131,7 +132,7 @@ function kick(m, p, o) {
 
 function contest(m, p, a) {
   const b = m.ball, slide = a.type === 'slide';
-  if (a.tried || b.held || m.phase !== 'play' || a.t < 0.05 || a.t > (slide ? 0.55 : 0.3)) return;
+  if (a.tried || b.held || m.once === p.i || m.phase !== 'play' || a.t < 0.05 || a.t > (slide ? 0.55 : 0.3)) return;
   const foot = { x: p.x + Math.sin(p.face) * (slide ? 0.8 : 0.45), z: p.z + Math.cos(p.face) * (slide ? 0.8 : 0.45) };
   const c = m.players[b.owner];
   // Reaching the legs before the ball counts as an attempt too, and a clumsy one.
@@ -183,7 +184,7 @@ function smash(m, p, a) {
     return;
   }
   // Nobody there, but the ball is: take it along.
-  if (!a.tried && b.owner < 0 && dist(p, b) < 0.8 && b.y < 1) { a.tried = true; takeBall(m, p); }
+  if (!a.tried && b.owner < 0 && m.once !== p.i && dist(p, b) < 0.8 && b.y < 1) { a.tried = true; takeBall(m, p); }
 }
 
 // ---- Meeting a loose ball ---------------------------------------------------------------------
@@ -192,7 +193,7 @@ export function meetBall(m, prev, buffered) {
   const b = m.ball;
   let who = null, bd = 9;
   for (const p of m.players) {
-    if (p.act?.lock || (p.act && p.act.type !== 'skill' && p.act.t < 0.2)) continue;
+    if (m.once === p.i || p.act?.lock || (p.act && p.act.type !== 'skill' && p.act.t < 0.2)) continue;
     const s = segDist(p, prev, b);
     if (m.arcade && !p.gk && !(b.shot && b.shot.team !== p.team) && canFly(m, p, s.d, buffered)) return overhead(m, p, buffered(p));
     if (b.block === p.i && b.blockT > 0) continue;
@@ -206,8 +207,7 @@ export function meetBall(m, prev, buffered) {
   const human = m.steered[p.i], want = buffered(p);
 
   if (b.shot && b.shot.team !== p.team) {
-    if (b.y > 1.9) return;
-    m.flag = null;
+    if (b.y > 1.9) return; // a block does not put an offside player onside
     if (b.hot === 2) { p.act = { type: 'flung', t: 0, dur: 1.2, lock: true, a: Math.atan2(b.vx, b.vz), spin: 1 }; p.vx = b.vx * 0.2; p.vz = b.vz * 0.2; p.safe = 3; }
     b.vx *= -0.15 - rnd(m) * 0.25; b.vz = b.vz * 0.3 + (rnd(m) - 0.5) * 7; b.vy = 1 + rnd(m) * 3;
     b.shot = null; b.last = p.i; b.lastTeam = p.team; b.block = p.i; b.blockT = 0.2; b.target = -1; b.hot = 0; m.predT = 0;

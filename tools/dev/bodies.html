@@ -11,8 +11,8 @@ const q = new URLSearchParams(location.search), view = q.get('view') ?? 'line';
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = T.ACESFilmicToneMapping; r.shadowMap.enabled = true; document.body.append(r.domElement);
 const s = new T.Scene(); s.background = new T.Color('#5d7486');
 const k = new T.DirectionalLight('#fff4e0', 2.6); k.position.set(2, 4, 4); k.castShadow = true; k.shadow.mapSize.setScalar(2048); k.shadow.normalBias = 0.02; k.shadow.bias = -0.0008; k.shadow.camera.top = k.shadow.camera.right = 4; k.shadow.camera.left = k.shadow.camera.bottom = -4; s.add(k, new T.HemisphereLight('#dfeaff', '#4a5a3a', 0.9));
-s.environment = makeSky(r).map; s.environmentIntensity = 0.7;
-const f = new T.Mesh(new T.CircleGeometry(20, 40).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#4c7f3a' })); f.receiveShadow = true; s.add(f);
+s.environment = makeSky(r).map; s.environmentIntensity = 0.7; if (q.has('soft')) { k.intensity = 0.95; k.position.set(-0.6, 2.2, 5); s.environmentIntensity = 0.75; s.background = new T.Color('#4a4b50'); }
+const f = new T.Mesh(new T.CircleGeometry(20, 40).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#4c7f3a' })); f.receiveShadow = true; f.visible = !q.has('soft'); s.add(f);
 const cam = new T.PerspectiveCamera(28, innerWidth / innerHeight, 0.05, 50);
 const rm = await loadTeam('la-liga', 'real-madrid'), ba = await loadTeam('la-liga', 'barcelona'), na = await loadTeam('saudi-pro-league', 'al-nassr');
 const by = (t, n) => t.squad.find((p) => p.n === n), star = starPlayer(DEFAULT_STAR);
@@ -28,7 +28,7 @@ if (view === 'poses') {
 } else {
   list.forEach(([p, kit, gk], i) => { const m = put(p, kit, gk, (i - 2) * 0.95, 0, idle); m.group.rotation.y = view === 'back' ? Math.PI : +(q.get('turn') ?? 0); });
   if (view === 'at') { const c = q.get('cam').split(',').map(Number); cam.position.set(...c.slice(0, 3)); cam.lookAt(...c.slice(3)); }
-  else if (view === 'face') { const i = +(q.get('i') ?? 0), h = list[i][0].height / 180 * 1.68; cam.position.set((i - 2) * 0.95 + 0.0, h + 0.02, 0.95); cam.lookAt((i - 2) * 0.95, h, 0); }
+  else if (view === 'face') { const i = +(q.get('i') ?? 0), h = list[i][0].height / 180 * 1.68; const back = +(q.get('d') ?? 0.95), dz = 0.05 * Math.cos(+(q.get('turn') ?? 0)), dx = 0.05 * Math.sin(+(q.get('turn') ?? 0)); cam.position.set((i - 2) * 0.95 + dx, h + +(q.get('up') ?? 0.02), back); cam.lookAt((i - 2) * 0.95 + dx, h + +(q.get('up') ?? 0), dz); }
   else { cam.position.set(0, 1.3, 6.2); cam.lookAt(0, 0.92, 0); cam.fov = 24; }
 }
 cam.updateProjectionMatrix(); r.render(s, cam); document.title = 'ready';

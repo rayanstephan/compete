@@ -13,5 +13,6 @@ Run in this order:
 5. `python3 scene.py grass`: a tile of modelled grass blades.
 6. `python3 scene.py crowd 0 24`, then `python3 scene.py sheet`: the spectators.
 7. `python3 backdrop.py picture.png`: the blurred stadium behind the menus, from a picture of `tools/dev/match.html`.
+8. `python3 motion.py`: how players run, turn, stop and kick, from recordings of real people in the CMU motion capture library (free to use with the credit in the main README). `MOCAP` is the folder of BVH files. Writes `motion.bin`, which `src/render/motion.js` plays. Check it with `tools/dev/run.html`.
 
-Peter's face is a mix of MakeHuman sliders (`PETER` in `finish.py`). No photo of anyone is used in any file.
+Peter's face shape (`peter-face.npz`), hairline and face picture were measured from a photo, with his parent's permission. The photo itself is not in this repository. Delete `peter-face.npz` to go back to the sliders in `PETER`.
