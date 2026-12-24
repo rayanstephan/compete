@@ -188,14 +188,28 @@ export class Feet {
       else if (down & bit) { if (!m.on) { m.on = true; m.at = [wx + m.off[0], wz + m.off[1]]; } let ox = m.at[0] - wx, oz = m.at[1] - wz; const far = hypot(ox, oz), lim = 0.16; if (far > lim) { ox *= lim / far; oz *= lim / far; m.at = [wx + ox, wz + oz]; } m.off = [ox, oz]; } else { m.on = false; const e = exp(-dt * 13); m.off[0] *= e; m.off[1] *= e; }
       G[0] += m.off[0] * cs - m.off[1] * sn; G[2] += m.off[0] * sn + m.off[1] * cs;
       const toe = turn(p, W, 8, 0, -d.ankle, 0.15)[1], heel = turn(p, W, 8, 0, -d.ankle, -0.06)[1], floor = -min(toe, heel); if (G[1] < floor) G[1] = floor; else if (down & bit) G[1] += (floor - G[1]) * 0.6; G[1] += up;
-      // Bend the knee to the new length, then swing the whole leg onto the spot.
-      let tx = G[0] - H[0], ty = G[1] - H[1], tz = G[2] - H[2]; const L = hypot(tx, ty, tz), R = clamp(L, abs(d.thigh - d.shin) + 0.05, (d.thigh + d.shin) * 0.997), ux = K[0] - H[0], uy = K[1] - H[1], uz = K[2] - H[2], vx = E[0] - K[0], vy = E[1] - K[1], vz = E[2] - K[2];
       if (hypot(G[0] - E[0], G[1] - E[1], G[2] - E[2]) < 0.0015) continue;
-      const bend = (r) => PI - acos(clamp((d.thigh ** 2 + d.shin ** 2 - r * r) / (2 * d.thigh * d.shin), -1, 1)), was = acos(clamp((ux * vx + uy * vy + uz * vz) / (d.thigh * d.shin), -1, 1)), da = bend(R) - was;
-      let ax = uy * vz - uz * vy, ay = uz * vx - ux * vz, az = ux * vy - uy * vx, al = hypot(ax, ay, az); turn(p, W, 0, 1, 0, 0); if (al < 0.012) { ax = p[0]; ay = p[1]; az = p[2]; al = 1; } else if (ax * p[0] + ay * p[1] + az * p[2] < 0 && was < 0.15) { ax = p[0]; ay = p[1]; az = p[2]; al = 1; }
-      qexp(t, 0, (ax / al) * da, (ay / al) * da, (az / al) * da); const ns = new Float32Array(4); qmul(ns, 0, t, 0, W, 4); turn(p, ns, 0, 0, -d.shin, 0); const ex = ux + p[0], ey = uy + p[1], ez = uz + p[2]; between(t, ex, ey, ez, tx, ty, tz);
-      const nl = new Float32Array(4); qmul(nl, 0, t, 0, W, 0); qmul(ns, 0, t, 0, ns, 0); qinv(t, 0, q, 0); qmul(q, l, t, 0, nl, 0); qinv(t, 0, nl, 0); qmul(q, s, t, 0, ns, 0); qinv(t, 0, ns, 0); qmul(q, f, t, 0, W, 8);
+      this.put(q, l, s, f, W, H, K, E, G);
     }
+  }
+  // Bend the knee to the new length, then swing the whole leg so the ankle E comes to G. The boot keeps its angle to the ground.
+  put(q, l, s, f, W, H, K, E, G) {
+    const d = this.d, t = new Float32Array(4), p = [0, 0, 0];
+    let tx = G[0] - H[0], ty = G[1] - H[1], tz = G[2] - H[2]; const L = hypot(tx, ty, tz), R = clamp(L, abs(d.thigh - d.shin) + 0.05, (d.thigh + d.shin) * 0.997), ux = K[0] - H[0], uy = K[1] - H[1], uz = K[2] - H[2], vx = E[0] - K[0], vy = E[1] - K[1], vz = E[2] - K[2];
+    const bend = (r) => PI - acos(clamp((d.thigh ** 2 + d.shin ** 2 - r * r) / (2 * d.thigh * d.shin), -1, 1)), was = acos(clamp((ux * vx + uy * vy + uz * vz) / (d.thigh * d.shin), -1, 1)), da = bend(R) - was;
+    let ax = uy * vz - uz * vy, ay = uz * vx - ux * vz, az = ux * vy - uy * vx, al = hypot(ax, ay, az); turn(p, W, 0, 1, 0, 0); if (al < 0.012) { ax = p[0]; ay = p[1]; az = p[2]; al = 1; } else if (ax * p[0] + ay * p[1] + az * p[2] < 0 && was < 0.15) { ax = p[0]; ay = p[1]; az = p[2]; al = 1; }
+    qexp(t, 0, (ax / al) * da, (ay / al) * da, (az / al) * da); const ns = new Float32Array(4); qmul(ns, 0, t, 0, W, 4); turn(p, ns, 0, 0, -d.shin, 0); const ex = ux + p[0], ey = uy + p[1], ez = uz + p[2]; between(t, ex, ey, ez, tx, ty, tz);
+    const nl = new Float32Array(4); qmul(nl, 0, t, 0, W, 0); qmul(ns, 0, t, 0, ns, 0); qinv(t, 0, q, 0); qmul(q, l, t, 0, nl, 0); qinv(t, 0, nl, 0); qmul(q, s, t, 0, ns, 0); qinv(t, 0, ns, 0); qmul(q, f, t, 0, W, 8);
+  }
+  // The boot of leg S ('L' or 'R') goes to the point P, given like the hips h: the spot on the boot that strikes a ball ends up there.
+  // w: how far to go, 0..1. Returns how far the point is out of the leg's reach, as [x, y, z], so the body can be moved after it.
+  reach(q, h, S, P, w) {
+    const d = this.d, W = new Float32Array(16), p = [0, 0, 0], g = S === 'L' ? 1 : -1, l = B['leg' + S] * 4, s = B['shin' + S] * 4, f = B['foot' + S] * 4;
+    turn(p, q, 0, g * d.half, -d.drop, 0); const H = [h[0] + p[0], h[1] + p[1], h[2] + p[2]];
+    qmul(W, 0, q, 0, q, l); turn(p, W, 0, 0, -d.thigh, 0); const K = [H[0] + p[0], H[1] + p[1], H[2] + p[2]]; qmul(W, 4, W, 0, q, s); turn(p, W, 4, 0, -d.shin, 0); const E = [K[0] + p[0], K[1] + p[1], K[2] + p[2]]; qmul(W, 8, W, 4, q, f);
+    turn(p, W, 8, 0, -d.ankle * 0.45, 0.1); const A = [P[0] - p[0], P[1] - p[1], P[2] - p[2]], G = [E[0] + (A[0] - E[0]) * w, E[1] + (A[1] - E[1]) * w, E[2] + (A[2] - E[2]) * w];
+    const x = A[0] - H[0], y = A[1] - H[1], z = A[2] - H[2], far = hypot(x, y, z), over = max(0, far - (d.thigh + d.shin) * 0.97) / (far || 1);
+    this.put(q, l, s, f, W, H, K, E, G); return [x * over, y * over, z * over];
   }
 }
 
