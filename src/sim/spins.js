@@ -12,7 +12,7 @@ export const SPINS = [
   { id: 'left', label: 'Curl left', hint: 'Starts out right, bends left', turn: 0.75, roll: 5, pace: 0.95, wobble: 0, wild: 1, rise: 0 },
   { id: 'right', label: 'Curl right', hint: 'Starts out left, bends right', turn: -0.75, roll: 5, pace: 0.95, wobble: 0, wild: 1, rise: 0 },
   { id: 'dip', label: 'Dip', hint: 'Topspin: goes up, then drops late', turn: 0, roll: 75, pace: 0.96, wobble: 0, wild: 1.45, rise: 0.35 },
-  { id: 'float', label: 'Float', hint: 'Backspin: slow, hangs in the air', turn: 0, roll: -42, pace: 0.66, wobble: 0, wild: 0.8, rise: -0.18 },
+  { id: 'float', label: 'Float', hint: 'Backspin: slow, hangs in the air', turn: 0, roll: -42, pace: 0.66, wobble: 0, wild: 0.8, rise: -0.32 },
   { id: 'knuckle', label: 'Knuckle', hint: 'Knuckleball: no spin. Hit it hard and it wobbles', turn: 0, roll: 0, pace: 1.03, wobble: 24, wild: 1, rise: 0 },
 ];
 export const spinOf = (id) => SPINS.find((s) => s.id === id) ?? SPINS[0];

@@ -32,8 +32,11 @@ export class ShootoutView extends MatchView {
   // The wall: hands together in front.
   guard(p, b) { if (p.act) return; for (const [S, z] of [['L', 1], ['R', -1]]) { b['arm' + S].rotation.x -= 0.32; b['arm' + S].rotation.z -= z * 0.12; b['fore' + S].rotation.x -= 0.5; b['fore' + S].rotation.z -= z * 0.35; } }
 
-  // The goalkeeper's camera is right beside the explosion: a smaller one, so that it does not fill the screen.
-  explode(team) { const b = this.m.ball, c = this.colours[team]; this.blast.go({ side: 1, y: b.y, z: b.z, colours: c, power: this.keeping ? 0.4 : 1 }); }
+  // The goalkeeper's camera is right beside the explosion: smaller, dimmer and without the bubble, which would turn the whole screen white.
+  explode(team) {
+    const b = this.m.ball, c = this.colours[team], B = this.blast, near = this.keeping; B.go({ side: 1, y: b.y, z: b.z, colours: c, power: near ? 0.4 : 1 });
+    B.bubble.material.visible = !near; if (near) B.colour.multiplyScalar(0.3);
+  }
 
   get keeping() { return this.m.turn !== this.team; }
 
