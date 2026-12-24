@@ -52,14 +52,14 @@ function material(color, warm) { // warm: browner where the light catches it
 
 // scalp: { pos, nor, grow, index } in the head's own space, y up, z forward. scale: head size against an adult.
 export function makeHair(style, scalp, color, { seed = 1, near = true, scale = 1 } = {}) {
-  const S = STYLES[style]; if (!S) return null;
+  const S = typeof style === 'string' ? STYLES[style] : style; if (!S) return null; // or a style of its own, as looks.js makes them
   const { pos, nor, grow, index } = scalp, n = grow.length, r = random(seed), P = [], N = [], U = [], I = [];
   let lo = 9, hi = -9, zc = 0; for (let i = 0; i < n; i++) { lo = min(lo, pos[i * 3 + 1]); hi = max(hi, pos[i * 3 + 1]); zc += pos[i * 3 + 2] / n; }
-  const HA = 0.08 * scale, HB = 0.09 * scale, HC = 0.098 * scale; const cy = hi - 0.09 * scale, up = (y) => ss(0.6, 0.86, (y - lo) / (hi - lo)); // 1 on top of the head, 0 at the sides
+  const HA = 0.08 * scale, HB = 0.09 * scale, HC = 0.098 * scale; const cy = hi - 0.09 * scale, [u0, u1] = S.at ?? [0.6, 0.86], up = (y) => ss(u0, u1, (y - lo) / (hi - lo)); // 1 on top of the head, 0 at the sides
   const push = (x, y, z, a, b, c, s, u, v, w) => { P.push(x, y, z); N.push(a, b, c); U.push(s, u, v, w); return P.length / 3 - 1; };
   const flat = (x, y, z) => { const l = hypot(x, y, z) || 1, dx = x / l, dy = y / l, dz = z / l, py = dy * 0.86 - dz * 0.5, pz = dy * 0.5 + dz * 0.86, a = Math.acos(clamp(py, -1, 1)), q = hypot(dx, pz) || 1; return [(dx / q) * a, (pz / q) * a]; };
 
-  const L = near ? S.layers : max(2, Math.ceil(S.layers * 0.55)), dens = 0.62 * (S.puff ? 0.55 : 1);
+  const L = near || !S.layers ? S.layers : max(2, Math.ceil(S.layers * 0.55)), dens = 0.62 * (S.puff ? 0.55 : S.fine ?? 1);
   for (let k = 0; k < L; k++) {
     const h = L > 1 ? k / (L - 1) : 0, at = P.length / 3;
     for (let i = 0; i < n; i++) {
@@ -67,7 +67,7 @@ export function makeHair(style, scalp, color, { seed = 1, near = true, scale = 1
       let t = (S.side + (S.top - S.side) * up(y)) * scale * g; let a = nor[i * 3], b = nor[i * 3 + 1], c = nor[i * 3 + 2], w = 1;
       if (S.rows) { const q = 0.5 + 0.5 * cos(x * 260 / scale); t *= 0.35 + 0.65 * q; w = 0.5 + 0.5 * q; }
       if (S.puff) { const l = hypot(x, y - cy, z - zc) || 1; a = a * 0.4 + (x / l) * 0.6; b = b * 0.4 + ((y - cy) / l) * 0.6; c = c * 0.4 + ((z - zc) / l) * 0.6; }
-      push(x + a * (t * h + 0.0006), y + b * (t * h + 0.0006), z + c * (t * h + 0.0006), nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], g < 0.03 ? 5 : 0.03 + h * 0.97 + (1 - g) * 0.45, u * dens, v * dens, w);
+      push(x + a * (t * h + 0.0006), y + b * (t * h + 0.0006) - (S.down ? t * h * 0.5 : 0), z + c * (t * h + 0.0006), nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], g < 0.03 ? 5 : 0.03 + h * 0.97 + (1 - g) * 0.45, u * dens, v * dens, w);
     }
     for (const j of index) I.push(at + j);
   }
@@ -86,7 +86,7 @@ export function makeHair(style, scalp, color, { seed = 1, near = true, scale = 1
       // Which way the lock falls along the head: forward and across on top, down at the sides.
       let d = S.comb === 3 ? [-o[0] * 2, 0.02, -0.12] : S.comb === 2 ? [o[0] * 6, -0.35, -0.55 + (o[2] - zc) * 1.5] : S.comb ? [0.25 * u + o[0] * 1.5, -1 + 0.9 * u, 0.75 * u - 0.45 * (1 - u)] : [(r() - 0.5) * 1.3 + o[0] * 4, -0.6 + 0.5 * u, (r() - 0.35) * 1.2 * u + (S.fringe ? 0.35 * u : 0)];
       const dn = d[0] * nn[0] + d[1] * nn[1] + d[2] * nn[2]; d = d.map((v, k) => v - nn[k] * dn + (r() - 0.5) * (S.curl ? 0.5 : 0.22)); const dl = hypot(...d) || 1; d = d.map((v) => v / dl);
-      const sd = [nn[1] * d[2] - nn[2] * d[1], nn[2] * d[0] - nn[0] * d[2], nn[0] * d[1] - nn[1] * d[0]], ph = r() * 6.28, hand = r() < 0.5 ? -1 : 1, ru = r(), tone = 0.8 + 0.4 * r(), rise = S.curl ? 0.62 : S.comb === 1 ? 0.3 * u + 0.12 : 0.1, curl = (S.curl ?? 0) * scale * (0.75 + 0.5 * r()) * (0.5 + 0.5 * u), turns = (S.turns ?? 0) * (0.8 + 0.5 * r());
+      const sd = [nn[1] * d[2] - nn[2] * d[1], nn[2] * d[0] - nn[0] * d[2], nn[0] * d[1] - nn[1] * d[0]], ph = r() * 6.28, hand = r() < 0.5 ? -1 : 1, ru = r(), tone = (0.8 + 0.4 * r()) * (S.bright ?? 1), rise = S.curl ? 0.62 : S.comb === 1 ? (0.3 * u + 0.12) * (S.flat ?? 1) : 0.1, curl = (S.curl ?? 0) * scale * (0.75 + 0.5 * r()) * (0.5 + 0.5 * u), turns = (S.turns ?? 0) * (0.8 + 0.5 * r());
       const el = (v) => hypot(v[0] / HA, (v[1] > cy ? v[1] - cy : 0) / HB, (v[2] - zc) / HC), e0 = el(o); const p = [...o]; let pr = -1, pl = -1; const step = len / seg, dir = [0, 1, 2].map((k) => nn[k] * rise + d[k] * (1 - rise * 0.5));
       for (let j = 0; j <= seg; j++) {
         const t = j / seg, an = ph + hand * t * turns * 2 * PI, rad = curl * min(1, t * 2.5), ox = cos(an) * rad, oy = sin(an) * rad;
@@ -106,7 +106,7 @@ export function makeHair(style, scalp, color, { seed = 1, near = true, scale = 1
       }
     }
     if (S.bun) { // a knot of locks at the back of the crown
-      for (let q = 0; q < (near ? 90 : 34); q++) { const a = r() * 6.28, b = Math.acos(2 * r() - 1), R0 = 0.027 * scale, c0 = [0, cy + 0.058 * scale, zc - 0.098 * scale], w = 0.009 * scale * (near ? 1 : 1.7); let pl = -1, pr = -1; const sg = 6, ru = r(), tone = 0.75 + 0.4 * r();
+      for (let q = 0; q < (near ? 90 : 34); q++) { const a = r() * 6.28, b = Math.acos(2 * r() - 1), R0 = 0.027 * scale, c0 = [0, cy + 0.058 * scale, zc - 0.098 * scale], w = 0.009 * scale * (near ? 1 : 1.7); let pl = -1, pr = -1; const sg = 6, ru = r(), tone = (0.75 + 0.4 * r()) * (S.bright ?? 1);
         for (let j = 0; j <= sg; j++) { const t = a + (j / sg) * 2.2, v = [sin(b) * cos(t), cos(b), sin(b) * sin(t)], e = (s) => push(c0[0] + v[0] * R0, c0[1] + v[1] * R0 + w * s, c0[2] + v[2] * R0, ...v, -1.2 - 0.2 * (j / sg), ru, s + 0.5, tone), le = e(-0.5), ri = e(0.5); if (j) I.push(pl, pr, le, pr, ri, le); pl = le; pr = ri; } }
     }
   }

@@ -1,0 +1,25 @@
+{
+ "arsenal": {
+  "Martin Ødegaard": {"style":"wavy","hair":"#a8703f","beard":[0.25,0.45,0.05,0],"skin":"#dea58d","face":"urgghggmglVXfslgnjfjcefedgffgleYfgffeibeheegdfdfggrmZsZ","arch":[0.451,0.435,0.4345,0.4443,0.4569],"brows":[0.88,0.5],"eyes":"#3b2415"},
+  "Declan Rice": {"style":"quiff","hair":"#2c1e17","beard":[0.5,0.7,0.55,1.5],"skin":"#dca28a","face":"eYcjkgghgkQZlgdfmedgfifefgifbXheffffhfpfeggfggffggrmdjf","arch":[0.453,0.4363,0.4345,0.4434,0.4558],"brows":[1.02,0.83],"eyes":"#3b2415"},
+  "Bukayo Saka": {"style":"curls","hair":"#110d0b","beard":[0.25,0.4,0.05,0],"skin":"#6f4836","face":"mZbklegpgnWYfXegldjdedhkjfbgfehjeggfheijjfghhghgggrmfjd","arch":[0.4414,0.4284,0.4284,0.4382,0.4499],"brows":[1.19,1.23],"eyes":"#3b2415"},
+  "Viktor Gyökeres": {"style":"slick","hair":"#6b4c30","beard":[0,0,0,0],"cut":{"fade":0.4,"fuzz":[1.5,5]},"skin":"#dea58d","face":"YfedejghglWXgnjgpgegZafddgffefcaegffghepnediieggggrmZpd","arch":[0.4583,0.4368,0.4348,0.4406,0.4542],"brows":[1.19,0.87],"eyes":"#3b2415"}
+ },
+ "chelsea": {
+  "Cole Palmer": {"style":"fringe","hair":"#4e3828","beard":[0,0,0,0],"cut":{"top":0.55,"side":0.4,"fade":0.35,"fuzz":[1.5,5]},"skin":"#e0a68f","face":"cbfhrfgogoSajkegehhgbafddghffddfeggfgghYhehegfgfggrmhge","arch":[0.4531,0.4371,0.4371,0.4482,0.4622],"brows":[1.27,1.3],"eyes":"#3b2415"}
+ },
+ "liverpool": {
+  "Virgil van Dijk": {"style":"tied","hair":"#15100e","beard":[0.6,0.9,0.8,3],"skin":"#ab7353","face":"SVbkafgbgkSZicefjcbiebffffhfbbelefffgdidefffgfffggrmbhj","arch":[0.4492,0.4352,0.4333,0.4417,0.4551],"brows":[0.6,0.78],"eyes":"#3b2415"},
+  "Florian Wirtz": {"style":"messy","hair":"#4b3425","beard":[0.15,0.1,0.05,0],"skin":"#dda48b","face":"dedefhggglSXgnkhqhdjccfdefgfgedkgfefhefgkcehhefgggrmXng","arch":[0.457,0.4395,0.4375,0.4453,0.4594],"brows":[1.31,1.25],"eyes":"#3b2415"},
+  "Alexander Isak": {"style":"crop","hair":"#110d0b","beard":[0.55,0.85,0.45,1.5],"skin":"#8d5a42","face":"ZYUfXlgYglSZgegffbfdihgiifffcdgiefffgehkegfgifgfggrmagl","arch":[0.4407,0.4247,0.4251,0.4325,0.4485],"brows":[0.6,1.3],"eyes":"#3b2415"}
+ },
+ "manchester-city": {
+  "Gianluigi Donnarumma": {"style":"slick","hair":"#33241a","beard":[0.95,1,1,6],"cut":{"fade":0.4,"fuzz":[1.5,6]},"skin":"#cf957a","face":"nygjpegogpWZfqhgaipbdbgffgffkroPfggfbmXZdghebfdfggrmhgd","arch":[0.4497,0.434,0.4331,0.4429,0.4596],"brows":[0.6,1.3],"eyes":"#3b2415"},
+  "Erling Haaland": {"style":"tied","hair":"#d3b06a","beard":[0,0,0,0],"eyes":"#5b7f95","skin":"#e3ab94","face":"hUrotWgogqYWkbfgsgeicbggffefiZgkfggfgeldnfhfdgffggrmigc","arch":[0.4489,0.4369,0.4385,0.4463,0.4583],"brows":[0.6,1.09]},
+  "Phil Foden": {"style":"fringe","hair":"#2e2019","beard":[0,0,0,0],"eyes":"#5b7f95","cut":{"top":0.5,"side":0.35,"fade":0.45,"fuzz":[1,5]},"skin":"#e1a891","face":"YZfhfdgeglSagdegnfehhbgggffgZccmefffgdiSjdgfffefggrmXil","arch":[0.4453,0.4316,0.4297,0.4395,0.4531],"brows":[0.96,0.92]}
+ },
+ "manchester-united": {
+  "Bruno Fernandes": {"style":"messy","hair":"#1c1614","beard":[0.75,0.9,0.8,3],"skin":"#d1977c","face":"npbhehghglSZgojghjhgehffffhfbkjcefffchbZaffdefffggrmcih","arch":[0.4488,0.4347,0.4363,0.4465,0.4597],"brows":[0.89,1.3],"eyes":"#3b2415"},
+  "Matheus Cunha": {"style":"curls","hair":"#17110e","beard":[0.75,0.95,0.9,4],"skin":"#b47a5a","face":"jgWgkkgkgkPajfcfaeihhcgggegfdjicefffchdcWgfdfgffggrmbgk","arch":[0.4333,0.4286,0.4291,0.4406,0.4565],"brows":[0.89,1.02],"eyes":"#3b2415"}
+ }
+}

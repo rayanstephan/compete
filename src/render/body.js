@@ -7,6 +7,7 @@ import * as T from '../../vendor/three.js';
 import { loadLogo, logoNow } from '../data/logos.js';
 import { paintAtlas, loadPaint, relief, shade } from './atlas.js';
 import { makeHair } from './hair.js';
+import { makeLook, shapeFace, shapeScalp, STYLES } from './looks.js';
 
 const asset = (f) => new URL('../../assets/' + f, import.meta.url);
 const TYPES = { int16: Int16Array, uint16: Uint16Array, uint8: Uint8Array, int8: Int8Array };
@@ -40,10 +41,20 @@ const HEAD_SIZE = { adult: 1, child: 0.96 };
 const hash = (s, k) => { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; };
 
-// A made-up face for each player: the same every time, never a copy of a real one.
+// Fills in what a look leaves out. Players without measurements (see data/faces) get a made-up look that stays the same.
+const PLAIN = { long: 'wavy', bun: 'tied', curly: 'curls' }, OWN = ['braids'];
+function finishLook(look, id) {
+  if (look.young) return look;
+  const style = PLAIN[look.style] ?? (look.style === 'fade' && lum(look.skin) > 0.5 ? 'quiff' : look.style), S = STYLES[style] ?? {}, b = look.beard ?? 0, v = (k) => hash(id, k), cut = { ...S, ...look.cut };
+  const beard = Array.isArray(b) ? b : b > 0.05 ? [b * (0.6 + 0.4 * v(31)), b, b * (0.45 + 0.5 * v(32)), b > 0.6 ? 3 : 0] : [0, 0, 0, 0];
+  const scalp = style === 'bald' ? [0.05, 0.5, 0.1] : cut.fuzz ? [Math.min(0.8, 0.14 + 0.2 * cut.fuzz[0]), cut.fade ? cut.fade - 0.05 : 0.4, 0.95] : [0.85, 0.3, 0.92];
+  return { ...look, style, beard, scalp };
+}
+
+// A made-up face for each player: the same every time.
 function faceMix(info) {
   const w = {}, id = info.id ?? info.name, h = (k) => hash(id, k), L = lum(info.look.skin), add = (n, v) => { w[n] = (w[n] ?? 0) + v; };
-  if (info.look.young) return w;
+  if (info.look.young || Array.isArray(info.look.face)) return w;
   const dark = Math.min(1, Math.max(0, (0.55 - L) / 0.25));
   add('african', dark * (0.55 + 0.3 * h(1))); add('caucasian', (1 - dark) * (0.35 + 0.5 * h(2))); if (L > 0.5 && h(3) > 0.75) add('asian', 0.35);
   [['noseWide', 'noseNarrow'], ['noseLong', 'noseSmall'], ['jawWide', 'jawNarrow'], ['round', 'lean'], ['lipsFull', 'lipsThin'], ['eyesBig', 'eyesNarrow']].forEach(([a, b], i) => { const v = h(10 + i) * 2 - 1; add(v > 0 ? a : b, Math.abs(v) * 0.75); });
@@ -52,10 +63,11 @@ function faceMix(info) {
   return w;
 }
 
-function shape(L, look, mix) {
+function shape(L, look, mix, level) {
   const src = look.young ? L.child : L.pos, p = new Float32Array(src.length), ids = L.faceIds, n = ids ? ids.length : L.points;
   for (let i = 0; i < p.length; i++) p[i] = src[i] / 18000;
   D.faces.forEach((f, k) => { const w = (mix[f] ?? 0) / 6000; if (!w) return; const o = k * n * 3; for (let i = 0; i < n; i++) { const a = (ids ? ids[i] : i) * 3, b = o + i * 3; p[a] += L.face[b] * w; p[a + 1] += L.face[b + 1] * w; p[a + 2] += L.face[b + 2] * w; } });
+  if (Array.isArray(look.face)) { if (level < 0) shapeScalp(look.face, p); else shapeFace(level, look.face, p); }
   return p;
 }
 function smoothNormals(p, idx, of = null) {
@@ -71,7 +83,7 @@ function smoothNormals(p, idx, of = null) {
 
 const shared = new Map(); // parts of the geometry that do not change from player to player
 function geometry(level, look, mix) {
-  const L = D.levels[level], pt = shape(L, look, mix), nr = smoothNormals(pt, L.index, L.point), V = L.point.length, P = new Float32Array(V * 3), N = new Float32Array(V * 3);
+  const L = D.levels[level], pt = shape(L, look, mix, level), nr = smoothNormals(pt, L.index, L.point), V = L.point.length, P = new Float32Array(V * 3), N = new Float32Array(V * 3);
   for (let i = 0; i < V; i++) { const a = L.point[i] * 3; for (let k = 0; k < 3; k++) { P[i * 3 + k] = pt[a + k]; N[i * 3 + k] = nr[a + k]; } }
   if (!shared.has(level)) {
     const uv = new Float32Array(V * 2), si = new Uint8Array(V * 4), sw = new Uint8Array(V * 4);
@@ -85,7 +97,7 @@ function geometry(level, look, mix) {
 
 // info: a player from data/teams.js. detail: texture size; 1024 and up also uses the close-up model.
 export function makePlayerMesh(info, kit, { keeper = false, detail = 512, shadow = true } = {}) {
-  const look = { ...info.look, keeper }, who = look.young ? 'child' : 'adult', R = RIGS[who], mix = faceMix(info), geo = [], hair = [];
+  const look = { ...finishLook(info.look, info.id ?? info.name), keeper }, who = look.young ? 'child' : 'adult', R = RIGS[who], mix = faceMix(info), geo = [], hair = [];
   const bones = {}, list = [];
   for (const n of D.bones) { const b = new T.Bone(), par = D[who][n][0]; b.name = n; b.position.copy(R.off[n]); bones[n] = b; list.push(b); if (par) bones[par].add(b); }
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = detail;
@@ -106,9 +118,11 @@ export function makePlayerMesh(info, kit, { keeper = false, detail = 512, shadow
   const level = (i) => {
     mesh.geometry = geo[i] ??= geometry(i, look, mix);
     if (hair[i] === undefined && look.style !== 'bald') {
-      const S = look.young ? D.own : D.scalp, p = shape(S, look, mix), nor = smoothNormals(p, S.index), o = R.at.head; for (let k = 0; k < p.length; k += 3) { p[k] -= o.x; p[k + 1] -= o.y; p[k + 2] -= o.z; }
-      hair[i] = makeHair(look.style, { pos: p, nor, grow: Array.from(S.grow, (v) => v / 255), index: S.index }, look.hair, { seed: 1 + hash(info.id ?? info.name, 5) * 1e6, near: i === 0, scale: HEAD_SIZE[who] });
-      if (hair[i]) { hair[i].castShadow = shadow; hair[i].receiveShadow = shadow && i === 0; bones.head.add(hair[i]); }
+      const S = look.young ? D.own : D.scalp, p = shape(S, look, mix, -1), nor = smoothNormals(p, S.index), o = R.at.head; for (let k = 0; k < p.length; k += 3) { p[k] -= o.x; p[k + 1] -= o.y; p[k + 2] -= o.z; }
+      const scalp = { pos: p, nor, grow: Array.from(S.grow, (v) => v / 255), index: S.index }, seed = 1 + hash(info.id ?? info.name, 5) * 1e6, near = i === 0; let list;
+      if (look.young || OWN.includes(look.style)) list = [makeHair(look.style, scalp, look.hair, { seed, near, scale: HEAD_SIZE[who] })];
+      else { const L = D.levels[0], at = look.band || (near && look.beard[3]) ? shape(L, look, mix, 0) : null, points = at && Array.from(at, (v, k) => v - o.getComponent(k % 3)); if (at) for (let k = 0; k < at.length; k++) at[k] -= L.pos[k] / 18000; list = makeLook(look, scalp, at && { moved: at, points, at: o.toArray(), normals: smoothNormals }, { near, seed }); }
+      hair[i] = new T.Group(); for (const h of list) if (h) { h.castShadow = shadow; h.receiveShadow = shadow && near; hair[i].add(h); } bones.head.add(hair[i]);
     }
     hair.forEach((h, k) => { if (h) h.visible = k === i; });
   };
@@ -123,5 +137,5 @@ export function makePlayerMesh(info, kit, { keeper = false, detail = 512, shadow
   };
   setKit(kit);
   return { group, root, mesh, bones, scale: info.height / 180, size: k, dims: R.dims, setKit, closeUp(on) { level(on ? 0 : home); },
-    dispose() { gone = true; map.dispose(); mat.dispose(); mesh.skeleton.dispose(); geo.forEach((g) => g?.dispose()); hair.forEach((h) => { h?.geometry.dispose(); h?.material.dispose(); }); group.removeFromParent(); } };
+    dispose() { gone = true; map.dispose(); mat.dispose(); mesh.skeleton.dispose(); geo.forEach((g) => g?.dispose()); hair.forEach((g) => g?.children.forEach((h) => { h.geometry.dispose(); h.material.dispose(); })); group.removeFromParent(); } };
 }

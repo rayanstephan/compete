@@ -1,0 +1,7 @@
+{
+ "al-nassr": {
+  "Cristiano Ronaldo": {"style":"spiky","hair":"#1c1613","beard":[0.12,0.12,0.1,0],"skin":"#bf8565","face":"ehkhkegfgnSYbfeglgidgcfggeffdffgegffeffaeggdefffggrmchh","arch":[0.4532,0.4366,0.4338,0.4416,0.4542],"brows":[1.01,1.13],"eyes":"#3b2415"},
+  "Sadio Mané": {"style":"buzz","hair":"#1a1716","beard":[0.5,0.8,0.1,1.5],"skin":"#654233","face":"dWcjgfgeglTXhaffkdcihaghieffdchkffffhejldgdhhgggggrmcnb","arch":[0.4427,0.4255,0.4258,0.432,0.446],"brows":[0.84,0.88],"eyes":"#3b2415"},
+  "João Félix": {"style":"fringe","hair":"#4a3526","beard":[0,0,0,0],"skin":"#c98f72","face":"hbfipcgkgoUZjedgkigehighhggfeefieggfhfifhhffffgfggrmhhc","arch":[0.4426,0.4289,0.4305,0.4383,0.4504],"brows":[1.09,1.3],"eyes":"#3b2415"}
+ }
+}

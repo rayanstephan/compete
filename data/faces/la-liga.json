@@ -1,0 +1,15 @@
+{
+ "barcelona": {
+  "Pedri": {"style":"messy","hair":"#1d1512","beard":[0.35,0.25,0.15,0],"skin":"#cc9276","face":"eXZjofglgmPZkWdefchhlbhmmfffeggmeggfgdhVZghfjggfggrmcgi","arch":[0.431,0.4212,0.4232,0.4316,0.4473],"brows":[1.11,1.07],"eyes":"#3b2415"},
+  "Rodri": {"style":"wavy","hair":"#38271b","beard":[0.45,0.45,0.45,0],"cut":{"top":0.75,"side":0.55},"skin":"#d3997e","face":"akskrYglgpYXeikhtfgifZgjifffgjedeggfggermgehhfggggrmbsX","arch":[0.4297,0.4227,0.4251,0.4348,0.4489],"brows":[0.84,0.93],"eyes":"#3b2415"},
+  "Lamine Yamal": {"style":"ringlets","hair":"#8d7343","beard":[0,0,0,0],"brow":"#1a120e","band":"#ece3cf","skin":"#ab7353","face":"eaSeYkgdglTZfafdcegcjegijghfgifigggffffjZggfighfggrmfeh","arch":[0.4421,0.4265,0.4245,0.4323,0.4479],"brows":[0.87,1.3],"eyes":"#3b2415"},
+  "Raphinha": {"style":"braids","hair":"#17110f","beard":[0.7,0.9,0.05,1.5],"skin":"#ab7353","face":"gjbkcfgcglSZhgggkfgdjggiifffbifeefffegeecgfeffffggrmedj","arch":[0.4368,0.4248,0.4251,0.4329,0.4466],"brows":[0.85,1.16],"eyes":"#3b2415"}
+ },
+ "real-madrid": {
+  "Thibaut Courtois": {"style":"quiff","hair":"#1f1714","beard":[0.4,0.4,0.35,0],"skin":"#dca28a","face":"cZimodghgnRalieglicigdgghegfXeflefgffehbcfgdgfffggrmdig","arch":[0.4483,0.4337,0.4336,0.4405,0.4542],"brows":[1.1,1.27],"eyes":"#3b2415"},
+  "Marc Cucurella": {"style":"bigcurls","hair":"#1f1613","beard":[0.85,0.95,0.85,4],"skin":"#cc9276","face":"XljjlbgjgnWYfhehlchhfbghhfffhkgaffffdhdfjgfedeefggrmdlc","arch":[0.4375,0.4284,0.4297,0.4382,0.4525],"brows":[1.19,1.28],"eyes":"#3b2415"},
+  "Jude Bellingham": {"style":"fade","hair":"#19120f","beard":[0.25,0.4,0.1,0],"skin":"#a7704f","face":"XZVgWjgaglRZhggfifdhgffeeghfgddngfffhegifefgifggggrmfZn","arch":[0.4508,0.4355,0.4336,0.441,0.4551],"brows":[0.71,0.95],"eyes":"#3b2415"},
+  "Vinícius Júnior": {"style":"curls","hair":"#120e0c","beard":[0.35,0.3,0.05,0],"cut":{"top":0.6},"skin":"#794e3a","face":"bVZjZggZgmSYjcfgmebighghhfgggZfpgfffickibfegigggggrmfdj","arch":[0.4453,0.4297,0.4282,0.4364,0.4481],"brows":[0.76,1.01],"eyes":"#3b2415"},
+  "Kylian Mbappé": {"style":"crop","hair":"#1c1411","beard":[0.15,0.2,0.05,0],"skin":"#a06a4b","face":"mbXiZigfgmXYhhiffgfgehfggfegedfhfgffgfhidfffgggfggrmegg","arch":[0.4492,0.435,0.4336,0.4405,0.4551],"brows":[0.68,1.1],"eyes":"#3b2415"}
+ }
+}

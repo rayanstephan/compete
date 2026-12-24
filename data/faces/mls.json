@@ -1,0 +1,7 @@
+{
+ "inter-miami": {
+  "Rodrigo De Paul": {"style":"spiky","hair":"#b9b2a4","beard":[0.5,0.5,0.5,0],"beardHair":"#3a2a20","brow":"#2a1d16","cut":{"top":0.7,"fade":0.4,"fuzz":[1,4]},"skin":"#cf957a","face":"YOcrecgegkWYrnkfbgalZWeZagiffegifgffffcugfcggffgggrmgcj","arch":[0.457,0.4395,0.4368,0.4447,0.4577],"brows":[0.88,1.3],"eyes":"#3b2415"},
+  "Luis Suárez": {"style":"slick","hair":"#1a1513","beard":[0.65,0.75,0.65,2],"beardHair":"#4a423c","cut":{"fade":0.35,"fuzz":[1.5,6]},"skin":"#c98f72","face":"ffolsagmgpYXijhgmgefbdgffggfegkceggfdghmfhffgggfggrmilX","arch":[0.4466,0.4329,0.4345,0.444,0.4573],"brows":[1.15,1.3],"eyes":"#3b2415"},
+  "Lionel Messi": {"style":"spiky","hair":"#4a3020","beard":[0.65,0.8,0.7,2.5],"beardHair":"#6b4129","cut":{"top":0.75,"side":0.5},"skin":"#d3997e","face":"ciihkcgfgnVXeedglddjdbffgeggefhhefffdfgbcgeedgefggrmcig","arch":[0.4513,0.4357,0.433,0.4415,0.454],"brows":[0.96,0.82],"eyes":"#3b2415"}
+ }
+}
