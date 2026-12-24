@@ -17,12 +17,21 @@ async function booth(star) {
 }
 const PETER = { id: 'star', star: true, name: 'Peter', n: 7 };
 
-test('every club and player has a recording', () => {
+const MAIN = ['al-nassr', 'real-madrid', 'barcelona', 'manchester-city', 'arsenal', 'manchester-united', 'paris-saint-germain', 'liverpool', 'inter-miami'];
+const recorded = (id) => existsSync(new URL(`../data/voice/teams/${id}.json`, import.meta.url));
+test('the main clubs have a recording, and a recorded club has every player', () => {
+  for (const id of MAIN) assert.ok(recorded(id), `${id}: run tools/voice/record.py ${id}`);
   for (const l of leagues) for (const t of l.teams) {
+    if (!recorded(t.id)) continue;
     assert.ok(existsSync(new URL(`../data/voice/teams/${t.id}.mp3`, import.meta.url)), `${t.id}: run tools/voice/record.py ${t.id}`);
     const v = read(`voice/teams/${t.id}.json`);
     for (const p of t.squad) assert.equal(v.names[`${p.n}-${p.name}`]?.length, 4, `${t.id}: ${p.name}, run tools/voice/record.py ${t.id}`);
   }
+});
+test('clubs without a recording are called without names', async () => {
+  const b = await booth(PETER); b.c.voice.teams = {}; b.said.length = 0; await b.c.start([{ id: 'al-nassr' }, { id: 'real-madrid' }], b.line);
+  b.wait(12); b.send({ type: 'goal', team: 0, p: 1, own: false, assist: -1, score: [1, 0] }); assert.match(b.said.at(-1), /goal/i);
+  b.wait(14); const n = b.said.length; b.send({ type: 'sub', p: 1 }); assert.equal(b.said.length, n); assert.doesNotMatch(b.said.join(), /Up against|taking on/);
 });
 test('a goal names the scorer, then gives the score', async () => {
   const b = await booth(PETER); b.m.score = [1, 0]; b.send({ type: 'goal', team: 0, p: 1, own: false, assist: -1, score: [1, 0] });

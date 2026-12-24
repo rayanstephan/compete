@@ -1,13 +1,12 @@
 """Cuts the match sounds in data/sounds from the recordings listed in data/sounds/CREDITS.md.
 Usage: sounds.py <folder with the recordings>. Freesound recordings are named by their number, such as 528799-hq.mp3."""
-import subprocess, sys
+import os, subprocess, sys
 from pathlib import Path
-import numpy as np
+import numpy as np, onnxruntime as ort, pyworld as pw
 from scipy.signal import butter, fftconvolve, sosfilt
-sys.path.insert(0, str(Path(__file__).parent))
-import voice as V
+from kokoro_onnx import Kokoro
 
-OUT = Path(__file__).resolve().parents[2] / 'data/sounds'; SR = V.SR; rng = np.random.default_rng(7)
+OUT = Path(__file__).resolve().parents[2] / 'data/sounds'; SR = 24000; TOP = 370; KOKORO = Path(os.environ.get('KOKORO', Path(__file__).parent / 'model')); rng = np.random.default_rng(7)
 WHO = [a + n for a, names in (('af_', 'alloy aoede bella heart jessica kore nicole nova river sarah sky'), ('am_', 'adam echo eric fenrir liam michael onyx puck'), ('bf_', 'alice emma isabella lily'), ('bm_', 'daniel fable george lewis')) for n in names.split()]
 
 def band(x, lo, hi, order=2): return sosfilt(butter(order, [lo, hi], 'band', fs=SR, output='sos'), x, axis=0)
@@ -37,11 +36,38 @@ def cut(x, a, s, fade_in=.03, out=1.5):
 def onset(x, near, level=.35):
     """When the sound really starts, close to a time in seconds."""
     a = int(max(0, near - .6) * SR); e = np.sqrt(np.convolve((x[a:a + int(1.6 * SR)] ** 2).sum(1), np.ones(480) / 480, 'same')); return (a + np.argmax(e > level * e.max())) / SR
+_k = None
+def kokoro():
+    global _k
+    if _k is None:
+        o = ort.SessionOptions(); o.intra_op_num_threads = 4
+        _k = Kokoro.from_session(ort.InferenceSession(str(KOKORO / 'kokoro-v1.0.onnx'), o, providers=['CPUExecutionProvider']), str(KOKORO / 'voices-v1.0.bin'))
+    return _k
+def lift(x, semis=0, spread=1.0, hold=0, warp=1.0, press=0.0, arc=0.0):
+    """semis raises the pitch, spread widens the melody, hold stretches the longest vowel (seconds), warp and press make the voice brighter, arc adds a swell."""
+    if not (semis or hold or spread != 1): return x
+    x = np.asarray(x, np.float64); f0, t = pw.harvest(x, SR, f0_floor=60, f0_ceil=600, frame_period=5)
+    if not (f0 > 0).any(): return x
+    sp = pw.cheaptrick(x, f0, t, SR); ap = pw.d4c(x, f0, t, SR); v = f0 > 0; at = np.arange(len(f0), dtype=float)
+    if hold:
+        e = np.sqrt(sp.sum(1)) * v; runs = np.split(np.arange(len(v)), np.where(np.diff(v.astype(int)))[0] + 1)
+        r = max((r for r in runs if v[r[0]]), key=lambda r: e[r].sum()); a, b = r[0] + len(r) // 4, r[0] + len(r) // 2
+        at = np.concatenate([at[:a], np.linspace(a, b, b - a + int(hold * 200)), at[b:]])
+    lo = np.clip(at.astype(int), 0, len(f0) - 1); hi = np.minimum(lo + 1, len(f0) - 1); w = (at - lo)[:, None]
+    sp = np.exp((1 - w) * np.log(sp[lo]) + w * np.log(sp[hi])); ap = (1 - w) * ap[lo] + w * ap[hi]; f0 = f0[lo]; v = f0 > 0; n = len(f0)
+    m = np.log(f0[v]).mean(); l = np.zeros(n); l[v] = m + (np.log(f0[v]) - m) * spread + semis * np.log(2) / 12
+    drift = np.convolve(np.random.default_rng(3).normal(size=n + 40), np.hanning(41) / 20.5, 'valid')[:n] * .012
+    f0 = np.where(v, np.exp(l + arc * np.log(2) / 12 * np.sin(np.pi * np.linspace(0, 1, n) ** .8) + drift), 0)
+    f0 = np.where(f0 > TOP, TOP * (f0 / np.maximum(TOP, 1)) ** .35, f0)  # as high as a grown man shouts
+    hz = np.arange(sp.shape[1]) * SR / 2 / (sp.shape[1] - 1)
+    if warp != 1: sp = np.stack([np.interp(hz / warp, hz, s) for s in sp])
+    if press: sp = sp * (10 ** (press * np.clip(np.log2(np.maximum(hz, 1) / 700), 0, 2.3) / 10))[None]
+    return pw.synthesize(f0, sp.copy(order='C'), np.clip(ap, 0, 1).copy(order='C'), SR, 5)
 def chant(claps):
     """Clapping in time: slow, slow, quick quick quick, and a shout made of layered voices."""
     shouts = []
     for w in WHO:
-        x, _ = V.kokoro().create('hˈA!', w, speed=1.0, lang='en-gb', is_phonemes=True); x = V.lift(np.asarray(x), semis=6, hold=.12, press=2, arc=1); shouts.append(x / np.sqrt((x ** 2).mean()) * .1)
+        x, _ = kokoro().create('hˈA!', w, speed=1.0, lang='en-gb', is_phonemes=True); x = lift(np.asarray(x), semis=6, hold=.12, press=2, arc=1); shouts.append(x / np.sqrt((x ** 2).mean()) * .1)
     beat = 60 / 112; y = np.zeros((int(beat * 16 * SR), 2))
     def crowd(clips, n, at, gain, spread, most):
         for _ in range(n):

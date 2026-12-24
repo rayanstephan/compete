@@ -1,5 +1,8 @@
 // Sharing the game, or a room in it: the device's own share sheet, or else a copied link.
-// Only the game's name, its link and a room code ever go out. Nothing about the person sharing.
+// Only the link goes out, with the room code in it. Nothing about the person sharing. No words are sent
+// beside it: apps on iPhone and iPad differ in what they do with words and a link together, and a link alone
+// is the safest. Chat apps take the picture and words from the og: lines in index.html, which name no
+// address, so that no app swaps an invite for the plain one.
 import { h } from './dom.js';
 
 // The game's plain address, without anything else that was in the address bar. `keep` names settings
@@ -9,12 +12,11 @@ export function shareLink(href, code = '', keep = []) {
   for (const k of keep) if (from.searchParams.has(k)) to.searchParams.set(k, from.searchParams.get(k));
   if (code) to.searchParams.set('join', code); return to.href;
 }
-export const message = (code) => (code ? `Come and play ComPete with me! Open the link to join my room. The room code is ${code}.` : 'Come and play ComPete, a soccer game you can play in your browser.');
 
 const LOCAL = ['localhost', '127.0.0.1'];
 export async function share(button, code = '') {
-  const url = shareLink(location.href, code, LOCAL.includes(location.hostname) ? ['server'] : []), text = message(code);
-  if (navigator.share) try { await navigator.share({ title: 'ComPete', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } // they closed the sheet
+  const url = shareLink(location.href, code, LOCAL.includes(location.hostname) ? ['server'] : []);
+  if (navigator.share) try { await navigator.share({ url }); return; } catch (e) { if (e.name === 'AbortError') return; } // they closed the sheet
   try { await navigator.clipboard.writeText(url); said(button, 'Link copied'); } catch { show(url); }
 }
 function said(button, words) { const s = button.querySelector('span') ?? button; if (button.classList.contains('said')) return; const was = s.textContent; s.textContent = words; button.classList.add('said'); setTimeout(() => { s.textContent = was; button.classList.remove('said'); }, 2500); }
