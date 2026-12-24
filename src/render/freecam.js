@@ -39,7 +39,7 @@ export class FreeCam {
     this.was = { fov: c.fov, near: c.near, star: view.near, back: view.scene.background, sun: { left: s.left, right: s.right, top: s.top, bottom: s.bottom } };
     this.pos = c.position.clone(); const d = c.getWorldDirection(new T.Vector3()); this.yaw = Math.atan2(d.x, d.z); this.pitch = Math.asin(d.y);
     this.zoom = 1; this.follow = false; this.lens = c.fov; this.vel = new T.Vector3(); this.want = { x: 0, y: 0, z: 0 }; this.time = performance.now();
-    view.stadium.fourthSide(true); view.scene.background = new T.Color('#1b2130'); view.free = this; this.findBall();
+    view.stand(true); view.scene.background = new T.Color('#1b2130'); view.free = this; this.findBall();
   }
 
   // x: right, z: forward, y: up, each -1..1, held until changed. fast: sprint.
@@ -102,7 +102,7 @@ export class FreeCam {
   close() {
     const v = this.v, c = v.cam, s = v.sun.shadow.camera; if (v.free !== this) return;
     v.free = null; c.fov = this.was.fov; c.near = this.was.near; c.updateProjectionMatrix(); v.scene.background = this.was.back;
-    Object.assign(s, this.was.sun); s.updateProjectionMatrix(); v.star(this.was.star ?? -1); v.stadium.fourthSide(false);
+    Object.assign(s, this.was.sun); s.updateProjectionMatrix(); v.star(this.was.star ?? -1);
   }
 }
 const BODY = [['head', 0.5], ['hips', 0.6], ['shinL', 0.42], ['shinR', 0.42]], _a = new T.Vector3(), _b = new T.Vector3(), _c = new T.Vector3(), _d = new T.Vector3();

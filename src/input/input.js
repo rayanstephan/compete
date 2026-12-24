@@ -8,6 +8,9 @@ export const KEYS = {
 };
 const BUTTONS = ['pass', 'through', 'shoot', 'skill', 'cross', 'sprint'];
 
+// The match counts +x as screen right, as seen from the side. Looking along the pitch (d: +1 or -1, view.heading) up the screen is d along x.
+export const turned = (i, d) => { if (d) [i.x, i.z] = [-i.z * d || 0, i.x * d || 0]; return i; };
+
 export class Input {
   constructor(layer) {
     this.held = {}; this.tapped = {}; this.stick = { x: 0, z: 0, far: false }; this.touch = {}; this.active = false; this.onPause = () => {}; this.usedTouch = matchMedia('(pointer: coarse)').matches;

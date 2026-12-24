@@ -48,7 +48,7 @@ export class Tape {
     });
     const infos = last && last.infos.every((p, i) => p === v.players[i].info) ? last.infos : v.players.map((p) => p.info), B = v.blast, call = this.boom.last;
     if (call && !call.colour) { call.colour = B.colour.clone(); call.bubble = B.bubble.material.visible; }
-    this.frames.push({ t: this.now, d, cut: !last || last.scene !== m.cut, scene: m.cut, infos, near: v.near ?? -1, joy: v.joy, veil: !!v.veiled, events: this.events.length ? this.events : null,
+    this.frames.push({ t: this.now, d, cut: !last || last.scene !== m.cut, scene: m.cut, infos, near: v.near ?? -1, joy: v.joy, veil: !!v.veiled, stand: !!v.fourth, events: this.events.length ? this.events : null,
       boom: call, bt: B.time.value, fade: B.fade.value, rise: B.rise.value, ending: B.ending, sign: this.sign?.last ?? null, st: v.sign?.t ?? 99,
       hit: m.net && m.tick - m.net.t < 200 ? { side: m.net.side, y: m.net.y, z: m.net.z, age: (m.tick - m.net.t) / 60 } : null,
       arcade: v.arcade ? { fire: m.fire, ball: { x: m.ball.x, y: m.ball.y, z: m.ball.z, vx: m.ball.vx, vz: m.ball.vz, owner: m.ball.owner, shot: !!m.ball.shot, hot: m.ball.hot, over: m.ball.over }, players: m.players.map((p) => ({ x: p.x, z: p.z, vx: p.vx, vz: p.vz, sprint: p.sprint, gk: p.gk, stamina: p.stamina, hot: p.hot })) } : null });
@@ -95,7 +95,7 @@ export class Tape {
       const w = mid(G.position, k, 1.5); turn(_q, a, b, k + 3, w); G.rotation.set(0, 2 * Math.atan2(_q.y, _q.w), 0); mid(q.mesh.bones.hips.position, k + 7, 9); k += 10; for (let j = 0; j < B.length; j++, k += 4) turn(B[j].quaternion, a, b, k, w);
     });
     for (const m of [...v.rings, v.tri, v.drop]) m.visible = false; v.kick.hide();
-    v.veil(!v.free && f.veil);
+    v.veil(!v.free && f.veil); v.stand(!!v.free || f.stand);
 
     const c = v.cam, B = v.blast;
     if (v.free) v.free.place(v); else {

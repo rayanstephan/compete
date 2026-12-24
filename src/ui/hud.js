@@ -2,13 +2,15 @@ import { h, wipe } from './dom.js';
 import { badge } from './badge.js';
 import { clockMinute, powerOf } from '../sim/index.js';
 
+const cameraIcon = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '25'); s.setAttribute('height', '25'); p.setAttribute('fill', '#fff'); p.setAttribute('d', 'M3 6h11a2 2 0 0 1 2 2v2l5-3v10l-5-3v2a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z'); s.append(p); return s; };
+
 export class Hud {
-  constructor(el, onPause) { this.el = el; this.onPause = onPause; }
+  constructor(el, onPause, onView = null) { this.el = el; this.onPause = onPause; this.onView = onView; } // onView: switch cameras, where there are two
   start(teams, kits, infoOf) {
     this.infoOf = infoOf; const side = (t, k) => h('span.side', badge(t, 26), h('i', { style: { background: `linear-gradient(90deg, ${k.shirt} 50%, ${k.pattern === 'plain' ? k.shorts : k.shirt2} 50%)` } }), t.short);
     this.score = h('b.nums', '0 – 0'); this.clock = h('span.clock', '1′');
     this.name = h('strong'); this.stam = h('i'); this.power = h('div.power', h('i')); this.cap = h('div.caption', { role: 'status' }); this.banner = h('div.banner'); this.shout = h('div.shout'); this.flames = h('span.flames'); this.hint = h('div.hint'); this.ref = h('div.ref', { role: 'status' });
-    wipe(this.el, h('div.board', side(teams[0], kits[0]), this.score, side(teams[1], kits[1]), this.clock, this.flames), h('button.pausebtn', { onclick: this.onPause, 'aria-label': 'Pause' }, h('i'), h('i')),
+    wipe(this.el, h('div.board', side(teams[0], kits[0]), this.score, side(teams[1], kits[1]), this.clock, this.flames), h('button.pausebtn', { onclick: this.onPause, 'aria-label': 'Pause' }, h('i'), h('i')), this.onView && h('button.viewbtn', { onclick: (e) => { this.onView(); e.currentTarget.blur(); }, 'aria-label': 'Change camera' }, cameraIcon()),
       h('div.who', this.name, h('div.stam', this.stam), this.power), this.cap, this.banner, this.shout, this.hint, this.ref);
     this.pass = h('button.shortpass', { onpointerdown: (e) => { e.preventDefault(); e.stopPropagation(); this.onPass?.(); } }, 'Pass it instead'); this.el.append(this.pass);
     this.teams = teams; this.last = {}; this.capT = 0; this.el.classList.add('show'); this.el.classList.remove('lining');

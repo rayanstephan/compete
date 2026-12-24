@@ -20,7 +20,7 @@ const NAMES = Object.fromEntries(MOVES.map(([id, name]) => [id, name]));
 const moveOf = (e) => (e.type === 'skill' ? e.kind : e.type === 'shot' ? (e.header ? 'header' : e.over ? 'bicycle' : e.volley ? 'volley' : e.style ?? 'shot') : e.type === 'pass' && e.p === 0 ? (e.lob ? 'lob' : 'pass') : null);
 
 export class PracticeHud extends Hud {
-  constructor(el, onPause, act, pick) { super(el, onPause); this.act = act; this.pick = pick; }
+  constructor(el, onPause, act, pick, onView) { super(el, onPause, onView); this.act = act; this.pick = pick; }
   start(teams, kits, infoOf) {
     super.start(teams, kits, infoOf); this.el.classList.add('practice');
     const b = (what, key) => { const t = h('span'), e = h('button.tool.' + what, { onclick: () => { this.act(what); e.blur(); } }, t, h('kbd', key)); this[what + 'Text'] = t; return e; };
