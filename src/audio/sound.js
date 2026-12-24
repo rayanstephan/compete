@@ -88,7 +88,8 @@ export class Sound {
       case 'miss': if (e.close) this.shout('ooh', 0.8); break;
       case 'post': this.play('post', { v: 0.7 }); this.shout('ooh', 0.9, 0.12); break;
       case 'goal': this.play('net', { v: 0.6 }); this.shout('goal', 1, 0.08); this.play('whistle-1', { v: 0.4, delay: 1.1 }); break;
-      case 'foul': case 'offside': case 'penalty': this.whistle(1); break;
+      case 'foul': this.whistle(1, 0.9); this.shout('ooh', 0.75, 0.15); break;
+      case 'offside': this.whistle(1, 0.7); break;
       case 'half': this.whistle(2); this.shout('applause', 0.7, 0.8); break;
       case 'full': this.whistle(3); this.shout('cheer', 0.9, 1); break;
     }

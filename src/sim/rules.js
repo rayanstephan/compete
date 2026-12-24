@@ -34,7 +34,7 @@ export function callOffside(m, p) {
 export function foul(m, p, on, { slide, behind }) {
   const P = m.pitch, d = dirOf(m, on.team), goalX = (d * P.length) / 2;
   // Clean through on goal with nobody but the keeper to beat?
-  const near = hyp(goalX - on.x, on.z) < P.length * 0.35;
+  const L = hyp(goalX - on.x, on.z), near = L < P.length * 0.26 && ((goalX - on.x) * on.vx - on.z * on.vz) / L > 3;
   const denied = near && !m.players.some((q) => q.team === p.team && q !== p && !q.gk && !q.off && (q.x - on.x) * d > 0.5 && Math.abs(q.z - on.z) < 9);
   const inBox = (on.x * d > P.length / 2 - P.boxDepth) && Math.abs(on.z) < P.boxHalf;
   let colour = null;
@@ -54,10 +54,10 @@ export function foul(m, p, on, { slide, behind }) {
     m.events.push({ type: 'card', p: p.i, colour, second: p.yellow === 2 });
     if (colour === 'red') p.leaving = true; // walks off when play stops
   }
-  const wait = colour ? 2.3 : 1.5;
+  const wait = colour ? REF.card : REF.wait;
   if (inBox) {
     m.events.push({ type: 'penalty', team: on.team });
-    stopPlay(m, { type: 'penalty', team: on.team, x: d * (P.length / 2 - P.spot), z: 0 }, wait + 0.4);
+    stopPlay(m, { type: 'penalty', team: on.team, x: d * (P.length / 2 - P.spot), z: 0 }, wait);
   } else stopPlay(m, { type: 'freekick', team: on.team, x: clamp(on.x, -P.length / 2 + 1, P.length / 2 - 1), z: clamp(on.z, -P.width / 2 + 1, P.width / 2 - 1), direct: true }, wait);
 }
 
@@ -124,10 +124,13 @@ export function keepLegal(m, r) {
   return far;
 }
 
+// A kick at goal that is lined up first, with a run-up.
+export const aimed = (r) => r?.type === 'penalty' || !!r?.shot;
+
 // --- Free kicks and penalties: where everyone stands -------------------------------------------
 export function placeFreeKick(m, r, spot) {
   const P = m.pitch, def = 1 - r.team, d = dirOf(m, r.team), gx = (d * P.length) / 2, L = hyp(gx - r.x, r.z);
-  r.shot = !!r.direct && L < P.length * 0.27 && (gx - r.x) * d > P.goalW * 0.6;
+  r.shot = !!r.direct && L < Math.max(P.length * 0.27, P.boxDepth + 8) && (gx - r.x) * d > P.goalW * 0.6;
   const wall = [];
   if (r.shot) {
     // Players nearest the ball make a wall covering the near post.
