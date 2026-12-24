@@ -6,6 +6,8 @@ import { makeStadium, makeSky } from './stadium.js';
 import { makeBall } from './ball.js';
 import { AimView } from './aim.js';
 import { Arcade } from './arcade.js';
+import { Blast } from './blast.js';
+import { GoalSign, SIGN } from './goal-sign.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -27,7 +29,8 @@ export class MatchView {
     sun.shadow.mapSize.setScalar(quality === 'low' ? 1024 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; s.add(sun, sun.target);
     const rim = new T.DirectionalLight('#bcd4ff', 1.1); rim.position.set(-20, 24, -30); s.add(rim);
     this.stadium = makeStadium(P, teams[0], teams[1], quality); s.add(this.stadium.group); this.kits = kits;
-    if (match.arcade) { this.arcade = new Arcade(s, P); this.colours = kits.map((k) => [k.shirt, k.shirt2, '#ffffff']); }
+    if (match.arcade) { this.arcade = new Arcade(s, P); this.sign = new GoalSign(s, teams); }
+    this.blast = new Blast(s, P, { low: quality === 'low', arcade: match.arcade, seats: this.stadium.seats }); this.colours = kits.map((k) => [k.shirt, k.shirt2, k.number]);
 
     this.players = match.players.map((p, i) => {
       const info = lineups[p.team][i % match.format];
@@ -71,9 +74,9 @@ export class MatchView {
   }
 
   onEvents(ev) {
-    this.arcade?.onEvents(ev, this.m, this.colours);
+    this.arcade?.onEvents(ev, this.m);
     for (const e of ev) {
-      if (e.type === 'goal') { this.joy = 1; this.shake = 0.25; }
+      if (e.type === 'goal') { this.joy = 1; this.explode(e.team, ev); this.sign?.show(e.own ? 'Own goal' : this.players[e.p].info.name, e.team, this.colours[e.team], this.blast.at); }
       if (e.type === 'offside' || e.type === 'control') this.foul = null;
       if (e.type === 'post') this.shake = 0.12;
       if (e.type === 'smash') { this.shake = 0.22; this.joy = Math.max(this.joy, 0.7); }
@@ -86,9 +89,15 @@ export class MatchView {
     }
   }
 
+  // Every goal sets off an explosion in the scorers' colours. In arcade it is bigger, and biggest while they are on fire.
+  explode(team, ev = []) {
+    const m = this.m, b = m.ball, hot = m.arcade && (m.fire === team || ev.some((e) => e.type === 'fireout' && e.team === team)), c = this.colours[team];
+    this.blast.go({ side: Math.sign(b.x) || 1, y: b.y, z: b.z, colours: hot ? ['#ff6a14', '#ffc22e', ...c] : c, flags: c, power: hot ? 1.6 : m.arcade ? 1.25 : 1 });
+  }
+
   // a: how far we are between the last two simulation steps, 0..1
   draw(dt, a) {
-    const m = this.m, b = m.ball, P = m.pitch, jump = m.cut !== this.cut; this.cut = m.cut;
+    const m = this.m, b = m.ball, P = m.pitch, jump = m.cut !== this.cut; this.cut = m.cut; if (jump) { this.blast.end(); this.sign?.end(); }
     const bx = jump ? b.x : lerp(this.prevBall.x, b.x, a), by = jump ? b.y : lerp(this.prevBall.y, b.y, a), bz = jump ? b.z : lerp(this.prevBall.z, b.z, a);
     this.ball.position.set(bx, by, bz); this.ball.spin(b.sx, b.sy, b.sz, dt);
 
@@ -133,7 +142,7 @@ export class MatchView {
     else this.moveCamera(dt, bx, by, bz, jump || turn);
     this.joy = lerp(this.joy, m.phase === 'goal' ? 1 : Math.abs(b.x) > P.length * 0.3 && m.phase === 'play' ? 0.3 : 0.12, Math.min(1, dt * 0.8));
     const hit = m.net && m.tick - m.net.t < 200 ? { ...m.net, age: (m.tick - m.net.t) / 60 } : null;
-    this.stadium.update(dt, this.joy, hit);
+    this.blast.update(dt); this.sign?.update(dt, this.cam); this.stadium.update(dt, this.joy, hit, this.blast);
     this.arcade?.update(dt, m, this.ball.position, this.r.domElement.height, this.cam.fov);
     this.r.render(this.scene, this.cam);
   }
@@ -143,8 +152,9 @@ export class MatchView {
     if (m.phase !== 'goal') this.star(-1);
     let tx = bx + clamp(b.vx * 0.22, -3.5, 3.5), tz = bz * 0.62, near = 1, low = 0;
     if (m.phase === 'goal') {
-      const h = m.scorers[m.scorers.length - 1], s = m.players[h.by];
-      if (m.phaseT > 0.7) this.star(h.by); if (m.phaseT > 0.9) { tx = s.x; tz = s.z; near = 0.42; low = 1; }
+      const h = m.scorers[m.scorers.length - 1], s = m.players[h.by], go = this.sign ? SIGN : 1.5;
+      // Stay on the goal while it blows up, then go to the scorer.
+      if (m.phaseT < go) { tx = Math.sign(b.x) * (P.length / 2 - 2.5); tz = bz * 0.4 - 1.5; } if (m.phaseT > go - 0.2) this.star(h.by); if (m.phaseT > go) { tx = s.x; tz = s.z; near = 0.42; low = 1; }
     } else if (m.phase === 'out' && ['freekick', 'penalty'].includes(m.restart.type) && this.foul !== null && m.phaseT > 0.25) { const s = m.players[this.foul]; tx = s.x; tz = s.z; near = 0.5; low = 0.45; } // a closer look at the foul
     else if (m.phase === 'full' || m.phase === 'half') near = 0.85;
     const half = (this.dist * Math.tan((this.cam.fov * Math.PI) / 360) * this.cam.aspect), lim = Math.max(0, P.length / 2 + 3.5 - half * 0.95);
@@ -154,8 +164,8 @@ export class MatchView {
     this.focus.x += (tx - this.focus.x) * k; this.focus.z += (tz - this.focus.z) * k; this.zoom += (near - this.zoom) * (jump ? 1 : 1 - Math.exp(-dt * 2.2));
     this.tilt = lerp(this.tilt ?? 0, low, jump ? 1 : 1 - Math.exp(-dt * 2.2));
     const d = this.dist * this.zoom, up = lerp(0.42, 0.17, this.tilt);
-    this.shake *= Math.exp(-dt * 7); const n = performance.now();
-    this.cam.position.set(this.focus.x * 0.94 + Math.sin(n * 0.05) * this.shake, d * Math.sin(up) + 0.8 + Math.cos(n * 0.061) * this.shake, this.focus.z + d * Math.cos(up));
+    this.shake *= Math.exp(-dt * 7); const n = (this.clock = (this.clock ?? 0) + dt * 1000), shake = this.shake + this.blast.quake * 0.011 * d;
+    this.cam.position.set(this.focus.x * 0.94 + Math.sin(n * 0.05) * shake, d * Math.sin(up) + 0.8 + Math.cos(n * 0.061) * shake, this.focus.z + d * Math.cos(up));
     this.cam.lookAt(this.focus.x, 0.7 + this.tilt * 0.35, this.focus.z - (1 - this.tilt) * this.dist * 0.045);
     this.sun.position.set(this.focus.x + 13, 30, this.focus.z + 15); this.sun.target.position.set(this.focus.x, 0, this.focus.z - 1);
   }
@@ -166,6 +176,6 @@ export class MatchView {
     this.near = i; this.players[i]?.mesh.closeUp(true);
   }
 
-  dispose() { this.players.forEach((p) => p.mesh.dispose()); this.stadium.dispose(); this.arcade?.dispose(); this.env.dispose(); this.sun.shadow.dispose?.(); this.scene.clear(); }
+  dispose() { this.players.forEach((p) => p.mesh.dispose()); this.stadium.dispose(); this.arcade?.dispose(); this.blast.dispose(); this.sign?.dispose(); this.env.dispose(); this.sun.shadow.dispose?.(); this.scene.clear(); }
 }
 const _a = new T.Vector3(), _b = new T.Vector3();

@@ -36,7 +36,8 @@ export class Hud {
       if (e.type === 'goal') {
         const p = this.infoOf(e.p), as = e.assist >= 0 ? this.infoOf(e.assist) : null;
         wipe(this.banner, badge(this.teams[e.team], 74), h('div', h('b', e.over ? 'OVERHEAD GOAL!' : e.dist > m.pitch.length * 0.25 && !m.arcade ? 'WHAT A GOAL!' : 'GOAL!'), h('strong', e.own ? 'Own goal' : `${p.n}  ${p.name}`), as && h('small', `Set up by ${as.name}`)));
-        this.banner.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => this.banner.classList.remove('on'), 3900);
+        clearTimeout(this.bt); const show = () => { this.banner.classList.add('on'); this.bt = setTimeout(() => this.banner.classList.remove('on'), m.arcade ? 1500 : 3900); };
+        if (m.arcade) { this.banner.classList.remove('on'); this.bt = setTimeout(show, 2200); } else show(); // in arcade the name and badge burst out of the explosion first (render/goal-sign.js)
       }
       if (e.type === 'half') { wipe(this.banner, h('div', h('b', 'Half-time'), h('strong', `${this.teams[0].short} ${e.score[0]} – ${e.score[1]} ${this.teams[1].short}`))); this.banner.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => this.banner.classList.remove('on'), 4000); }
     }

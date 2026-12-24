@@ -24,3 +24,12 @@ export function badge(team, size = 48) {
   el('path', { d: shape, fill: 'none', stroke: '#0b1020', 'stroke-width': 4 }); el('path', { d: shape, fill: 'none', stroke: c2, 'stroke-width': 1.6, transform: 'translate(4 4) scale(.92)' });
   return s;
 }
+
+// The same badge as a loaded picture, for painting on a canvas or a 3D sign. Never fails: null if there is nothing to paint.
+export async function badgeImage(team) {
+  try {
+    const b = badge(team, 512); let i = b;
+    if (!(b instanceof HTMLImageElement)) { b.setAttribute('xmlns', NS); i = new Image(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(b)); }
+    if (!i.complete || !i.naturalWidth) await new Promise((ok, no) => { i.onload = ok; i.onerror = no; }); return i;
+  } catch { console.warn('No badge for', team.name); return null; }
+}

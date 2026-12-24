@@ -56,6 +56,7 @@ export const ARCADE = {
   curl: 3,
   superAt: 0.93,            // charge that makes it a super shot
   smashSpeed: 12.5, smashReach: 0.95, throwBack: 10.5, floor: 1.15, safe: 1.9,
+  blast: 9, blastPush: 11,  // how near the goal its explosion knocks defenders over, and how hard in m/s
   hang: 0.4,                // seconds in the air before an overhead kick is struck
   streak: 3, fireGoals: 4,  // goals in a row to catch fire, and more goals before it burns out
   fireErr: 0.5, fireShot: 1.08,
