@@ -50,7 +50,7 @@ export class Sound {
     const c = this.c, s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer; s.connect(g); g.gain.value = volume; g.connect(this.voice); s.start(c.currentTime + delay, from, len);
     return () => { g.gain.setTargetAtTime(0, c.currentTime, 0.02); s.stop(c.currentTime + 0.1); };
   }
-  duck(len) { const g = this.stand.gain, t = this.c.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.6, t, 0.08); g.setTargetAtTime(1, t + len, 0.4); }
+  duck(len, wait = 0) { const g = this.stand.gain, t = this.c.currentTime + wait; g.cancelScheduledValues(t); g.setTargetAtTime(0.6, t, 0.08); g.setTargetAtTime(1, t + len - wait, 0.4); }
 
   // Made on the device: the unreal sounds of arcade mode.
   hiss(v, f, len) {

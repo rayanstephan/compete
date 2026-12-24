@@ -21,10 +21,10 @@ export class Voice {
   }
   // Returns how long the call lasts, also when sound is off, so that captions keep the same pace.
   // The heat (0 to 1) of the moment makes the call louder and leaves less breath between its parts.
-  play(clips, heat = 0) {
-    this.stop(); const s = this.sound, on = s.c?.state === 'running', gap = 0.14 - 0.1 * heat; let t = 0;
+  play(clips, heat = 0, delay = 0) {
+    this.stop(); const s = this.sound, on = s.c?.state === 'running', gap = 0.14 - 0.1 * heat; let t = delay;
     for (const { file, s: from, d } of clips) { if (on && this.files[file]) this.live.push(s.speak(this.files[file], t, from - 0.03, d + 0.1, 0.8 + 0.3 * heat)); t += d + gap; }
-    if (this.live.length) s.duck(t); return t;
+    if (this.live.length) s.duck(t, delay); return t;
   }
   stop() { for (const end of this.live) end(); this.live = []; }
 }

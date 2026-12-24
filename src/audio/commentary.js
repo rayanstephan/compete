@@ -40,7 +40,8 @@ export class Commentary {
   call(parts, level, caption = true) {
     if (!this.quiet && level <= this.level) return;
     const clips = parts.map((p) => (typeof p === 'string' ? this.line(p) : p)).filter(Boolean); if (!clips.length) return;
-    this.busy = this.voice.play(clips, Math.min(1, level / 6)); this.level = level; this.idle = 0;
+    // A goal shout waits a moment, so that the roar lands first and the shout rides on it.
+    this.busy = this.voice.play(clips, Math.min(1, level / 6), parts[0] === 'goal' ? 0.35 : 0); this.level = level; this.idle = 0;
     if (caption) this.show({ text: clips.map((c) => c.text).join(' '), time: this.busy });
   }
   // Peter has lines of his own. Everyone else gets their name and a general line.
