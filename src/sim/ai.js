@@ -140,6 +140,12 @@ function defend(m, p, lv, rank) {
   const d = dirOf(m, p.team), P = m.pitch, b = m.ball, c = m.players[b.owner];
   const goal = { x: (-d * P.length) / 2, z: 0 };
   const helped = m.human[p.team];
+  if (b.held && c?.gk) {
+    // Their keeper has it in their hands: nobody goes near, and everyone gets out of the box.
+    const s = shapeSpot(m, p, false);
+    p.tx = d * Math.min(s.x * d, P.length / 2 - P.boxDepth - 1); p.tz = s.z; p.sprint = false;
+    return;
+  }
   // A human presses with their own player, so computer teammates mostly jockey.
   const hunters = helped ? 1 : lv.press;
   if (c && rank < hunters) {
