@@ -1,4 +1,6 @@
 node_modules/
 .DS_Store
+tools/voice/model/
+tools/voice/cache/
 __pycache__/
 .wrangler/

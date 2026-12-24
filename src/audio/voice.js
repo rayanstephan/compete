@@ -1,0 +1,30 @@
+// Loads the commentator's recordings from data/voice and plays parts of them back to back.
+const at = (f) => new URL('../../data/voice/' + f, import.meta.url);
+const get = async (f) => { const r = await fetch(at(f)); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r; };
+const GAP = 0.12; // seconds between two parts
+
+// Decoding at the recordings' own rate takes half the memory of the device's rate.
+const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+let decoder;
+function decode(bytes) {
+  try { decoder ??= new OAC(1, 1, 24000); } catch { decoder = new OAC(1, 1, 44100); }
+  return new Promise((ok, no) => { decoder.decodeAudioData(bytes, ok, no)?.catch(no); });
+}
+
+export class Voice {
+  constructor(sound) { this.sound = sound; this.files = {}; this.teams = {}; this.lines = null; this.live = []; }
+  async load(ids) {
+    for (const id in this.teams) if (!ids.includes(id)) { delete this.teams[id]; delete this.files[id]; } // keeps memory small on phones
+    const index = async (id, f) => { const d = await (await get(f + '.json')).json(); if (id === 'lines') this.lines = d; else this.teams[id] = d; };
+    const audio = async (id, f) => { this.files[id] = await decode(await (await get(f + '.mp3')).arrayBuffer()); };
+    const jobs = ['lines', ...new Set(ids)].flatMap((id) => { const f = id === 'lines' ? id : 'teams/' + id; return [(id === 'lines' ? this.lines : this.teams[id]) ? null : index(id, f), this.files[id] ? null : audio(id, f)]; });
+    for (const r of await Promise.allSettled(jobs)) if (r.status === 'rejected') console.warn('Commentary:', r.reason?.message); // the match goes on without it
+  }
+  // Returns how long the call lasts, also when sound is off, so that captions keep the same pace.
+  play(clips) {
+    this.stop(); const s = this.sound, on = s.c?.state === 'running'; let t = 0;
+    for (const { file, s: from, d } of clips) { if (on && this.files[file]) this.live.push(s.speak(this.files[file], t, from - 0.03, d + 0.1)); t += d + GAP; }
+    if (this.live.length) s.duck(t); return t;
+  }
+  stop() { for (const end of this.live) end(); this.live = []; }
+}
