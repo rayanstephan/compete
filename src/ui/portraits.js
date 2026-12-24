@@ -32,7 +32,7 @@ export class Portraits {
   }
   draw(p, kit) {
     const r = this.r, gk = p.pos === 'GK', m = makePlayerMesh(p, gk ? KEEPER : kit, { detail: 512, keeper: gk, shadow: false }), a = new Animator(m, 0.2);
-    a.update(1 / 60, { speed: 0, forward: 0, side: 0, lean: 0, idle: true }); m.group.rotation.y = 0.22; this.scene.add(m.group); m.group.updateMatrixWorld(true);
+    m.closeUp(true); a.update(1 / 60, { speed: 0, forward: 0, side: 0, lean: 0, idle: true }); m.group.rotation.y = 0.22; this.scene.add(m.group); m.group.updateMatrixWorld(true);
     const at = new T.Vector3(); (m.bones?.head ?? m.group).getWorldPosition(at);
     const eye = at.y + 0.1 * (p.height / 180), mid = eye - VIEW * (0.5 - EYE), d = VIEW / 2 / Math.tan((this.cam.fov / 2) * Math.PI / 180);
     this.cam.position.set(at.x, mid + 0.03, at.z + d); this.cam.lookAt(at.x, mid, at.z);

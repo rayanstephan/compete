@@ -19,9 +19,9 @@ export class MatchView {
     const s = (this.scene = new T.Scene()), P = match.pitch;
     this.cam = new T.PerspectiveCamera(30, 1, 0.5, 400);
     const { sky, map } = makeSky(renderer); s.add(sky); s.environment = map; s.environmentIntensity = 0.8; this.env = map;
-    s.fog = new T.Fog('#1c2a44', 70, 230);
-    s.add(new T.HemisphereLight('#cfe0ff', '#3c5a2c', 1.15));
-    const sun = (this.sun = new T.DirectionalLight('#fff6e6', 3.1)); sun.castShadow = true;
+    s.fog = new T.Fog('#26324a', 45, 260);
+    s.add(new T.HemisphereLight('#dbe6ff', '#46503f', 1.05));
+    const sun = (this.sun = new T.DirectionalLight('#fff8ec', 3.5)); sun.castShadow = true;
     const area = 17; Object.assign(sun.shadow.camera, { left: -area * 1.25, right: area * 1.25, top: area, bottom: -area, near: 5, far: 80 });
     sun.shadow.mapSize.setScalar(quality === 'low' ? 1024 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; s.add(sun, sun.target);
     const rim = new T.DirectionalLight('#bcd4ff', 1.1); rim.position.set(-20, 24, -30); s.add(rim);
@@ -93,7 +93,8 @@ export class MatchView {
       const v = this.players[i], q = v.prev, g = v.mesh.group;
       g.visible = !p.off; if (p.off) return;
       const far = jump || Math.hypot(p.x - q.x, p.z - q.z) > 1.5, x = far ? p.x : lerp(q.x, p.x, a), z = far ? p.z : lerp(q.z, p.z, a);
-      const face = far ? p.face : q.face + wrap(p.face - q.face) * a;
+      let face = far ? p.face : q.face + wrap(p.face - q.face) * a;
+      if (p.act?.type === 'celebrate') face -= wrap(face) * clamp((p.act.t - 1.8) / 0.35, 0, 1); // turn to the camera to celebrate
       g.position.set(x, 0, z); g.rotation.y = face;
       const sn = Math.sin(face), cs = Math.cos(face), fwd = p.vx * sn + p.vz * cs, side = p.vx * cs - p.vz * sn;
       const holding = b.held && b.owner === i;
@@ -129,10 +130,11 @@ export class MatchView {
 
   moveCamera(dt, bx, by, bz, jump) {
     const m = this.m, P = m.pitch, b = m.ball;
+    if (m.phase !== 'goal') this.star(-1);
     let tx = bx + clamp(b.vx * 0.22, -3.5, 3.5), tz = bz * 0.62, near = 1, low = 0;
     if (m.phase === 'goal') {
       const h = m.scorers[m.scorers.length - 1], s = m.players[h.by];
-      if (m.phaseT > 0.9) { tx = s.x; tz = s.z; near = 0.42; low = 1; }
+      if (m.phaseT > 0.7) this.star(h.by); if (m.phaseT > 0.9) { tx = s.x; tz = s.z; near = 0.42; low = 1; }
     } else if (m.phase === 'full' || m.phase === 'half') near = 0.85;
     const half = (this.dist * Math.tan((this.cam.fov * Math.PI) / 360) * this.cam.aspect), lim = Math.max(0, P.length / 2 + 3.5 - half * 0.95);
     if (near === 1) tx = clamp(tx, -lim, lim);
@@ -140,11 +142,17 @@ export class MatchView {
     const k = jump ? 1 : 1 - Math.exp(-dt * (near < 0.6 ? 3 : 4.2));
     this.focus.x += (tx - this.focus.x) * k; this.focus.z += (tz - this.focus.z) * k; this.zoom += (near - this.zoom) * (jump ? 1 : 1 - Math.exp(-dt * 2.2));
     this.tilt = lerp(this.tilt ?? 0, low, jump ? 1 : 1 - Math.exp(-dt * 2.2));
-    const d = this.dist * this.zoom, up = lerp(0.46, 0.2, this.tilt);
+    const d = this.dist * this.zoom, up = lerp(0.42, 0.17, this.tilt);
     this.shake *= Math.exp(-dt * 7); const n = performance.now();
     this.cam.position.set(this.focus.x * 0.94 + Math.sin(n * 0.05) * this.shake, d * Math.sin(up) + 0.8 + Math.cos(n * 0.061) * this.shake, this.focus.z + d * Math.cos(up));
-    this.cam.lookAt(this.focus.x, 0.7 + this.tilt * 0.35, this.focus.z);
+    this.cam.lookAt(this.focus.x, 0.7 + this.tilt * 0.35, this.focus.z - (1 - this.tilt) * this.dist * 0.045);
     this.sun.position.set(this.focus.x + 13, 30, this.focus.z + 15); this.sun.target.position.set(this.focus.x, 0, this.focus.z - 1);
+  }
+
+  // The camera is about to go close to one player: give them the detailed model, and only them.
+  star(i) {
+    if (this.near === i) return; const was = this.players[this.near]; if (was) was.mesh.closeUp(false);
+    this.near = i; this.players[i]?.mesh.closeUp(true);
   }
 
   dispose() { this.players.forEach((p) => p.mesh.dispose()); this.stadium.dispose(); this.arcade?.dispose(); this.env.dispose(); this.sun.shadow.dispose?.(); this.scene.clear(); }

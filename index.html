@@ -24,7 +24,18 @@
 <main id="menu"></main>
 <div id="loading">Warming up…</div>
 <script type="module">
-import('./src/main.js').catch((e) => { console.error(e); document.getElementById('loading').textContent = 'This browser could not start the game. It needs an up-to-date Safari, Chrome, Edge or Firefox.'; });
+import('./src/main.js').catch(async (e) => {
+  console.error(e); const say = document.getElementById('loading'), KEY = 'compete.refetched';
+  // Just after an update the browser can hold a mix of old and new files. Fetch them all again, once, and reload.
+  let again = false; try { again = Date.now() - (+sessionStorage.getItem(KEY) || 0) > 60000; sessionStorage.setItem(KEY, Date.now()); } catch { /* no storage: do not risk a loop */ }
+  if (again) {
+    say.textContent = 'Getting the latest version…';
+    const own = performance.getEntriesByType('resource').map((r) => r.name).filter((n) => n.startsWith(new URL('.', location.href).href));
+    await Promise.allSettled([location.href, new URL('src/main.js', location.href).href, ...own].map((u) => fetch(u, { cache: 'reload' })));
+    return location.reload();
+  }
+  say.textContent = 'The game could not start. Reload the page in a few minutes. It also needs an up-to-date Safari, Chrome, Edge or Firefox.';
+});
 </script>
 </body>
 </html>

@@ -2,18 +2,27 @@
 import * as T from '../../vendor/three.js';
 import { makePlayerMesh } from './body.js';
 import { Animator } from './anim.js';
-import { makeSky } from './stadium.js';
+import { makeSky, picture, grass } from './stadium.js';
+
+const BACK = await picture('backdrop.jpg');
 
 export class Showroom {
   constructor(renderer) {
     this.r = renderer; this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(26, 1, 0.1, 400);
-    const { sky, map } = makeSky(renderer); this.scene.add(sky); this.scene.environment = map; this.scene.environmentIntensity = 0.7; this.env = map;
+    const { map } = makeSky(renderer); this.scene.environment = map; this.scene.environmentIntensity = 0.7; this.env = map;
     const key = new T.DirectionalLight('#fff1dd', 3); key.position.set(2.2, 4, 3.6); key.castShadow = true; key.shadow.mapSize.setScalar(1024); Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2.6, bottom: -1 }); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.02;
-    const rim = new T.DirectionalLight('#8fb8ff', 2.6); rim.position.set(-3, 3, -3); this.scene.add(key, rim, new T.HemisphereLight('#c8dcff', '#33502a', 0.9));
-    const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), q = g.createRadialGradient(256, 256, 20, 256, 256, 256); q.addColorStop(0, '#5d9a45'); q.addColorStop(0.5, '#35692a'); q.addColorStop(1, 'rgba(18,34,40,0)'); g.fillStyle = q; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 6000; i++) { g.strokeStyle = `rgba(${Math.random() < 0.5 ? '10,30,5' : '170,210,110'},.10)`; const x = Math.random() * 512, y = Math.random() * 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 1, y - 5); g.stroke(); }
-    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
-    const floor = new T.Mesh(new T.CircleGeometry(3.4, 48).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: t, transparent: true, roughness: 1 })); floor.receiveShadow = true; this.scene.add(floor);
+    const rim = new T.DirectionalLight('#e6eeff', 1.5); rim.position.set(-3, 3, -3); this.scene.add(key, rim, new T.HemisphereLight('#c8dcff', '#33502a', 0.9));
+    // Our own stadium, out of focus, and real grass underfoot that fades into it.
+    const back = new T.Mesh(new T.PlaneGeometry(82, 46), new T.MeshBasicMaterial({ map: BACK, toneMapped: false, depthWrite: false })); back.position.set(0, 7.1, -40); this.scene.add(back);
+    const turf = new T.MeshStandardMaterial({ roughness: 1, transparent: true, envMapIntensity: 0.15 });
+    turf.onBeforeCompile = (s) => {
+      s.uniforms.blades = { value: grass };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = position.xz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform sampler2D blades;').replace('#include <map_fragment>', `
+        vec3 g = texture2D(blades, vG / 0.8).rgb; float m = dot(texture2D(blades, mat2(0.8, 0.6, -0.6, 0.8) * vG / 5.3, 3.2).rgb, vec3(2.5, 5.0, 0.83));
+        diffuseColor = vec4(g * mix(1.0, m, 0.35) * vec3(0.44, 0.68, 0.30), smoothstep(-9.0, -2.5, vG.y));`);
+    };
+    const floor = new T.Mesh(new T.PlaneGeometry(30, 24).rotateX(-Math.PI / 2), turf); floor.receiveShadow = true; floor.position.z = 0; this.scene.add(floor);
     this.turn = 0; this.spin = 0; this.close = 0; this.closeNow = 0; this.shift = 0.22;
   }
   show(info, kit) {
