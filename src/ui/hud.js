@@ -1,7 +1,6 @@
 import { h, wipe } from './dom.js';
 import { badge } from './badge.js';
-import { KickPanel } from './kickpanel.js';
-import { aimed, bendOf, clockMinute, dirOf, powerOf, SPINS, STRENGTHS, strengthOf } from '../sim/index.js';
+import { clockMinute, powerOf } from '../sim/index.js';
 
 export class Hud {
   constructor(el, onPause) { this.el = el; this.onPause = onPause; }
@@ -11,7 +10,7 @@ export class Hud {
     this.name = h('strong'); this.stam = h('i'); this.power = h('div.power', h('i')); this.cap = h('div.caption', { role: 'status' }); this.banner = h('div.banner'); this.shout = h('div.shout'); this.flames = h('span.flames'); this.hint = h('div.hint'); this.ref = h('div.ref', { role: 'status' });
     wipe(this.el, h('div.board', side(teams[0], kits[0]), this.score, side(teams[1], kits[1]), this.clock, this.flames), h('button.pausebtn', { onclick: this.onPause, 'aria-label': 'Pause' }, h('i'), h('i')),
       h('div.who', this.name, h('div.stam', this.stam), this.power), this.cap, this.banner, this.shout, this.hint, this.ref);
-    this.kick = new KickPanel(this.el, { onSpin: (id) => { this.want = id; } }); this.want = null;
+    this.pass = h('button.shortpass', { onpointerdown: (e) => { e.preventDefault(); e.stopPropagation(); this.onPass?.(); } }, 'Pass it instead'); this.el.append(this.pass);
     this.teams = teams; this.last = {}; this.capT = 0; this.el.classList.add('show'); this.el.classList.remove('lining');
   }
   hide() { this.el.classList.remove('show'); }
@@ -44,21 +43,9 @@ export class Hud {
       if (e.type === 'half') { wipe(this.banner, badge(this.teams[0], 56), h('div', h('b', 'Half-time'), h('strong', `${this.teams[0].short} ${e.score[0]} – ${e.score[1]} ${this.teams[1].short}`)), badge(this.teams[1], 56)); this.banner.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => this.banner.classList.remove('on'), 4000); }
     }
   }
-  lining(m, c, kind) { return m.restart.go || m.restart.ran || m.restart.taker !== c.player ? '' : c.charge >= 0 ? 'Let go to shoot. Left or right bends it more' : `${kind}: aim, pick a spin, then hold Shoot`; }
-  // Strength and spin for the person taking a free kick or penalty.
-  choices(m, c, touch) {
-    const r = m.restart, on = m.phase === 'set' && aimed(r) && r.taker === c?.player && !r.go && !r.ran;
-    this.el.classList.toggle('lining', on); if (!on) { this.want = null; return this.kick.hide(); }
-    this.kick.el.classList.toggle('corners', !!touch);
-    this.kick.show({ spin: r.aim.spin, power: strengthOf(c), curl: bendOf(r.aim.spin, r.aim.bend, dirOf(m, r.team)) * dirOf(m, r.team), spins: SPINS, strengths: STRENGTHS });
-  }
-  // A tapped spin reaches the match as presses of Skill, so that it works online like any other button.
-  press(m, input) {
-    const a = m.phase === 'set' && m.restart?.aim; if (!this.want || !a) return input;
-    if (a.spin === this.want) { this.want = null; return input; }
-    this.beat = !this.beat; return { ...input, skill: this.beat };
-  }
-  update(m, dt, touch) {
+  // kick: what to say while you take a free kick or penalty, or are in goal for one (kick-controls.js); null the rest of the time. short: may it be passed?
+  update(m, dt, kick = null, short = false) {
+    this.put('l', `${kick !== null}${short}`, () => { this.el.classList.toggle('lining', kick !== null); this.pass.classList.toggle('on', short); });
     this.put('s', `${m.score[0]} – ${m.score[1]}`, (v) => { this.score.textContent = v; }); this.put('c', clockMinute(m) + '′', (v) => { this.clock.textContent = v; });
     const c = m.controllers[0], p = c && m.players[c.player];
     if (p) {
@@ -67,9 +54,9 @@ export class Hud {
       const ch = powerOf(m, c), k = c.key ?? ''; this.put('p', `${Math.round(ch * 50)} ${k}`, () => { this.power.classList.toggle('on', ch > 0); this.power.firstChild.style.width = ch * 100 + '%'; this.power.classList.toggle('hot', k === 'shoot' && ch > 0.88); });
     }
     this.put('f', m.arcade ? (m.fire >= 0 ? `f${m.fire}` : `s${m.streak[0]},${m.streak[1]}`) : '', () => { const t = m.fire >= 0 ? m.fire : m.streak[1] > m.streak[0] ? 1 : 0, n = m.fire >= 0 ? 3 : m.streak[t]; this.flames.className = 'flames' + (m.fire >= 0 ? ' lit' : ''); wipe(this.flames, n > 0 && [h('em', this.teams[t].short), ...[1, 2, 3].map((k) => h('i' + (k <= n ? '.on' : '')))]); });
-    let t = '';
-    if (m.phase === 'set' && c && m.restart.team === c.team) t = { kickoff: 'Kick-off: aim and pass', corner: 'Corner: aim, hold Pass for a longer one', throw: 'Throw-in: aim, hold Pass for a longer one', goalkick: 'Goal kick: aim, hold Pass for a longer one', penalty: this.lining(m, c, 'Penalty'), freekick: m.restart.shot ? this.lining(m, c, 'Free kick') : 'Free kick: aim and pass' }[m.restart.type];
-    this.choices(m, c, touch); this.put('h', t, (v) => { this.hint.textContent = v; this.hint.className = 'hint' + (v ? ' on' : '') + (/Shoot$|more$/.test(v) ? ' up' : ''); });
+    let t = kick ?? '';
+    if (kick === null && m.phase === 'set' && c && m.restart.team === c.team) t = { kickoff: 'Kick-off: aim and pass', corner: 'Corner: aim, hold Pass for a longer one', throw: 'Throw-in: aim, hold Pass for a longer one', goalkick: 'Goal kick: aim, hold Pass for a longer one', penalty: 'Penalty', freekick: m.restart.shot ? 'Free kick' : 'Free kick: aim and pass' }[m.restart.type];
+    this.put('h', t, (v) => { this.hint.textContent = v; this.hint.className = 'hint' + (v ? ' on' : ''); });
     if (this.capT > 0 && (this.capT -= dt) <= 0) this.cap.classList.remove('on');
   }
 }

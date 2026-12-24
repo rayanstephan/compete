@@ -20,8 +20,8 @@ export class SoloGame {
 }
 
 // --- controls as three bytes a tick
-export const pack = (i) => [Math.round(Math.max(-1, Math.min(1, i.x)) * 100) + 100, Math.round(Math.max(-1, Math.min(1, i.z)) * 100) + 100, BUTTONS.reduce((n, k, b) => n | (i[k] ? 1 << b : 0), 0)];
-export const unpack = (a, at = 0) => { const o = emptyInput(); o.x = Math.max(-1, Math.min(1, (a[at] - 100) / 100)); o.z = Math.max(-1, Math.min(1, (a[at + 1] - 100) / 100)); BUTTONS.forEach((k, b) => { o[k] = !!(a[at + 2] & (1 << b)); }); return o; };
+export const pack = (i) => [Math.round(Math.max(-1, Math.min(1, i.x)) * 100) + 100, Math.round(Math.max(-1, Math.min(1, i.z)) * 100) + 100, BUTTONS.reduce((n, k, b) => n | (i[k] ? 1 << b : 0), 0) | (i.set ?? 0) << 5];
+export const unpack = (a, at = 0) => { const o = emptyInput(); o.x = Math.max(-1, Math.min(1, (a[at] - 100) / 100)); o.z = Math.max(-1, Math.min(1, (a[at + 1] - 100) / 100)); BUTTONS.forEach((k, b) => { o[k] = !!(a[at + 2] & (1 << b)); }); o.set = (a[at + 2] >> 5) & 3; return o; };
 const merge = (a, b) => { const o = { ...b }; for (const k of BUTTONS) o[k] = a[k] || b[k]; return o; };
 const id = (n) => 'p' + n;
 const EMPTY = Array.from({ length: MAX_PEOPLE }, () => ({ team: -1, name: '', player: -1, charge: -1 }));
@@ -57,7 +57,7 @@ export class HostGame {
     if (!c.list.length) { if (++c.quiet > LET_GO) c.last = emptyInput(); if (c.quiet === GONE) { c.gone = true; this.reseat = true; } c.low = 0; return { ...c.last }; }
     c.low = Math.min(c.low, c.list.length - 1); let e = c.list.shift();
     const spare = ++c.t >= 60 ? c.low : 0; if (c.t >= 60) { c.t = 0; c.low = 99; }
-    if (c.list.length && (spare > 2 || c.list.length > 14)) { const f = c.list.shift(); e = { n: f.n, i: merge(e.i, f.i) }; }
+    if (c.list.length && !e.i.set && !c.list[0].i.set && (spare > 2 || c.list.length > 14)) { const f = c.list.shift(); e = { n: f.n, i: merge(e.i, f.i) }; }
     this.acks[id(who)] = e.n; c.last = e.i; return e.i;
   }
   step(input) {
@@ -81,7 +81,7 @@ export class HostGame {
 
 export class GuestGame {
   constructor(friends, match) {
-    this.f = friends; this.online = true; this.pred = match; this.name = id(friends.you); this.dec = new Decoder(); this.pending = []; this.sent = 0; this.seq = 0; this.fresh = null; this.told = []; this.synced = false; this.heard = performance.now(); this.held = null; this.buttons = 0;
+    this.f = friends; this.online = true; this.pred = match; this.name = id(friends.you); this.dec = new Decoder(); this.pending = []; this.sent = 0; this.seq = 0; this.fresh = null; this.told = []; this.synced = false; this.heard = performance.now(); this.held = null; this.due = []; this.buttons = 0;
     const g = this; this.shown = { players: match.players.map((p) => ({ ...p })), ball: { ...match.ball } };
     this.match = Object.create(match, { players: { value: this.shown.players }, ball: { value: this.shown.ball }, controllers: { get: () => youFirst(g.pred.controllers, g.name) } });
     this.off = match.players.map(() => ({ x: 0, z: 0, face: 0 })); this.offBall = { x: 0, y: 0, z: 0 };
@@ -111,8 +111,10 @@ export class GuestGame {
   step(input) {
     this.align();
     const ev = this.told.filter((e) => !(LOCAL.has(e.type) && e.by === this.name)); this.told = [];
+    if (input.set) { this.due.push(input); input = emptyInput(); } // parts of a free kick or a dive (kickInputs): all of them, in order
     if (this.held) { input = merge(this.held, input); this.held = null; }
     if (!this.synced || this.pending.length >= AHEAD) { this.held = input; this.show(); return ev; }
+    if (this.due.length) input = this.due.shift();
     const b = pack(input), i = unpack(b); this.pending.push({ n: ++this.seq, i, b }); this.run(i);
     for (const e of this.pred.events) if (LOCAL.has(e.type) && e.p >= 0 && this.pred.controllers[this.pred.steered[e.p] - 1]?.name === this.name) ev.push({ ...e });
     if (b[2] !== this.buttons || this.seq - Math.max(this.sent, this.pending[0].n - 1) >= INPUT_EVERY) { this.buttons = b[2]; this.sendInput(); }

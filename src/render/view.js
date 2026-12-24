@@ -3,9 +3,9 @@ import * as T from '../../vendor/three.js';
 import { makePlayerMesh } from './body.js';
 import { Animator } from './anim.js';
 import { makeStadium, makeSky } from './stadium.js';
-import { clockMinute } from '../sim/index.js';
+import { aimed, clockMinute, dirOf } from '../sim/index.js';
 import { makeBall } from './ball.js';
-import { AimView } from './aim.js';
+import { KickMarks, aimCamera, behindBall, behindGoal, goalPoint, guard, stance } from './kick-view.js';
 import { Arcade } from './arcade.js';
 import { Blast } from './blast.js';
 import { GoalSign, SIGN } from './goal-sign.js';
@@ -47,7 +47,8 @@ export class MatchView {
     this.tri = new T.Mesh(new T.ConeGeometry(0.16, 0.26, 4).rotateX(Math.PI), new T.MeshBasicMaterial({ color: '#ffd23c' })); s.add(this.tri);
     this.drop = ring(0.1, 0.17, '#ffffff');
 
-    this.aim = new AimView(s); this.foul = null;
+    this.kick = new KickMarks(s, P.length / 2); this.foul = null;
+    this.nets = this.stadium.group.children.filter((o) => o.isMesh && o.material.transparent && (!o.frustumCulled || Math.abs(o.position.x) === P.length / 2)); // the backs and sides of both goals
     this.focus = new T.Vector3(); this.cut = -1; this.joy = 0.15; this.shake = 0; this.zoom = 1;
     this.warm = 0;
   }
@@ -93,14 +94,46 @@ export class MatchView {
 
   // Every goal sets off an explosion in the scorers' colours. In arcade it is bigger, and biggest while they are on fire.
   explode(team, ev = []) {
+    if (this.spot?.keep) return this.boomNear(team, true, this.spot.d);
     const m = this.m, b = m.ball, hot = m.arcade && (m.fire === team || ev.some((e) => e.type === 'fireout' && e.team === team)), c = this.colours[team];
     this.blast.go({ side: Math.sign(b.x) || 1, y: b.y, z: b.z, colours: hot ? ['#ff6a14', '#ffc22e', ...c] : c, flags: c, power: hot ? 1.6 : m.arcade ? 1.25 : 1 });
+  }
+
+  // Right beside the goalkeeper's camera the explosion is smaller, dimmer and without the bubble, which would turn the whole screen white.
+  boomNear(team, near, side = 1) {
+    const b = this.m.ball, B = this.blast; B.go({ side, y: b.y, z: b.z, colours: this.colours[team], power: near ? 0.4 : 1 });
+    B.bubble.material.visible = !near; if (near) B.colour.multiplyScalar(0.3);
+  }
+
+  // Seen from behind the goal, the net is in the way until the ball is in it.
+  veil(on) { if (this.veiled !== on) { this.veiled = on; for (const n of this.nets) n.visible = !on; } }
+  // A point on the screen as a point on the goal line. Used to draw a shot or tap a dive.
+  goalPoint(x, y, from = null, plane = null) { return goalPoint(this.cam, this.w, this.h, x, y, from, plane ?? (this.spot?.d ?? 1) * (this.m.pitch.length / 2)); }
+
+  // Is the person on this device taking a free kick or penalty, or in goal for one? this.spot says how it looks until it is over.
+  kicking(dt) {
+    const m = this.m, r = m.restart, c = m.controllers[0], mine = m.phase === 'set' && aimed(r) && r.taker === c?.player, keep = m.phase === 'set' && aimed(r) && !!c && m.duel?.k === c.player;
+    if (mine || keep) this.spot = { x: r.x, z: r.z, d: dirOf(m, r.team), keep, free: !!r.shot, taker: r.taker, k: m.duel?.k ?? -1, t: 0, wait: 1.7 };
+    else if (this.spot && !this.free) { const s = this.spot; s.t += dt; if (m.cut !== this.spotCut || m.phase === 'set' || (m.phase === 'play' && !m.ball.shot ? (s.wait -= dt * 2.2) <= 0 : (s.wait -= m.phase === 'play' ? dt * 0.4 : dt) <= 0)) this.spot = null; }
+    this.spotCut = m.cut; const s = this.free ? null : this.spot, keeping = !!s?.keep; if (keeping !== !!this.fourth) this.stadium.fourthSide((this.fourth = keeping));
+    this.veil(keeping && !m.net); if (!s) this.kick.show(); this.kick.streak(m.ball, !!s && ((m.phase === 'play' && !!m.ball.shot) || (m.phase === 'goal' && !m.net)), dt);
+    if (!s) { if (this.lens) { this.lens = null; this.cam.fov = 30; this.cam.near = 0.5; this.resize(this.w, this.h); } return false; }
+    const P = m.pitch, o = { d: s.d, X: P.length / 2, goalW: P.goalW, aspect: this.cam.aspect };
+    aimCamera(this.cam, (this.lens = keeping ? behindGoal({ ...o, ballZ: m.ball.z }) : behindBall({ ...o, x: s.x, z: s.z, free: s.free, left: m.players[s.taker].left, t: s.t })), this.shake);
+    this.star(-1); const f = s.d * (o.X - 7); this.sun.position.set(f + 6 * s.d, 30, 13); this.sun.target.position.set(f, 0, 0);
+    return true;
+  }
+  // Goalkeeper on bent knees, wall with hands in front.
+  brace(p, i, dt) {
+    const s = this.spot, m = this.m; if (!s || this.free) return; const act = p.act?.type;
+    if (i === s.k) { const want = (act && act !== 'block') || m.ball.held || m.phase === 'goal' ? 0 : 1, k = (s.bend = lerp(s.bend ?? 1, want, Math.min(1, dt * (want ? 6 : 22)))); if (k > 0.01) stance(this.players[i].mesh, k, act === 'block' && p.act.low ? 1 : 0, i); }
+    else if (s.free && !act && m.phase === 'set' && m.restart.men?.includes(i)) guard(this.players[i].mesh.bones);
   }
 
   // a: how far we are between the last two simulation steps, 0..1
   draw(dt, a) {
     if (this.tape?.playing) return this.tape.draw();
-    const m = this.m, b = m.ball, P = m.pitch, jump = m.cut !== this.cut; this.cut = m.cut; if (jump) { this.blast.end(); this.sign?.end(); }
+    const m = this.m, b = m.ball, P = m.pitch, jump = m.cut !== this.cut; this.cut = m.cut; if (jump) { this.blast.end(); this.sign?.end(); this.kick.clear(); }
     const bx = jump ? b.x : lerp(this.prevBall.x, b.x, a), by = jump ? b.y : lerp(this.prevBall.y, b.y, a), bz = jump ? b.z : lerp(this.prevBall.z, b.z, a);
     this.ball.position.set(bx, by, bz); this.ball.spin(b.sx, b.sy, b.sz, dt);
 
@@ -139,6 +172,7 @@ export class MatchView {
         ready: m.phase !== 'play' ? 0 : p.gk ? 2 : Math.hypot(bx - x, bz - z) < 16 ? 1 : 0,
         ball: (b.owner === i && !b.held) || (p.act?.at && p.act.t <= p.act.hit) ? [((bx - x) * cs - (bz - z) * sn) / v.mesh.size, by / v.mesh.size, ((bx - x) * sn + (bz - z) * cs) / v.mesh.size] : null,
       });
+      this.brace(p, i, dt);
       if (holding && act?.type !== 'throw') { const h = v.mesh.bones; h.handL.getWorldPosition(_a); h.handR.getWorldPosition(_b); this.ball.position.copy(_a.add(_b).multiplyScalar(0.5)); this.ball.position.y += act?.type === 'ready' ? 0.06 : 0.02; this.ball.position.x += sn * 0.06; this.ball.position.z += cs * 0.06; }
     });
 
@@ -154,9 +188,9 @@ export class MatchView {
     const at = m.practice?.at, high = at || (b.owner < 0 && by > 1.6 && m.phase === 'play' && m.pred.length);
     this.drop.visible = !!high; if (high) { const s = at ?? m.pred.find((q) => q.t > 0.05 && q.y < 0.4) ?? m.pred[m.pred.length - 1]; this.drop.position.set(s.x, 0.03, s.z); }
 
-    const behind = this.aim.update(m, dt) && !this.free, turn = behind !== this.behind; this.behind = behind;
-    if (this.free) { this.free.place(this); this.aim.group.visible = false; } // render/freecam.js, while paused
-    else if (behind) { this.moveCamera(dt, bx, by, bz, jump || turn); this.aim.camera(m, this.cam); this.tri.visible = false; this.rings[0].visible = false; }
+    const behind = this.kicking(dt), turn = behind !== this.behind; this.behind = behind;
+    if (this.free) { this.free.place(this); this.kick.hide(); } // render/freecam.js, while paused
+    else if (behind) { this.shake *= Math.exp(-dt * 7); this.tri.visible = this.drop.visible = this.rings[0].visible = false; }
     else this.moveCamera(dt, bx, by, bz, jump || turn);
     this.joy = lerp(this.joy, m.phase === 'goal' ? 1 : Math.abs(b.x) > P.length * 0.3 && m.phase === 'play' ? 0.3 : 0.12, Math.min(1, dt * 0.8));
     const hit = m.net && m.tick - m.net.t < 200 ? { ...m.net, age: (m.tick - m.net.t) / 60 } : null;
@@ -196,6 +230,6 @@ export class MatchView {
     this.near = i; this.players[i]?.mesh.closeUp(true);
   }
 
-  dispose() { this.players.forEach((p) => p.mesh.dispose()); this.stadium.dispose(); this.arcade?.dispose(); this.blast.dispose(); this.sign?.dispose(); this.env.dispose(); this.sun.shadow.dispose?.(); this.scene.clear(); }
+  dispose() { this.players.forEach((p) => p.mesh.dispose()); this.stadium.dispose(); this.arcade?.dispose(); this.blast.dispose(); this.kick.dispose(); this.sign?.dispose(); this.env.dispose(); this.sun.shadow.dispose?.(); this.scene.clear(); }
 }
 const _a = new T.Vector3(), _b = new T.Vector3();

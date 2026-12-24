@@ -1,7 +1,7 @@
 import { ARCADE, BICYCLE, DT, HEADER, HELP, HOLD, REF } from './constants.js';
 import { clamp, dist, hyp, rnd, segDist, wrap } from './util.js';
 import { flyBall, solveKick } from './ball.js';
-import { dirOf, doClear, doPass, doShot, release } from './kicks.js';
+import { dirOf, doClear, doPass, doShot, planAimed, release } from './kicks.js';
 import { levelOf } from './ai.js';
 import { aimed, callOffside, foul, isOffside } from './rules.js';
 
@@ -13,7 +13,7 @@ const NO_SPIN = { sx: 0, sy: 0, sz: 0 };
 export function orderKick(m, p, o) {
   if (o.type === 'skill') return startSkill(m, p, o);
   if (p.act && p.act.type !== 'skill') return;
-  if (m.phase === 'set' && aimed(m.restart) && !m.restart.ran) { m.restart.go ??= o; return; } // run up first
+  if (m.phase === 'set' && aimed(m.restart) && !m.restart.ran) { m.restart.go ??= o.aim ? { ...o, plan: planAimed(m, p, o) } : o; return; } // run up first
   const hands = m.ball.held;
   const hit = o.first ? 0.04 : { shot: 0.13, pass: 0.07, clear: 0.12 }[o.type];
   const thrown = hands && m.phase === 'set'; // a throw-in: back behind the head first
@@ -127,7 +127,7 @@ function kick(m, p, o) {
   else if (o.type === 'clear') doClear(m, p, o.power);
   else doPass(m, p, { ...o, setPiece });
   m.freeKick = false;
-  if (setPiece === 'penalty' && o.type === 'shot') {
+  if (setPiece === 'penalty' && o.type === 'shot' && !m.duel) {
     // The keeper has to guess.
     const k = m.players.find((q) => q.gk && q.team !== p.team), lv = levelOf(m, k.team), way = Math.sign(m.ball.vz) || 1;
     const right = rnd(m) < 0.36 + lv.lead * 0.14, dir = right ? way : -way;
