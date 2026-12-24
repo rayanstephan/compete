@@ -1,18 +1,177 @@
 {
+ "abha": {
+  "Donovan Léon": {"style":"crop","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#674b3e","face":"ptkgqdgngpXXeoigkikffegihfegjndXfgffdjbfeegecfefggrmbob","arch":[0.4371,0.4238,0.4234,0.4344,0.448],"brows":[0.88,0.89],"eyes":"#3b2415"},
+  "Juriën Gaari": {"style":"crop","hair":"#16110f","beard":[0.45,0.75,0.05,0],"skin":"#9a6e56","face":"jefjlfgkgnVYifcghgiegeghhfffgeghfgffgfhffggffggfggrmicg","arch":[0.4411,0.4291,0.4291,0.4389,0.4542],"brows":[0.6,1.15],"eyes":"#3b2415"},
+  "Abdou Diallo": {"style":"crop","hair":"#16110f","beard":[0.45,0.75,0.05,0],"skin":"#9e7158","face":"khjjocgkgpWXgfegngigegghhfffhheffggfggfgifffefgfggrmejd","arch":[0.4346,0.4226,0.4226,0.4323,0.446],"brows":[1.07,0.84],"eyes":"#3b2415"},
+  "Nabil Fekir": {"style":"short","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#b88163","face":"iohhgegegmVXfmjgmhhhffghhffffjeeffffegcgeegfgfffggrmefi","arch":[0.4304,0.4203,0.4219,0.4323,0.4479],"brows":[0.82,1.3],"eyes":"#3b2415"},
+  "Loreintz Rosier": {"style":"crop","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#7e5a48","face":"egOgSngZglSagaffadldimghifgfdilgfffffgdkYhffighfggrmdXr","arch":[0.4289,0.4188,0.4211,0.4321,0.4497],"brows":[0.66,1.08],"eyes":"#3b2415"},
+  "Alimami Gory": {"style":"fade","hair":"#16110f","beard":[0,0,0,0],"skin":"#533d33","face":"ejOcSqgagmSZbZffdbobhifghfffhhpggfffgfelWgegjggfggrmZen","arch":[0.438,0.4238,0.4238,0.4316,0.4473],"brows":[1.13,0.59],"eyes":"#3b2415"},
+  "Kévin Nkoudou": {"style":"locs","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#775545","face":"qhZmlhgngnObfcgfVfpffbghgfffkioafggfihfjWhhghghfggrmhef","arch":[0.4434,0.4303,0.4297,0.4408,0.4565],"brows":[1.01,1.14],"eyes":"#3b2415"},
+  "Michy Batshuayi": {"style":"bald","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#674b3e","face":"beijibghgnXYfklfmjdeeegggfffghedfgffegfggfffffffggrmkec","arch":[0.4571,0.4429,0.444,0.4504,0.4588],"brows":[0.6,1.3],"eyes":"#3b2415"}
+ },
  "al-nassr": {
-  "Nawaf Al Aqidi": {"style":"spiky","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#ca9074","face":"lmmioagkgpWXgjghqhjhgggihffghjfffggffgdZjefeceefggrmalf","arch":[0.4336,0.4258,0.4258,0.4387,0.4512],"brows":[1.28,1.3],"eyes":"#3b2415"},
+  "Nawaf Al Aqidi": {"style":"spiky","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#ca9073","face":"lmlioagkgpWXgjhhqhjhgggihffghjfffggffgdZjefeceefggrmalf","arch":[0.4336,0.4258,0.4258,0.4387,0.4512],"brows":[1.28,1.3],"eyes":"#3b2415"},
   "Bento": {"style":"quiff","hair":"#4a3222","beard":[0.4,0.45,0.38,0],"skin":"#d99f86"},
-  "Mohamed Simakan": {"style":"dreads","hair":"#16110f","beard":[0.45,0.75,0.05,0],"skin":"#7b5847","face":"ihkkmbgigoXXigfgmhheehghhfefggeffggfgggjfhfffggfggrmhge","arch":[0.4362,0.4242,0.4258,0.4333,0.4486],"brows":[0.71,1.3],"eyes":"#3b2415"},
-  "Abdulelah Al Amri": {"style":"crop","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#b98264","face":"aTbleggbgmUajlfgedcgeggggfgfZahlefffhdkligghkgggggrmdgh","arch":[0.4508,0.4332,0.43,0.4363,0.4515],"brows":[0.96,1.3],"eyes":"#3b2415"},
-  "Iñigo Martínez": {"style":"spiky","hair":"#453222","beard":[0.85,1,0.9,4.5],"skin":"#d49a80","face":"ScglifgfgmPZghgfcehbdafffgiffdggeggfffhZYghdjfhfggrmbfk","arch":[0.4489,0.4332,0.4297,0.4363,0.452],"brows":[0.99,1.23],"eyes":"#3b2415"},
-  "Samú Costa": {"style":"messy","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#cb9175","face":"hicmldghgnWZllhgdhfdjegiigffiihdfggfegfhVgfdefffggrmhff","arch":[0.4404,0.4248,0.4262,0.4345,0.4501],"brows":[0.88,1.1],"eyes":"#3b2415"},
-  "Ângelo": {"style":"dreads","hair":"#16110f","beard":[0.75,0.08,0.04,0],"skin":"#9d7057","face":"hfhjlagigoWXgaghpefcgjgjkfdgefhgdggffficihdhbgdgggrmdkd","arch":[0.4453,0.4329,0.431,0.4369,0.4505],"brows":[0.89,1.3],"eyes":"#3b2415"},
-  "Cristiano Ronaldo": {"style":"spiky","hair":"#1c1613","beard":[0.12,0.12,0.1,0],"cut":{"top":0.75},"skin":"#bd8568","face":"adjjkdgegmQZeeegkgfehafeffgfceeiefffefgYcfgcefefggrmbhi","arch":[0.4532,0.4366,0.4338,0.4416,0.4542],"brows":[1.01,1.13],"eyes":"#3b2415"},
-  "Sadio Mané": {"style":"buzz","hair":"#1a1716","beard":[0.5,0.8,0.1,1.5],"skin":"#5a4237","face":"hdeigfgfgmUXgfggmffggdghhfffeehjffffgehkfgehhgggggrmdje","arch":[0.4427,0.4255,0.4258,0.432,0.446],"brows":[0.84,0.88],"eyes":"#3b2415"},
-  "Kingsley Coman": {"style":"curls","hair":"#16110f","beard":[0.45,0.75,0.05,0],"skin":"#9d7057","face":"NYWcbjgdgkOabWcdfcjanehnoeefhifkgggfgeflcghfmgjfggrmgYm","arch":[0.4273,0.4164,0.4172,0.4281,0.4425],"brows":[0.71,0.91],"eyes":"#3b2415"},
-  "Ayman Yahya": {"style":"crop","hair":"#16110f","beard":[0.7,0.8,0.08,1.5],"skin":"#966c55","face":"hgdhehgigkUXcdhipejdfihnndZfbiefdgffgfdqihehhgggggrmZmg","arch":[0.4362,0.4226,0.4226,0.431,0.4447],"brows":[0.6,1.13],"eyes":"#3b2415"},
-  "Abdulrahman Ghareeb": {"style":"fade","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#9c7057","face":"ZYagfigigmTZgabfkaghfdgghfffeecjegffhehejggghgffggrmdkd","arch":[0.4361,0.4224,0.4241,0.4338,0.4495],"brows":[0.92,1.3],"eyes":"#3b2415"},
-  "João Félix": {"style":"wavy","hair":"#4a3526","beard":[0,0,0,0],"skin":"#c98f72","face":"jffimdgjgoUYiheglhhegighhgffeegieggfhfhghgfggfggggrmgge","arch":[0.4426,0.4289,0.4305,0.4383,0.4504],"brows":[1.09,1.3],"eyes":"#3b2415"},
-  "Hayder Abdulkareem": {"style":"messy","hair":"#42301f","beard":[0,0,0,0],"skin":"#c98f72","face":"TiYfdhgdglQafdehpeihgkghhghffigiegffgfeddgffffffggrmagk","arch":[0.4331,0.4209,0.4228,0.4302,0.4448],"brows":[0.6,1.23],"eyes":"#3b2415"}
+  "Mohamed Simakan": {"style":"dreads","hair":"#16110f","beard":[0.45,0.75,0.05,0],"skin":"#795746","face":"ihkkmbgigoXXhggglhheegghhfefggeffggfgggjfhfffggfggrmhge","arch":[0.4362,0.4242,0.4258,0.4333,0.4486],"brows":[0.71,1.3],"eyes":"#3b2415"},
+  "Abdulelah Al Amri": {"style":"crop","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#b88264","face":"aTbldggbgmUajlfgedbgeggggfffZahlefffhdkligghkgggggrmdgh","arch":[0.4508,0.4332,0.43,0.4363,0.4515],"brows":[0.96,1.3],"eyes":"#3b2415"},
+  "Iñigo Martínez": {"style":"spiky","hair":"#453222","beard":[0.85,1,0.9,4.5],"skin":"#d49a80","face":"SbgliegfgmPahhgfcehbdafffgiffdgheggfffhaXghdkfhfggrmbfl","arch":[0.4489,0.4332,0.4297,0.4363,0.452],"brows":[0.99,1.23],"eyes":"#3b2415"},
+  "Samú Costa": {"style":"messy","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#cb9174","face":"hicmlcghgnVZllhgdhfdjegiigffihhdfggfegfhUgfdefffggrmhff","arch":[0.4404,0.4248,0.4262,0.4345,0.4501],"brows":[0.88,1.1],"eyes":"#3b2415"},
+  "Ângelo": {"style":"dreads","hair":"#16110f","beard":[0.75,0.08,0.04,0],"skin":"#9c7057","face":"hfhjlaghgoWXgaghpefcgjgjkfegefhgdggfgficihdhcgdgggrmdkd","arch":[0.4453,0.4329,0.431,0.4369,0.4505],"brows":[0.89,1.3],"eyes":"#3b2415"},
+  "Cristiano Ronaldo": {"style":"spiky","hair":"#1c1613","beard":[0.12,0.12,0.1,0],"cut":{"top":0.75},"skin":"#bd8568","face":"acjjldgegmQZfeegkgfehafeffgfceeiefffeegYcfgcefefggrmbhi","arch":[0.4532,0.4366,0.4338,0.4416,0.4542],"brows":[1.01,1.13],"eyes":"#3b2415"},
+  "Sadio Mané": {"style":"buzz","hair":"#1a1716","beard":[0.5,0.8,0.1,1.5],"skin":"#5a4237","face":"hdeigfgfgmUXgfgflffggdghhfffeehjffffgehkfgehhgggggrmdje","arch":[0.4427,0.4255,0.4258,0.432,0.446],"brows":[0.84,0.88],"eyes":"#3b2415"},
+  "Kingsley Coman": {"style":"curls","hair":"#16110f","beard":[0.45,0.75,0.05,0],"skin":"#9b6f57","face":"MYWdcjgdgkNabWcdgcjanehnoeefhhflgggfgeflcghfmgjfggrmgYm","arch":[0.4273,0.4164,0.4172,0.4281,0.4425],"brows":[0.71,0.91],"eyes":"#3b2415"},
+  "Ayman Yahya": {"style":"crop","hair":"#16110f","beard":[0.7,0.8,0.08,1.5],"skin":"#956b54","face":"hgdhehgigkUXddhipejdfihnndZfciegdgffgfeqihehhgggggrmZlg","arch":[0.4362,0.4226,0.4226,0.431,0.4447],"brows":[0.6,1.13],"eyes":"#3b2415"},
+  "Abdulrahman Ghareeb": {"style":"fade","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#9b6f57","face":"ZYagfigiglTZgabfkaghfdgghfffeebjegffhehejggghgffggrmelc","arch":[0.4361,0.4224,0.4241,0.4338,0.4495],"brows":[0.92,1.3],"eyes":"#3b2415"},
+  "João Félix": {"style":"wavy","hair":"#4a3526","beard":[0,0,0,0],"skin":"#c98f72","face":"jffimdgjgoUYihfglhhegighhfffeegieggfhfhghgfggfggggrmgge","arch":[0.4426,0.4289,0.4305,0.4383,0.4504],"brows":[1.09,1.3],"eyes":"#3b2415"},
+  "Hayder Abdulkareem": {"style":"messy","hair":"#42301f","beard":[0,0,0,0],"skin":"#c98f72","face":"TiYfdhgdglQafdehpehhgkghhghffigiegffgfeedgffffffggrmagk","arch":[0.4331,0.4209,0.4228,0.4302,0.4448],"brows":[0.6,1.23],"eyes":"#3b2415"}
+ },
+ "al-ahli": {
+  "Roger Ibañez": {"style":"buzz","hair":"#423124","beard":[0.18,0.2,0.12,0],"skin":"#c68d6f","face":"anggeegegmXXjpkhtibgabfeffgfecebffffggjefedfcfdfggrmcqZ","arch":[0.4547,0.4347,0.4332,0.4405,0.4533],"brows":[0.63,1.19],"eyes":"#3b2415"},
+  "Ali Majrashi": {"style":"crop","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#986e56","face":"ddeiifgignVZgeggffieegghhffffegeeggfgghfgggfhfgfggrmdgh","arch":[0.4395,0.4291,0.4308,0.4422,0.4561],"brows":[0.6,1.3],"eyes":"#3b2415"},
+  "Merih Demiral": {"style":"short","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#daa087","face":"egejeegegmTYhjjglhdheeffgfggdehjffffffgdcfefggffggrmdgh","arch":[0.4492,0.4336,0.4332,0.4395,0.4551],"brows":[1.06,1.24],"eyes":"#3b2415"},
+  "Valentin Atangana": {"style":"locs","hair":"#16110f","beard":[0,0,0,0],"skin":"#674b3e","face":"dgfijggjgnWYfhggififebghhffffifdeggffgenjifghghgggrmelc","arch":[0.4408,0.4255,0.4255,0.4353,0.4492],"brows":[0.63,1.3],"eyes":"#3b2415"},
+  "Eduard Spertsyan": {"style":"curls","hair":"#16110f","beard":[0.4,0.45,0.38,0],"skin":"#d99f86","face":"baagdggcgmSZhcefiehghdgijfggbfekegfffegVdhfehfffggrmZij","arch":[0.4414,0.4264,0.4258,0.4342,0.4484],"brows":[0.94,1.3],"eyes":"#3b2415"},
+  "Artem Bondarenko": {"style":"spiky","hair":"#4b3d30","beard":[0,0,0,0],"skin":"#e4ac95","face":"fXdkfigbgnZYgdfgngZgeifijdcgaffgefgfgfg2egdfehffggrmhbj","arch":[0.4427,0.429,0.429,0.4362,0.4512],"brows":[0.84,0.81],"eyes":"#3b2415"},
+  "Matheus Gonçalves": {"style":"fringe","hair":"#6c5036","beard":[0.45,0.75,0.05,0],"skin":"#cb9174","face":"imdhnegnglSYceehqhegldhnncafWhcicfgfeehXigefcgegggrmcjg","arch":[0.4375,0.4286,0.4286,0.4374,0.4512],"brows":[0.84,1.3],"eyes":"#3b2415"},
+  "Ziyad Al-Johani": {"style":"curls","hair":"#16110f","beard":[0.45,0.75,0.05,0],"skin":"#bb8466","face":"XWbiidgbglQZkbffiiYgkihlmeffYhdndfhfgdfeXfhdifgfggrmgak","arch":[0.4336,0.4219,0.4238,0.4327,0.4464],"brows":[0.86,1.3],"eyes":"#3b2415"},
+  "Francisco Trincão": {"style":"flow","hair":"#16110f","beard":[0.75,0.08,0.04,0],"skin":"#dba189","face":"cldjfdgcglWXdeehrgcdkihnncagYfeidggfeehbhfedafdfggrmchh","arch":[0.4414,0.4273,0.4281,0.4359,0.4488],"brows":[1.35,1.1],"eyes":"#3b2415"},
+  "Firas Al-Buraikan": {"style":"crop","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#9e7158","face":"iebjdfgcgmVYgghfhfgfhighifefefhhffffffggceffhfffggrmdcl","arch":[0.4336,0.4215,0.4219,0.4316,0.4473],"brows":[0.6,1.21],"eyes":"#3b2415"},
+  "Galeno": {"style":"crop","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#8d6650","face":"njgimeglgoVYgjfghgkcfighhfefghicfggfehffiffgfgfgggrmfcj","arch":[0.452,0.4396,0.436,0.4435,0.4575],"brows":[0.6,1.19],"eyes":"#3b2415"},
+  "Ivan Toney": {"style":"buzz","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#7a5746","face":"mgWhWigbgmTXfagfjehfhlgijeegjehlhfffhehmZfehihggggrmhaj","arch":[0.438,0.4258,0.4243,0.4321,0.4443],"brows":[1.09,1.05],"eyes":"#3b2415"}
+ },
+ "al-ettifaq": {
+  "Marek Rodák": {"style":"short","hair":"#3e2f26","beard":[0.18,0.2,0.12,0],"skin":"#e2aa93","face":"acfijfgjgnVYghggkhghdagggfgfeddhegffgfihgffggfgfggrmema","arch":[0.4411,0.4297,0.4314,0.4414,0.4587],"brows":[0.6,1.3],"eyes":"#3b2415"},
+  "Jack Hendry": {"style":"ringlets","hair":"#544339","beard":[0,0,0,0],"skin":"#e2aa93","face":"WaYhffghgjNbighfjichiYfeffjfZgcleggfeeeUYffehfffggrmcdm","arch":[0.4489,0.4333,0.4321,0.4399,0.4536],"brows":[0.75,0.71],"eyes":"#3b2415"},
+  "Pedro Henrique": {"style":"quiff","hair":"#16110f","beard":[0.4,0.45,0.38,0],"skin":"#cd9377","face":"clgheegdgmTZfihgohfgddfffggfdhfgfffffgehgffgggggggrmcih","arch":[0.4531,0.4355,0.4331,0.4395,0.4521],"brows":[0.98,1.3],"eyes":"#3b2415"},
+  "Ondrej Duda": {"style":"spiky","hair":"#a58760","beard":[0,0,0,0],"skin":"#e6ae98","face":"fUeihigigmUYhggfidgkWYeYZfhfgdchfgfffffljfeghffgggrmcig","arch":[0.4635,0.4459,0.44,0.4473,0.4609],"brows":[0.6,1.11],"eyes":"#3b2415"},
+  "Abdoulaye Kanté": {"style":"crop","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#533d33","face":"gcTYSqgggmdXZeechjkeglgjjdbgiefgffffgfg1jgggkhjgggrmmdc","arch":[0.4445,0.432,0.4312,0.4402,0.4519],"brows":[1.1,1.14],"eyes":"#3b2415"},
+  "Moussa Dembélé": {"style":"crop","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#7d5a48","face":"gcXgbkgdgmUYfghffdhfgggggffffhigfffffgemfgfgigggggrmcdm","arch":[0.445,0.4309,0.429,0.4375,0.4547],"brows":[0.6,1.2],"eyes":"#3b2415"},
+  "Jordan Larsson": {"style":"curls","hair":"#16110f","beard":[0.45,0.75,0.05,0],"skin":"#b88164","face":"XPXoaggeglUZleheejdfeZfffggfcdfmfgffieewfhegkfjgggrmfcj","arch":[0.4498,0.4316,0.4297,0.4382,0.4512],"brows":[0.94,1.3],"eyes":"#3b2415"}
+ },
+ "al-faisaly": {
+  "Fernando Pacheco": {"style":"short","hair":"#16110f","beard":[0.4,0.45,0.38,0],"skin":"#c38a6d","face":"dicffhgfglVZegefeejfhfghifffgjeaegffdhedgghgehfgggrmhhd","arch":[0.4453,0.4297,0.4297,0.4395,0.4512],"brows":[0.87,1.3],"eyes":"#3b2415"},
+  "Abdoulaye Seck": {"style":"crop","hair":"#16110f","beard":[0,0,0,0],"skin":"#513b32","face":"gVXhZigagmTXibffjdeiehffffgfhafogfffidjndeeijghgggrmfbl","arch":[0.4407,0.4266,0.4251,0.4333,0.4485],"brows":[0.6,0.72],"eyes":"#3b2415"},
+  "Théo Bongonda": {"style":"locs","hair":"#3a2b1d","beard":[0.7,0.8,0.08,1.5],"skin":"#9d7057","face":"cdYhfjgggmUYgeefgdjgfgghhfffhegkfgffhehkfgfgigggggrmdig","arch":[0.4316,0.4216,0.4219,0.43,0.447],"brows":[0.61,1.12],"eyes":"#3b2415"},
+  "Christian Bassogog": {"style":"buzz","hair":"#16110f","beard":[0,0,0,0],"skin":"#513b31","face":"YYajdggfglUXhfhfigdfffghhfffgfedfgffeghjgiffgggfggrmidf","arch":[0.4442,0.4301,0.4337,0.4435,0.4555],"eyes":"#3b2415"},
+  "Alexandre Mendy": {"style":"fade","hair":"#16110f","beard":[0,0,0,0],"skin":"#4d382f"}
+ },
+ "al-fateh": {
+  "Marwane Saâdane": {"style":"buzz","hair":"#16110f","beard":[0.7,0.8,0.08,1.5],"skin":"#9d7057","arch":[0.4492,0.4388,0.4388,0.45,0.4657],"brows":[0.6,1.1],"eyes":"#3b2415"},
+  "Lukáš Haraslín": {"style":"short","hair":"#48372a","beard":[0.18,0.2,0.12,0],"skin":"#e3aa93","face":"hcbicigigmfXggegkbhfeighgfcggeibegfffghroffggfgfggrmgmY","arch":[0.4506,0.4343,0.4323,0.4401,0.4525],"brows":[0.96,1.13],"eyes":"#3b2415"},
+  "Zaydou Youssouf": {"style":"buzz","hair":"#16110f","beard":[0,0,0,0],"skin":"#7e5a48","face":"lhcfdhgigjTYccffihhdijhmmedgjfeefgffffiebggeegffggrmgid","arch":[0.4444,0.4288,0.4288,0.4366,0.4512],"brows":[0.6,0.7],"eyes":"#3b2415"}
+ },
+ "al-fayha": {
+  "Orlando Mosquera": {"style":"curls","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#b37e60","face":"fdVkXigagmTYkiffggehgjgghfhgffhmgffffefibfffhfgfggrmiZk","arch":[0.4375,0.4264,0.4288,0.4355,0.4507],"brows":[1.03,1.06],"eyes":"#3b2415"},
+  "Paulo Oliveira": {"style":"short","hair":"#281d14","beard":[0.7,0.8,0.08,1.5],"skin":"#c68d6f","face":"fjaffngoglNbdljeepjgcbgddhifjjiWggefejdiYhhchghfggrmiia","arch":[0.4542,0.4358,0.4341,0.443,0.4578],"brows":[1.6,1.3],"eyes":"#3b2415"},
+  "Omar Colley": {"style":"crop","hair":"#16110f","beard":[0,0,0,0],"skin":"#533d33","face":"jbaigggfglUYgfgfgfffggghhfffdfjffffffggidgffgggfggrmefh","arch":[0.4431,0.4291,0.4291,0.4389,0.4525],"brows":[0.62,1.24],"eyes":"#3b2415"},
+  "Hugo Moura": {"style":"quiff","hair":"#16110f","beard":[0.4,0.45,0.38,0],"skin":"#d59b82","face":"gceikfgignVYhcefffieffghhfffhfegfggfffggcggfgggfggrmfdj","arch":[0.4355,0.4252,0.4249,0.436,0.4516],"brows":[0.66,0.96],"eyes":"#3b2415"},
+  "Jason": {"style":"tied","hair":"#16110f","beard":[0.4,0.45,0.38,0],"skin":"#b68062","face":"kjfhchgggmWYhmjhjfjjWeeZagifdjfbegffehabjefggeffggrmYqc","arch":[0.4648,0.4473,0.4395,0.4478,0.4621],"brows":[0.64,1.3],"eyes":"#3b2415"},
+  "Alfa Semedo": {"style":"dreads","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#7e5a48","face":"eYViYjgbglTZhegfegffhigghfgfedhjffffgehjdheghfgfggrmfbl","arch":[0.4411,0.4287,0.429,0.4368,0.4505],"brows":[0.75,0.77],"eyes":"#3b2415"},
+  "Fashion Sakala": {"style":"buzz","hair":"#16110f","beard":[0,0,0,0],"skin":"#533d33","face":"fOcmifgegpaXjWifkZdefmgkkgeghcpleggfjdj6kjbijhggggrmjiZ","arch":[0.4341,0.4208,0.4199,0.4277,0.4428],"brows":[1.02,1.28],"eyes":"#3b2415"}
+ },
+ "al-hazem": {
+  "Jindřich Staněk": {"style":"buzz","hair":"#5a493a","beard":[0.65,0.75,0.62,1.5],"skin":"#e5ad96","face":"mkdgiggjgmUYfligkhhgffgggffffghffffffgffddffgfffggrmajh","arch":[0.4498,0.4339,0.4336,0.4434,0.459],"brows":[1.38,0.58],"eyes":"#3b2415"},
+  "Mohamed Amine Ben Hamida": {"style":"quiff","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#ab795d","face":"oxYeiiglgmObcphgcjqXgnffgfffgnmUegffckaObgieefefggrmfei","arch":[0.4444,0.4316,0.4297,0.4404,0.4541],"brows":[1.25,1.3],"eyes":"#3b2415"},
+  "Mory Konaté": {"style":"buzz","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#62483c","face":"fiaijhgignTZhhggegkdgfghhfffggggfggffffibgffifgfggrmfZn","arch":[0.4352,0.425,0.4263,0.438,0.4536],"brows":[0.72,1.3],"eyes":"#3b2415"},
+  "Amir Sayoud": {"style":"short","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#c48b6e","face":"gicgggggglUZgkggkhfgfggggfgfdghfeffffgggdfgfggffggrmegg","arch":[0.4453,0.4331,0.4345,0.4445,0.4582],"brows":[0.77,1.3],"eyes":"#3b2415"},
+  "Afimico Pululu": {"style":"fade","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#674b3e","face":"mdgmldgkgpZXighgndidehghhfdfheigfggfgfhqohfiigggggrmhgd","arch":[0.4464,0.4308,0.4289,0.4351,0.4473],"brows":[0.88,1.3],"eyes":"#3b2415"}
+ },
+ "al-hilal": {
+  "Mohammed Al-Owais": {"style":"crop","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#8b644f","face":"ecbkhhgigoXYgihgccjgddgfffffggmgfggfggetihghkfigggrmeje","arch":[0.4473,0.4316,0.4297,0.4395,0.4566],"brows":[1.0,1.3],"eyes":"#3b2415"},
+  "Yassine Bounou": {"style":"messy","hair":"#16110f","beard":[0,0,0,0],"skin":"#ca9073","face":"ZkdfbggbgmSYgjhglgejfbgefgifghehffffffdaafffgfffggrmdfi","arch":[0.4492,0.4336,0.4302,0.4395,0.4528],"brows":[0.65,1.3],"eyes":"#3b2415"},
+  "Kalidou Koulibaly": {"style":"bald","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#533d33","face":"ZDUpWggTgnVZnVeebbWhgkgijfhgfaovgfgfjbjsagbhjgggggrmjXl","arch":[0.435,0.4209,0.4204,0.4273,0.4419],"brows":[1.49,0.5],"eyes":"#3b2415"},
+  "Théo Hernandez": {"style":"swept","hair":"#30241f","beard":[0.65,0.75,0.62,1.5],"skin":"#d59b81","face":"deeiffgfglUYfihglgehedgfgfgfdefiffffgehhfffggfffggrmcig","arch":[0.4489,0.4355,0.4355,0.4434,0.4576],"brows":[0.81,1.19],"eyes":"#3b2415"},
+  "Hassan Al-Tambakti": {"style":"crop","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#62483c","face":"ocWfekgogmPadUdecfqcekghifgfkheeegffigjVZhhififgggrmhlZ","arch":[0.4401,0.4258,0.4258,0.4355,0.4498],"brows":[0.6,0.96],"eyes":"#3b2415"},
+  "Nasser Al-Dawsari": {"style":"curls","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#9a6e56","face":"cVaihhgigmUZgWafeYghfdgggfgfefghfgffffgheggghgfgggrmcgj","arch":[0.4372,0.4238,0.4258,0.4355,0.4531],"brows":[0.75,1.01],"eyes":"#3b2415"},
+  "Rúben Neves": {"style":"short","hair":"#352923","beard":[0.65,0.75,0.62,1.5],"skin":"#d59b82","face":"ZbbicegZgmTZihhfgfcgkdgiiffgcgjjffffeffYcfeeffefggrmbgk","arch":[0.4389,0.4267,0.4272,0.4355,0.4506],"brows":[1.11,1.2],"eyes":"#3b2415"},
+  "Sergej Milinković-Savić": {"style":"quiff","hair":"#67513a","beard":[0.45,0.75,0.05,0],"skin":"#e3ab94","face":"mkdigfgqgjUZegehkfkfiagggfhfcigcegefdgeMighecfdfggrmaqb","arch":[0.4482,0.4345,0.4315,0.4404,0.453],"brows":[0.93,0.93],"eyes":"#3b2415"},
+  "Mohamed Kanno": {"style":"crop","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#674b3e","face":"cZbihhgigmVZgZdfeegffdghhfffggfffgffffggcfgfhggfggrmefi","arch":[0.4428,0.4311,0.4292,0.4389,0.4526],"brows":[0.62,1.25],"eyes":"#3b2415"},
+  "Salem Al-Dawsari": {"style":"short","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#bb8466","face":"dmfhmcgjgoXYgfegldjghcgihgfgijjefgffdgdggffgfgffggrmfjc","arch":[0.4389,0.4272,0.4272,0.437,0.4501],"brows":[0.72,1.24],"eyes":"#3b2415"},
+  "Gabriel Martinelli": {"style":"short","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#d99f87","face":"YadmccgeglUajjjhphbghbffffegXagmefffhdkbjgehhgggggrmfdj","arch":[0.4537,0.4355,0.4336,0.4414,0.4523],"brows":[0.88,1.02],"eyes":"#3b2415"},
+  "Ollie Watkins": {"style":"curls","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#996e56","face":"hhmjqbgmgpWXhjggphhffbghhfefffegegffgfhflffgffggggrmelb","arch":[0.4418,0.4297,0.4261,0.4355,0.4476],"brows":[1.12,1.26],"eyes":"#3b2415"},
+  "Crysencio Summerville": {"style":"braids","hair":"#16110f","beard":[0.4,0.45,0.38,0],"skin":"#715142","face":"ggWhfighgmSZhadfedleghgggggfjhjhfggfffehaggfiggfggrmgZm","arch":[0.4398,0.4258,0.4258,0.4348,0.4504],"brows":[1.2,1.03],"eyes":"#3b2415"}
+ },
+ "al-ittihad": {
+  "Predrag Rajković": {"style":"short","hair":"#352c26","beard":[0.65,0.75,0.62,1.5],"skin":"#e6ae97","face":"aadldegggkXZhjihqiaigdfggddfbdgleffffefnkhbhdhdgggrmhch","arch":[0.4531,0.4369,0.4343,0.4428,0.4532],"brows":[0.85,0.95],"eyes":"#3b2415"},
+  "Richard Ríos": {"style":"curls","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#b57f61","arch":[0.4509,0.4352,0.4333,0.4441,0.4564],"brows":[0.6,1.28],"eyes":"#3b2415"},
+  "Houssem Aouar": {"style":"short","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#c38b6d","face":"mmfhjigpgmTafjggdindbbggghffjnjUfgffejbWfhjfdgefggrmfqW","arch":[0.4453,0.4309,0.4297,0.4387,0.4536],"brows":[0.9,1.3],"eyes":"#3b2415"},
+  "Mahamadou Doumbia": {"style":"dreads","hair":"#16110f","beard":[0,0,0,0],"skin":"#533d33","face":"acXcbkgggkVYcjhcdkkgehggheefghcefggfggernfhjkhkgggrmmYh","arch":[0.4474,0.4329,0.4309,0.4398,0.4535],"brows":[0.77,1.16],"eyes":"#3b2415"},
+  "Georginio Wijnaldum": {"style":"buzz","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#9a6e56","face":"fYajafgbgmTYidgglecjehffffggfdgmffffhehgefeihgggggrmhch","arch":[0.4478,0.4322,0.4308,0.4381,0.4523],"brows":[0.78,0.92],"eyes":"#3b2415"},
+  "Ahmed Al-Ghamdi": {"style":"curls","hair":"#16110f","beard":[0,0,0,0],"skin":"#916952","face":"chZfjggkgmQagfgglekfgggggfhgiggjgfffffeWdfffffefggrmagl","arch":[0.4438,0.4316,0.4312,0.4405,0.4541],"brows":[1.14,1.3],"eyes":"#3b2415"},
+  "Dion Lopy": {"style":"crop","hair":"#16110f","beard":[0,0,0,0],"skin":"#533d33","face":"mabmldghgoUYmddgfeiegjgiigfgjekifggfhfimdhgffghfggrmmZg","arch":[0.4336,0.4209,0.4244,0.4337,0.4478],"brows":[1.18,0.5],"eyes":"#3b2415"},
+  "George Ilenikhena": {"style":"crop","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#513b31","face":"facjdggegmVXgefgjdfhfegggfffeeghffffgfgoihfhhgggggrmboc","arch":[0.4404,0.4267,0.4247,0.4329,0.4465],"brows":[1.31,1.3],"eyes":"#3b2415"},
+  "Saleh Al-Shehri": {"style":"quiff","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#d89e85","face":"ijihmeglgnWZfjhgjgheefgggffffihcegffdhdddegfffffggrmffg","arch":[0.4467,0.4383,0.4433,0.4528,0.4701],"brows":[1.49,1.3],"eyes":"#3b2415"},
+  "Youssef En-Nesyri": {"style":"crop","hair":"#16110f","beard":[0.4,0.45,0.38,0],"skin":"#bb8466","face":"hdgimdgjgoUZiefgjejgeggghfgfieejfgffhegcfdgghfgfggrmcfk","arch":[0.4398,0.4297,0.4293,0.4387,0.4531],"brows":[1.19,1.01],"eyes":"#3b2415"},
+  "Steven Bergwijn": {"style":"crop","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#7c5947","face":"kfcdkngmgphVZejfhdkjdbgjieaflmjYegffeib_oigihhhgggrmkjY","arch":[0.4355,0.4246,0.4278,0.4376,0.4499],"brows":[0.66,1.3],"eyes":"#3b2415"}
+ },
+ "al-khaleej": {
+  "Kiki Kouyaté": {"style":"crop","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#674b3e","face":"eZgghkgjgmdVdkeeedhfZZfgfdafmgfcggefege-lffiihigggrmmdb","arch":[0.45,0.4333,0.4321,0.4396,0.4522],"brows":[0.72,0.9],"eyes":"#3b2415"},
+  "Pedro Rebocho": {"style":"buzz","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#d49a80","face":"mgjkmbgigoXYjjggiigffighhffffhifeggffgffdfffefgfggrmigc","arch":[0.4417,0.4294,0.429,0.4368,0.4525],"brows":[0.6,1.3],"eyes":"#3b2415"},
+  "Omar Mascarell": {"style":"buzz","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#b68062","face":"gigigegfgmVXfkjglieheggghffffeggffffffhhbefeffffggrmcle","arch":[0.44,0.4283,0.43,0.4381,0.4523],"brows":[1.0,1.3],"eyes":"#3b2415"},
+  "Angelo Fulgini": {"style":"curls","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#bb8466","face":"cgahdhgfglTYfjhgkgfgffghhfffefghegffffghdgffggffggrmehg","arch":[0.4468,0.4329,0.4346,0.4409,0.4529],"brows":[0.79,0.97],"eyes":"#3b2415"},
+  "Miguel Crespo": {"style":"swept","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#d99f86","face":"gjfigegggmVYfihglghgfdghhfffdihfefffegeggfffgfffggrmchh","arch":[0.4359,0.4219,0.4235,0.4333,0.4509],"brows":[0.69,0.93],"eyes":"#3b2415"},
+  "Musa Barrow": {"style":"buzz","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#674b3e","face":"kTcifhgegnaWgXcdecdeijgkledgjgfiffgfffgwcfgfhhhfggrmnbc","arch":[0.4391,0.4258,0.4258,0.4344,0.4473],"brows":[0.7,0.95],"eyes":"#3b2415"}
+ },
+ "al-kholood": {
+  "Shaquille Pinas": {"style":"curls","hair":"#c9c2b4","beard":[0,0,0,0],"brow":"#1a120e","beardHair":"#1a120e","skin":"#61483c","face":"ZRXhZkgcgkYYeZdcefeehhgjkegfdgfieggfhef5gfhgkhjgggrmjcg","arch":[0.4375,0.4239,0.4248,0.4336,0.4473],"brows":[0.6,0.75],"eyes":"#3b2415"},
+  "John Buckley": {"style":"fringe","hair":"#291e19","beard":[0,0,0,0],"skin":"#e2aa93","face":"WhXbalgcglRaemififfeecfefghfdifeffffegcbdfffifffggrmZgm","arch":[0.4473,0.4316,0.4308,0.4371,0.4512],"brows":[0.6,1.14],"eyes":"#3b2415"},
+  "Seydouba Cissé": {"style":"buzz","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#533d33","face":"hbZiihgjgmUZiegfgfggdifggfgffdhkfggfgeihdhfghgggggrmgfg","arch":[0.4453,0.4301,0.4265,0.4363,0.4535],"brows":[0.64,1.3],"eyes":"#3b2415"}
+ },
+ "al-qadsiah": {
+  "Koen Casteels": {"style":"short","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#e4ac96","face":"gcfijegjgnWZgcffhehfffghhfffehhfegfffgfdefgffgffggrmgff","arch":[0.4386,0.4269,0.4289,0.4386,0.4543],"brows":[0.79,0.73],"eyes":"#3b2415"},
+  "Yasser Al-Shahrani": {"style":"ringlets","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#996e56","face":"imYfajgbgnSZejhfkjjdingjjfegZeeiefffgegedgfeifgfggrmcdl","arch":[0.4382,0.4264,0.4264,0.4347,0.4503],"brows":[0.83,1.3],"eyes":"#3b2415"},
+  "Mohammed Qassem": {"style":"curls","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#b88264","face":"ddfijdghgoXYheehnbjgdgghheegfggjegffefealfgefeffggrmbih","arch":[0.4408,0.4297,0.4291,0.4382,0.4512],"brows":[1.31,1.3],"eyes":"#3b2415"},
+  "Julian Weigl": {"style":"short","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#d99f86","face":"eYdlcfgdgmWXhhigledgefgggfefdciiffffheitlidiigggggrmble","arch":[0.4576,0.4388,0.4333,0.4395,0.4518],"brows":[0.7,1.3],"eyes":"#3b2415"},
+  "Nahitan Nández": {"style":"quiff","hair":"#281d19","beard":[0.65,0.75,0.62,1.5],"skin":"#e2aa93","face":"hejindgkgoWYfihgjghfedgggfffeffgegffgfghhgfggfggggrmemb","arch":[0.4417,0.43,0.4297,0.4375,0.4509],"brows":[0.71,1.3],"eyes":"#3b2415"},
+  "Tijjani Reijnders": {"style":"fringe","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#daa088","face":"kgkmjkgmglgWelfijghjWXffdeafhkbVegefciY_kfiefgifggrmlga","arch":[0.456,0.4375,0.4355,0.4434,0.456],"brows":[1.03,1.3],"eyes":"#3b2415"},
+  "Mateo Retegui": {"style":"swept","hair":"#16110f","beard":[0,0,0,0],"skin":"#d49a80","face":"nkjjmcgkgoXXglhgoijffighhffffhgeeggffgffkgffdfffggrmfid","arch":[0.4482,0.4345,0.4345,0.4443,0.458],"brows":[0.85,1.14],"eyes":"#3b2415"},
+  "Julián Quiñones": {"style":"crop","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#674b3e","face":"ZWbfelgdgmdXdefeiefcgdgkldZgdffiefffgef8gfggjhigggrmhci","arch":[0.44,0.4251,0.4258,0.4316,0.4473],"brows":[1.12,1.01],"eyes":"#3b2415"}
+ },
+ "al-riyadh": {
+  "Milan Borjan": {"style":"buzz","hair":"#16110f","beard":[0.4,0.45,0.38,0],"skin":"#d49a80","face":"YecgchgcgmUXfihgmefhfdgghfffefdjffffgeflifehiffgggrmZki","arch":[0.4359,0.4222,0.4225,0.4323,0.4463],"brows":[0.72,1.05],"eyes":"#3b2415"},
+  "Victor Lekhal": {"style":"buzz","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#ab795d","face":"rmcgnggpgnTagljgggmeegfeefgfhhicfgffehdYgeffgeffggrmame","arch":[0.4551,0.4395,0.4371,0.4449,0.459],"brows":[0.6,1.29],"eyes":"#3b2415"},
+  "Bernard Mensah": {"style":"fade","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#523c32","face":"nkZgbhghgjWYeiiglkedlognncYgXgZadfgfeggiefgfiggfggrmhfe","arch":[0.4387,0.4282,0.429,0.4368,0.4497],"brows":[0.82,1.22],"eyes":"#3b2415"},
+  "Trézéguet": {"style":"crop","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#cd9377","face":"ZajnncgkglZYgieechcjaVfdcggfeldZegffbiZvggicgfhfggrmidg","arch":[0.4474,0.4327,0.4318,0.4406,0.4553],"brows":[0.82,1.3],"eyes":"#3b2415"}
+ },
+ "al-shabab": {
+  "Mamadou Barry": {"style":"crop","hair":"#16110f","beard":[0,0,0,0],"skin":"#674b3e","face":"hgciiggignUZgcegjdjehhgiifffeeiheggfgfhgehgfhggfggrmehf","arch":[0.4313,0.4228,0.4245,0.4342,0.4482],"brows":[0.6,0.88],"eyes":"#3b2415"},
+  "Tin Jedvaj": {"style":"messy","hair":"#4f3d2f","beard":[0.45,0.75,0.05,0],"skin":"#e2aa93","face":"aZemlcgigkQZjiefhfcheYgfffhfehdieggfefeffgfffgffggrmibi","arch":[0.4482,0.4334,0.4315,0.4402,0.4528],"brows":[0.85,1.08],"eyes":"#3b2415"},
+  "Ali Al-Bulaihi": {"style":"afro","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#9e7158","face":"bObmZhgYgmWYkcigfXbidffeffhfdYjpffffjcksefeikgggggrmZjj","arch":[0.4531,0.4355,0.4321,0.4388,0.454],"brows":[1.16,1.3],"eyes":"#3b2415"},
+  "Josh Brownhill": {"style":"short","hair":"#16110f","beard":[0.4,0.45,0.38,0],"skin":"#d79d83","face":"nsbhgigigmUYfmhgghldgfghhfefemlZffffdibgcfffgfffggrmdfi","arch":[0.4359,0.4287,0.4284,0.4385,0.4538],"brows":[0.73,0.87],"eyes":"#3b2415"},
+  "Yannick Carrasco": {"style":"quiff","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#d49a80","face":"hhahghghglUZgeffhehfgfghhfffdiidegffegegdgffggffggrmeej","arch":[0.4348,0.4248,0.4287,0.4385,0.4541],"brows":[0.66,1.11],"eyes":"#3b2415"},
+  "Daniel Podence": {"style":"buzz","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#e2aa93","face":"hhegjfgignTagheglgifekfffghfdfigegffffgXefgeefffggrmdgi","arch":[0.4489,0.4336,0.4348,0.4458,0.4599],"brows":[0.6,1.03],"eyes":"#3b2415"},
+  "Thomas Partey": {"style":"buzz","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#523c32","face":"kWdlmdgjgoWYkZeffdggffgggfffidgjfggfheijcgfghgggggrmheg","arch":[0.4406,0.4269,0.4265,0.4347,0.4496],"brows":[0.64,1.09],"eyes":"#3b2415"},
+  "Roger Martínez": {"style":"short","hair":"#31211d","beard":[0,0,0,0],"skin":"#cb9175","face":"ZWagdhgcgkZYhjhdcjdgeeffgegfcfdeefgffgfwefgehfhfggrmibi","arch":[0.4458,0.4294,0.4294,0.4391,0.4521],"brows":[0.69,0.94],"eyes":"#3b2415"},
+  "Ricardo Mathias": {"style":"buzz","hair":"#16110f","beard":[0,0,0,0],"skin":"#7b5847","face":"gcfikfgignVYhgefihfeefffffffgegbfffffhhhgfgfgghfggrmheg","arch":[0.4498,0.4342,0.4358,0.4434,0.4573],"brows":[0.6,1.1],"eyes":"#3b2415"}
+ },
+ "al-taawoun": {
+  "Zineddine Belaid": {"style":"quiff","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#c38a6d","face":"dgdhjggjgnUYghggifihfcgggfgffgehfgffgffhfffghfggggrmdkd","arch":[0.433,0.4236,0.4232,0.4346,0.4502],"brows":[0.61,1.3],"eyes":"#3b2415"},
+  "Parfait Guiagon": {"style":"locs","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#523b32","face":"iZicgkgcgofVacdefcifdcfggdcgkifbfgffdgcwhfgeffgfggrmghd","arch":[0.4469,0.4324,0.4305,0.4371,0.4504],"brows":[0.87,1.25],"eyes":"#3b2415"},
+  "Nedim Bajrami": {"style":"short","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#d49a80","face":"kkdgmggmgoTZfgfgielfdefeefgffigdegfffhdaheggheffggrmZnf","arch":[0.447,0.4314,0.4305,0.4388,0.4544],"brows":[1.4,1.3],"eyes":"#3b2415"},
+  "Aschraf El Mahdioui": {"style":"crop","hair":"#16110f","beard":[0,0,0,0],"skin":"#b98265","face":"nmgeifgjgjcYbedhrgddgmgkjdagXcaSdeffeillmfhedghfggrmikZ","arch":[0.4444,0.4317,0.4337,0.4415,0.4532],"brows":[1.07,1.3],"eyes":"#3b2415"},
+  "Marin Petkov": {"style":"buzz","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#daa087","face":"bXdokggogmaYjichjfdjaZfeeeefaegidggfeegsjgfeeggfggrmfjd","arch":[0.45,0.4344,0.4344,0.4422,0.4551],"brows":[0.73,1.3],"eyes":"#3b2415"},
+  "Abderrazak Hamdallah": {"style":"crop","hair":"#16110f","beard":[0.4,0.45,0.38,0],"skin":"#b57f61","face":"VfYjjegigmPajhgfgihggcghggifghcifggfffdcZfhdjfhfggrmfam","arch":[0.4381,0.4244,0.4258,0.4355,0.4498],"brows":[0.97,1.3],"eyes":"#3b2415"}
+ },
+ "diriyah": {
+  "Nikola Vasilj": {"style":"quiff","hair":"#2d221c","beard":[0.18,0.2,0.12,0],"skin":"#e5ad96","face":"ifhklagjgpWYjefhrfihejgffghgdejleggfgeibkhfgfgggggrmejd","arch":[0.4483,0.4346,0.4346,0.4424,0.4546],"brows":[1.0,1.3],"eyes":"#3b2415"},
+  "Waleed Abdullah": {"style":"buzz","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#674b3e","face":"ajWfXkgcglSYeffgjeifhgghhfgfggfigfffffekcgfghgggggrmdcl","arch":[0.4343,0.4235,0.4251,0.4336,0.4508],"brows":[0.93,1.3],"eyes":"#3b2415"},
+  "Berat Djimsiti": {"style":"short","hair":"#463327","beard":[0.18,0.2,0.12,0],"skin":"#d59b81","face":"fbgikegjgnVYghggjgggddgggfgffeghfgffgfhgffffgfgfggrmeie","arch":[0.4467,0.433,0.4347,0.4445,0.4601],"brows":[0.71,0.57],"eyes":"#3b2415"},
+  "Chancel Mbemba": {"style":"crop","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#533d33","face":"cUdlfegeglUXigjgkdejeWgggeegkbfohfffidhpkfcjiffgggrmdcm","arch":[0.4458,0.4322,0.4307,0.4385,0.4522],"brows":[0.87,1.24],"eyes":"#3b2415"},
+  "Hattan Bahebri": {"style":"curls","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#916953","face":"mncgdigggmUXemhgjgkgfgfffffffjgdfffffhcifffghfgfggrmcld","arch":[0.4393,0.4268,0.4265,0.4366,0.4506],"brows":[0.74,1.3],"eyes":"#3b2415"},
+  "Óscar Rodríguez": {"style":"short","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#d49a80","arch":[0.4407,0.4327,0.4344,0.4424,0.4583],"brows":[0.63,1.3],"eyes":"#3b2415"},
+  "Enzo Millot": {"style":"afro","hair":"#16110f","beard":[0.18,0.2,0.12,0],"skin":"#7e5a48","face":"WccikbgjglSZfYcgickcncipofdfckehdggfffeUhghfefefggrmZij","arch":[0.4265,0.4173,0.4205,0.429,0.4434],"brows":[0.94,1.3],"eyes":"#3b2415"},
+  "Gaëtan Laborde": {"style":"short","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#d59b81","face":"cefgmdgkgoVYhbfgnakjfggjiffgheimfgfffdhVgfffhfffggrmXog","arch":[0.4367,0.4264,0.4269,0.4355,0.4484],"brows":[1.16,1.29],"eyes":"#3b2415"},
+  "Adil Boulbina": {"style":"short","hair":"#2b1f17","beard":[0.18,0.2,0.12,0],"skin":"#d59b82","face":"emdfihgignTYfjghpekdgjgihfegfigfegfffgdfnfggheggggrmakg","arch":[0.4364,0.4262,0.4258,0.4336,0.4473],"brows":[1.03,1.3],"eyes":"#3b2415"},
+  "Darwin Núñez": {"style":"tied","hair":"#503b2b","beard":[0,0,0,0],"skin":"#cd9376","face":"kejjocgjgpWYhhhglgfeejghggffceigeggfgfhgfggfhggfggrmhff","arch":[0.4482,0.4361,0.439,0.4468,0.4588],"brows":[0.88,1.01],"eyes":"#3b2415"}
+ },
+ "neom": {
+  "Marcin Bułka": {"style":"quiff","hair":"#483526","beard":[0,0,0,0],"skin":"#e2aa93","face":"kpbeeigpgkTZdjhfkjkhbagedggfdjeZegffehcWkggegegfggrmZpd","arch":[0.4556,0.4381,0.4361,0.4446,0.459],"brows":[1.17,1.06],"eyes":"#3b2415"},
+  "Luís Maximiano": {"style":"quiff","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#d79d84","face":"eadhihgjgmUZfeffidgfeegggffffehhfgffffhfgfgfggffggrmegg","arch":[0.4468,0.4367,0.4382,0.446,0.4597],"brows":[0.6,1.15],"eyes":"#3b2415"},
+  "Malang Sarr": {"style":"bald","hair":"#16110f","beard":[0,0,0,0],"skin":"#533d33","face":"YWbjffgcglVYkfffkebghdgklddgfbkqgfgfhdkmdgchghfgggrmjcg","arch":[0.4427,0.4271,0.4271,0.4343,0.446],"brows":[0.6,1.13],"eyes":"#3b2415"},
+  "Saïd Benrahma": {"style":"crop","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#c48b6e","face":"hhYgejgeglTZgggfgfhegighhfffeijeffffegdibgffhfgfggrmcel","arch":[0.4319,0.4249,0.4252,0.4347,0.4506],"brows":[1.13,1.3],"eyes":"#3b2415"},
+  "Valentín Vada": {"style":"short","hair":"#281b14","beard":[0.18,0.2,0.12,0],"skin":"#d69c82","face":"ooXejkglgnRaflgfchnadmfdeggfhjmWfgffcjcWdhgefgffggrmheg","arch":[0.4546,0.4365,0.4346,0.4419,0.457],"brows":[1.6,1.3],"eyes":"#3b2415"},
+  "Amadou Koné": {"style":"fade","hair":"#16110f","beard":[0,0,0,0],"skin":"#4f3a30","face":"eZZfjmgmgnLacbgdcimddcgffgffgecgfggfifhgcfhhlgjgggrmgcj","arch":[0.4505,0.4342,0.4322,0.44,0.455],"brows":[0.98,1.3],"eyes":"#3b2415"},
+  "Georgios Masouras": {"style":"short","hair":"#3a281c","beard":[0,0,0,0],"skin":"#dca28a","face":"mmfgiggigmUYfohgmhheffgggfffdfigffffffgefeffffffggrmdfi","arch":[0.4492,0.4353,0.4364,0.4461,0.4615],"brows":[0.6,1.3],"eyes":"#3b2415"},
+  "Alexandre Lacazette": {"style":"buzz","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#785645","face":"fdWjcgghgmUYfZfghaoffhghieggmehngggfgdgfdgfhigggggrmfeh","arch":[0.4414,0.4285,0.4285,0.4369,0.4506],"brows":[1.09,1.3],"eyes":"#3b2415"}
  }
 }

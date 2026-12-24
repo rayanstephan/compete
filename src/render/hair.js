@@ -33,7 +33,7 @@ function noise() { // red: single hairs seen end on; green: strands seen from th
   return NOISE;
 }
 
-function material(color, warm, tufts = 0) { // warm: browner where the light catches it
+function material(color, warm, tufts = 0, even = false) { // warm: browner where the light catches it
   const m = new T.MeshStandardMaterial({ color, roughness: warm ? 0.95 : 0.8, side: T.DoubleSide, envMapIntensity: warm ? 0.1 : tufts ? 0.12 : 0.3, alphaToCoverage: !warm });
   m.onBeforeCompile = (s) => {
     s.uniforms.fuzz = { value: noise() }; s.uniforms.tufts = { value: tufts };
@@ -48,8 +48,9 @@ function material(color, warm, tufts = 0) { // warm: browner where the light cat
       else { float along = -1.0 - vS.x, e = 1.0 - abs(vS.z * 2.0 - 1.0), g = texture2D(fuzz, vec2(vS.z * 0.16 + vS.y, along * 0.35 + vS.y)).g;
         if (e * 1.5 + g * 0.9 - 0.45 < along * along * 0.95) discard; shade = (0.42 + 0.75 * min(1.0, along * 1.6)) * (0.55 + 0.85 * g); }
       ${warm ? 'if (vS.x < 0.0) shade = pow(shade, 1.6) * 1.7; diffuseColor.rgb *= vec3(1.1, 0.94, 0.76);' : ''} diffuseColor.rgb *= shade * lit;`);
+    if (even) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); // long locks: both sides catch the light alike
   };
-  m.customProgramCacheKey = () => (warm ? 'hair-warm' : tufts ? 'hair-combed' : 'hair');
+  m.customProgramCacheKey = () => (warm ? 'hair-warm' : even ? 'hair-long' : tufts ? 'hair-combed' : 'hair');
   return m;
 }
 
@@ -117,7 +118,7 @@ export function makeHair(style, scalp, color, { seed = 1, near = true, scale = 1
         const across = S.curl ? [0, 1, 2].map((k) => (dir[k] * 0.75 + sd[k] * 0.35 * cos(an) + nn[k] * 0.35 * sin(an))) : sd, al = hypot(...across) || 1;
         const l = hypot(cx, cyy, cz) || 1, nr = [0, 1, 2].map((k) => (S.curl ? (sd[k] * cos(an) + nn[k] * sin(an)) * 0.6 + nn[k] * 0.5 : nn[k] * 0.35) + [cx, cyy, cz][k] / l * 0.65), nl = hypot(...nr) || 1;
         const v = (s) => push(x[0] + (across[0] / al) * wd * s, x[1] + (across[1] / al) * wd * s, x[2] + (across[2] / al) * wd * s, nr[0] / nl, nr[1] / nl, nr[2] / nl, -1.0001 - t, ru, s + 0.5, tone);
-        if (S.curl && !S.sweep && j > 1 && o[2] - zc > 0.045 * scale && x[1] < o[1] - (0.006 + 0.012 * ru) * scale) break; // no lone hairs down the forehead
+        if (S.curl && (!S.sweep || S.comb === 2) && j > 1 && o[2] - zc > 0.045 * scale && x[1] < o[1] - (0.006 + 0.012 * ru) * scale) break; // no lone hairs down the forehead
         const le = v(-0.5), ri = v(0.5); if (j) I.push(pl, pr, le, pr, ri, le); pl = le; pr = ri;
         // bend: gravity, and hug the head
         const heavy = S.comb === 2 ? 0.5 : S.curl ? 0.16 : 0.1; dir[1] -= heavy * (0.4 + t);
@@ -166,6 +167,6 @@ export function makeHair(style, scalp, color, { seed = 1, near = true, scale = 1
 
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('strand', new T.Float32BufferAttribute(U, 4)); g.setIndex(I);
-  const mesh = new T.Mesh(g, material(color, S.warm, S.tufts)); mesh.frustumCulled = false;
+  const mesh = new T.Mesh(g, material(color, S.warm, S.tufts, S.comb === 2 && !!S.curl)); mesh.frustumCulled = false;
   return mesh;
 }

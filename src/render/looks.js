@@ -43,6 +43,7 @@ export const STYLES = {
   dreads: { curl: { layers: 5, top: 0.009, side: 0.005, ropes: 120, len: [0.13, 0.07], wide: 0.0046 } },
   locs: { curl: { layers: 5, top: 0.009, side: 0.005, ropes: 120, back: 1, len: [0.17, 0.12], wide: 0.0044 } },
   braids: { curl: { layers: 8, top: 0.0085, side: 0.007, rows: 1 } },
+  flow: { curl: { ...FUR, layers: 20, top: 0.03, side: 0.014, fine: 1.5, tufts: 0.85, sweep: (x, u, z) => [x * 0.9, -1.6 * (1 - u), -0.9 * u - 0.5 * (1 - u)], locks: 1300, seg: 16, len: [0.15, 0.1], comb: 2, curl: 0.006, turns: 1.3, wide: 0.012, bright: 1.05 }, fuzz: [2, 7] }, // down to the neck
   bigcurls: { curl: { layers: 9, top: 0.045, side: 0.06, locks: 1500, seg: 24, len: [0.13, 0.21], curl: 0.012, turns: 2.6, wide: 0.009, bright: 1.5 } },
 };
 
@@ -92,7 +93,7 @@ export function makeLook(look, scalp, face, { near, seed }) {
   const S = { ...STYLES[look.style], ...look.cut }, out = [];
   if (S.curl && look.cut) S.curl = { ...S.curl, top: S.curl.top * (look.cut.top ?? 1), side: S.curl.side * (look.cut.side ?? 1) }; // cut: his own version of the style
   if (S.shape) out.push(shapedHair(S, scalp, look.hair, 1));
-  if (S.fuzz && near && !S.curl) out.push(makeHair({ layers: 5, side: S.fuzz[0] / 1000, top: S.fuzz[1] / 1000, dense: 1 }, scalp, look.hair, { seed, near }));
+  if (S.fuzz && !S.curl) out.push(makeHair({ layers: 5, side: S.fuzz[0] / 1000, top: (S.fuzz[1] + (near ? 0 : 4)) / 1000, dense: 1 }, scalp, look.hair, { seed, near }));
   if (S.curl) out.push(makeHair({ dense: 1, puff: 1, ...S.curl }, scalp, look.hair, { seed, near }));
   if (S.locks && (near || S.locks.bun)) out.push(makeHair({ layers: 0, side: 0.004, top: 0.006, dense: 1, ...S.locks }, scalp, look.hair, { seed, near }));
   if (look.band && face) { // a headband, laid round the head just above the forehead

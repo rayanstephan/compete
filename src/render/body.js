@@ -92,7 +92,32 @@ function geometry(level, look, mix) {
   }
   const g = new T.BufferGeometry(), s = shared.get(level); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3));
   for (const k of ['uv', 'skinIndex', 'skinWeight']) g.setAttribute(k, s[k]); g.setIndex(s.index);
-  return g;
+  return look.style === 'bald' ? roundSkull(roundSkull(g, L.point)) : g;
+}
+
+// The skull is made of large flat pieces, which hair hides. On a bald head they are split and rounded.
+function roundSkull(g, point = g.point) {
+  const names = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'], A = names.map((k) => Array.from(g.attributes[k].array)), size = names.map((k) => g.attributes[k].itemSize), old = g.index.array, idx = [], P = A[0], N = A[1], made = new Map(), pt = Array.from(point), points = new Map();
+  let top = -9, next = 0; for (let i = 1; i < P.length; i += 3) top = Math.max(top, P[i]); for (const q of pt) next = Math.max(next, q + 1);
+  const middle = (a, b) => { // the point half way along an edge, moved out to where a round surface would be; null for short edges and below the skull
+    const key = a < b ? a * 1e6 + b : b * 1e6 + a; if (made.has(key)) return made.get(key);
+    const i = a * 3, j = b * 3, d = [0, 1, 2].map((k) => P[j + k] - P[i + k]); let id = null;
+    if (Math.min(P[i + 1], P[j + 1]) > top - 0.15 && Math.hypot(...d) > 0.007) {
+      const wa = d[0] * N[i] + d[1] * N[i + 1] + d[2] * N[i + 2], wb = -(d[0] * N[j] + d[1] * N[j + 1] + d[2] * N[j + 2]), n = [0, 1, 2].map((k) => N[i + k] + N[j + k]), l = Math.hypot(...n) || 1;
+      id = P.length / 3; for (let k = 0; k < 3; k++) { P.push((P[i + k] + P[j + k]) / 2 - (wa * N[i + k] + wb * N[j + k]) / 8); N.push(n[k] / l); }
+      for (let k = 0; k < 2; k++) A[2].push((A[2][a * 2 + k] + A[2][b * 2 + k]) / 2); for (const m of [3, 4]) for (let k = 0; k < 4; k++) A[m].push(A[m][a * 4 + k]);
+      const q = Math.min(pt[a], pt[b]) * 1e6 + Math.max(pt[a], pt[b]); if (!points.has(q)) points.set(q, next++); pt.push(points.get(q));
+    }
+    made.set(key, id); return id;
+  };
+  for (let t = 0; t < old.length; t += 3) {
+    let v = [old[t], old[t + 1], old[t + 2]], m = [middle(v[0], v[1]), middle(v[1], v[2]), middle(v[2], v[0])]; const cut = m.filter((q) => q !== null).length;
+    if (!cut) { idx.push(...v); continue; }
+    if (cut === 3) { idx.push(v[0], m[0], m[2], m[0], v[1], m[1], m[2], m[1], v[2], m[0], m[1], m[2]); continue; }
+    while (m[0] === null || (cut === 2 && m[2] !== null)) { v = [v[1], v[2], v[0]]; m = [m[1], m[2], m[0]]; }
+    if (cut === 1) idx.push(v[0], m[0], v[2], m[0], v[1], v[2]); else idx.push(m[0], v[1], m[1], v[0], m[0], m[1], v[0], m[1], v[2]);
+  }
+  const r = new T.BufferGeometry(); names.forEach((k, i) => r.setAttribute(k, new T.BufferAttribute(new g.attributes[k].array.constructor(A[i]), size[i], g.attributes[k].normalized))); r.setIndex(idx); r.point = pt; return r;
 }
 
 // info: a player from data/teams.js. detail: texture size; 1024 and up also uses the close-up model.
@@ -118,7 +143,7 @@ export function makePlayerMesh(info, kit, { keeper = false, detail = 512, shadow
   let worn, gone = false;
   const level = (i) => {
     mesh.geometry = geo[i] ??= geometry(i, look, mix);
-    if (hair[i] === undefined && look.style !== 'bald') {
+    if (hair[i] === undefined) {
       const S = look.young ? D.own : D.scalp, p = shape(S, look, mix, -1), nor = smoothNormals(p, S.index), o = R.at.head; for (let k = 0; k < p.length; k += 3) { p[k] -= o.x; p[k + 1] -= o.y; p[k + 2] -= o.z; }
       const scalp = { pos: p, nor, grow: Array.from(S.grow, (v) => v / 255), index: S.index }, seed = 1 + hash(info.id ?? info.name, 5) * 1e6, near = i === 0; let list;
       if (look.young || OWN.includes(look.style)) list = [makeHair(look.style, scalp, look.hair, { seed, near, scale: HEAD_SIZE[who] })];

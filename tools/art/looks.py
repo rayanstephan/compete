@@ -10,8 +10,8 @@ NAMES = json.loads((lambda b: b[4:4 + int.from_bytes(b[:4], 'little')])((REPO / 
 SKINS = ['#e6ae98', '#d99f86', '#c98f72', '#b57f61', '#946b54', '#745343', '#62483c', '#4d382f']  # as it should look on the pitch, lightest to darkest
 rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float); hexa = lambda c: '#' + ''.join(f'{int(round(min(255, max(0, v)))):02x}' for v in c)
 def tone(t): t = min(8, max(1, t)) - 1; i = min(6, int(t)); return rgb(SKINS[i]) * (1 - t + i) + rgb(SKINS[i + 1]) * (t - i)
-# by-eye.json: one code per player, read off his photo: hair style, skin tone 1 to 8, hair colour, beard 0 to 7, and h for a headband
-STYLE = dict(b='bald', z='buzz', c='crop', f='fade', u='curls', a='afro', s='short', q='quiff', p='spiky', w='wavy', r='fringe', l='swept', t='tied', m='messy', g='ringlets', n='braids', d='locs', j='dreads')
+# by-eye.json: one code per player, read off his photo: hair style, skin tone 1 to 8, hair colour, beard 0 to 7, and h for a black headband or H for a white one
+STYLE = dict(b='bald', z='buzz', c='crop', f='fade', u='curls', a='afro', s='short', q='quiff', p='spiky', w='wavy', r='fringe', l='swept', t='tied', m='messy', g='ringlets', n='braids', d='locs', j='dreads', o='flow')
 COLOUR = dict(k='#16110f', d='#2b1d16', b='#4a3222', l='#7a5838', y='#b8935c', g='#8a4a26', s='#c9c2b4')
 BEARD = [[0, 0, 0, 0], [.18, .2, .12, 0], [.4, .45, .38, 0], [.45, .75, .05, 0], [.7, .8, .08, 1.5], [.65, .75, .62, 1.5], [.85, 1, .9, 4.5], [.75, .08, .04, 0]]
 
@@ -23,7 +23,7 @@ def eye(c, r, fit):
     o = {'style': STYLE[c[0]], 'hair': hexa(hair), 'tone': t, 'beard': BEARD[int(c[3])]}
     if c[2] in 'sy' and t > 4: o['brow'] = '#1a120e'
     if c[2] == 's' and t > 4: o['beardHair'] = '#1a120e'
-    if c[4:] == 'h': o['band'] = '#17181c'
+    if c[4:]: o['band'] = {'h': '#17181c', 'H': '#ece3cf'}[c[4:]]
     return o
 
 
