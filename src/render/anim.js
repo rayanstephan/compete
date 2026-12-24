@@ -1,7 +1,8 @@
-// Poses a body from what the match says a player is doing. Running comes from gait.js; kicks, dives and
-// tackles are made here from joint angles. Angles in radians: for a leg or arm, negative x swings it
+// Poses a body from what the match says a player is doing. Standing, running and kicking come from recordings of
+// real people (motion.js). Dives, tackles, slides and tricks are made here from joint angles, on top of gait.js. Angles in radians: for a leg or arm, negative x swings it
 // forward; positive x bends a knee, negative x bends an elbow; positive z leans or lifts to their left.
 import { gait, bend } from './gait.js';
+import { Mover, Blend, Feet, LEGS, steer, level, qmul } from './motion.js';
 const { sin, cos, max, min, abs, PI } = Math;
 const clamp = (v, a, b) => min(b, max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -12,7 +13,8 @@ const v3 = (p, s) => ss(1.5, 5, s.speed) * p; // only a running shot lifts off t
 const FLOOR = /^(dive|slide|down|overhead|flung)$/; // movements that leave the feet
 const JOINTS = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'clavR', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR'];
 
-export class Animator {
+// Movements made by hand, joint by joint.
+class Poser {
   constructor(mesh, seed = 0) {
     this.m = mesh; this.seed = seed; this.t = seed * 10; this.g = { phase: seed % 1, dir: 0, push: 0 };
     this.cur = {}; this.want = {}; this.gap = {}; // gap: what is left of the jump from the last movement to this one
@@ -23,7 +25,7 @@ export class Animator {
   }
 
   // s: { speed, forward, side, lean, act, holding, stamina, lookAt, idle } all in the player's own frame
-  update(dt, s) {
+  update(dt, s, again = false) { // again: the same movement started over
     this.t += dt;
     const W = this.want, size = this.m.size;
     for (const j of JOINTS) { W[j][0] = W[j][1] = W[j][2] = 0; }
@@ -41,12 +43,11 @@ export class Animator {
     if (s.lookAt != null) { const a = clamp(s.lookAt, -1.1, 1.1); this.look = lerp(this.look, a, min(1, dt * 6)); W.head[1] += this.look * 0.5; W.neck[1] += this.look * 0.3; W.chest[1] += this.look * 0.12; }
 
     // Changing movement: start from the pose we are in and let the difference fade.
-    const doing = (s.act?.type ?? (s.holding ? 'hold' : 'run')) + (s.act?.kind ?? ''), fresh = doing !== this.doing; if (fresh) this.free = 0; this.doing = doing;
+    const doing = (s.act?.type ?? (s.holding ? 'hold' : 'run')) + (s.act?.kind ?? ''), fresh = doing !== this.doing || again; if (fresh) this.free = 0; this.doing = doing;
     const keep = Math.exp(-dt * snap);
     for (const j of JOINTS) {
-      const c = this.cur[j], w = W[j], g = this.gap[j], b = this.m.bones[j];
+      const c = this.cur[j], w = W[j], g = this.gap[j];
       for (let i = 0; i < 3; i++) { if (fresh && this.high !== null) g[i] = c[i] - w[i]; g[i] *= keep; if (abs(g[i]) < 1e-4) g[i] = 0; c[i] = w[i] + g[i]; }
-      b.rotation.set(c[0], c[1], c[2]);
     }
     for (let i = 0; i < 3; i++) this.off[i] += (this.wantOff[i] - this.off[i]) * (1 - keep);
     const want = s.act ? this.plan ?? this.ground(s) : hip; if (fresh && this.high !== null) this.sink = this.high - want; this.sink = (this.sink ?? 0) * keep;
@@ -56,7 +57,7 @@ export class Animator {
     const floor = s.act && FLOOR.test(s.act.type); let lift = 0;
     if (floor) lift = max(0, max(this.depth('L'), this.depth('R')) - this.high - this.off[1]);
     else if (s.act) for (const S of ['L', 'R']) this.clear(S, this.high + max(0, this.off[1]));
-    this.m.bones.hips.position.set(this.off[0], this.high + this.dims.drop + this.off[1] + lift, this.off[2]);
+    this.at = [this.off[0], this.high + this.dims.drop + this.off[1] + lift, this.off[2]];
   }
 
   // The standing foot of a kick or tackle: it comes down beside the ball and stays on that spot while the
@@ -82,9 +83,8 @@ export class Animator {
 
   // Fold a swinging leg just enough that its boot skims the grass and never cuts into it.
   clear(S, room) {
-    const c = this.cur; let turned = false;
-    for (let i = 0; i < 14; i++) { const over = this.depth(S) - room - 0.006; if (over <= 0) break; turned = true; const q = clamp(over * 2.2, 0.01, 0.12); c['shin' + S][0] += q * 1.5; c['leg' + S][0] -= q * 0.75; c['foot' + S][0] -= q * 0.6; }
-    if (turned) for (const j of ['leg', 'shin', 'foot']) { const v = c[j + S]; this.m.bones[j + S].rotation.set(v[0], v[1], v[2]); }
+    const c = this.cur;
+    for (let i = 0; i < 14; i++) { const over = this.depth(S) - room - 0.006; if (over <= 0) break; const q = clamp(over * 2.2, 0.01, 0.12); c['shin' + S][0] += q * 1.5; c['leg' + S][0] -= q * 0.75; c['foot' + S][0] -= q * 0.6; }
   }
 
   // Put the lower foot on the grass, whatever the legs are doing.
@@ -157,7 +157,7 @@ export class Animator {
       case 'down': {
         const deep = a.fall ? 1 : 0.35, k = key(t, [[0, 0], [0.2, 1], [a.dur * 0.6, 1], [a.dur, 0]]) * deep;
         W.hips[0] = 1.35 * k; W.spine[0] = 0.12; W.head[0] = -0.5 * k; this.wantOff[1] = -0.78 * k; this.wantOff[2] = 0.15 * k;
-        set('armL', -1.9 * k, 0, 0.45); set('armR', -1.9 * k, 0, -0.45); W.foreL[0] = W.foreR[0] = -0.7;
+        set('armL', -2.35 * k, 0, 0.5); set('armR', -2.35 * k, 0, -0.5); W.foreL[0] = W.foreR[0] = -0.7 + 0.3 * k;
         set('legL', -0.15, 0, 0.12); set('legR', 0.12, 0, -0.12); W.shinL[0] = 0.5; W.shinR[0] = 0.9;
         return 20;
       }
@@ -215,7 +215,7 @@ export class Animator {
         const k = key(t, [[0, 0.3], [0.1, 1], [0.24, 0.4], [a.dur, 0]]);
         this.wantOff[1] = 0.32 * sin(clamp(t / a.dur + 0.12, 0, 1) * PI);
         W.spine[0] = key(t, [[0, -0.35], [0.1, 0.4], [0.3, 0.1]]); W.neck[0] = W.head[0] = key(t, [[0, -0.3], [0.1, 0.4], [0.3, 0]]);
-        set('armL', 0.35, 0, 0.9 * k + 0.2); set('armR', 0.35, 0, -0.9 * k - 0.2); W.shinL[0] = W.shinR[0] = 0.85 * k;
+        set('armL', 0.35, 0, 0.9 * k + 0.2); set('armR', 0.35, 0, -0.9 * k - 0.2); { const f = key(t, [[0, 0.4], [0.1, 1], [a.dur, 0.25]]); set('legL', 0.22 * f, 0, 0.08); set('legR', -0.3 * f, 0, -0.08); W.shinL[0] = 1.0 * f; W.shinR[0] = 0.75 * f; W.footL[0] = W.footR[0] = 0.45 * f; }
         return 28;
       }
       case 'throw': {
@@ -225,13 +225,60 @@ export class Animator {
       }
       case 'ready': { set('armL', -2.75, 0, 0.0); set('armR', -2.75, 0, 0.0); W.foreL[0] = W.foreR[0] = -0.75; return 12; }
       case 'celebrate': {
-        const k = ss(0, 0.35, t), jump = t > 2 ? max(0, sin((t - 2) * 6.5)) : 0, spread = t < 2 ? 1 : 0;
+        const k = ss(0, 0.35, t), jump = t > 2 ? max(0, sin((t - 2) * 6.5)) : 0, up = ss(1.85, 2.2, t);
         // Arms out like a plane on the run, then leaping with fists up.
-        for (const [Q, zz] of [['L', 1], ['R', -1]]) { set('arm' + Q, spread ? -0.1 : -2.5, 0, zz * (spread ? 1.45 : 0.35) * k); W['fore' + Q][0] = spread ? -0.12 : -0.5 - jump * 0.3; }
+        for (const [Q, zz] of [['L', 1], ['R', -1]]) { set('arm' + Q, lerp(-0.1, -2.5, up), 0, zz * lerp(1.45, 0.35, up) * k); W['fore' + Q][0] = lerp(-0.12, -0.5 - jump * 0.3, up); }
         W.head[0] = -0.3; W.spine[0] = -0.06; this.wantOff[1] = jump * 0.36;
         if (jump > 0) W.shinL[0] = W.shinR[0] = 0.75 * jump;
         return 14;
       }
     }
+  }
+}
+
+// Which joints a hand-made movement takes over; the rest keep moving as recorded. No list: all of them.
+const ARMS = ['clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR'];
+const PARTS = { hold: ARMS, ready: ARMS, throw: [...ARMS, 'spine', 'chest'], celebrate: ARMS, smash: [...ARMS, 'spine', 'chest', 'head'] };
+const ORDER = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR'];
+const euler = (o, k, [x, y, z]) => { const a = cos(x / 2), b = cos(y / 2), c = cos(z / 2), d = sin(x / 2), e = sin(y / 2), f = sin(z / 2); o[k] = d * b * c + a * e * f; o[k + 1] = a * e * c - d * b * f; o[k + 2] = a * b * f + d * e * c; o[k + 3] = a * b * c - d * e * f; };
+
+export class Animator {
+  constructor(mesh, seed = 0) {
+    this.m = mesh; const half = mesh.bones.legL.position.x, d = { ...mesh.dims, half }; this.leg = (d.thigh + d.shin) / LEGS.leg;
+    this.hand = new Poser(mesh, seed); this.move = new Mover(seed % 1); this.blend = new Blend(); this.feet = new Feet(d); this.q = new Float32Array(76); this.h = [0, 0, 0]; this.look = 0; this.yaw = null; this.src = ''; this.tmp = new Float32Array(4); this.lean = this.wide = 0;
+  }
+
+  // s: { speed, forward, side, lean, act, holding, stamina, lookAt, idle, left, diveSide } all in the player's own frame
+  update(dt, s) {
+    const size = this.m.size, u = size * this.leg, yaw = this.m.group.rotation.y, d = yaw - (this.yaw ?? yaw), w = dt > 0 ? clamp((d - 2 * PI * Math.round(d / (2 * PI))) / dt, -14, 14) : 0; this.yaw = yaw;
+    const type = s.act?.type, kick = type === 'shot' || type === 'pass' || type === 'clear', part = s.act ? PARTS[type] : s.holding ? PARTS.hold : null, full = s.act && !part && !kick, M = this.move, q = this.q, h = this.h, tmp = this.tmp;
+    this.feet.move(dt, s.side / size, s.forward / size, w);
+    M.update(dt, s.side / u, s.forward / u, w, { stand: !!s.idle, kick: kick ? s.act : null, left: !!s.left });
+    let jump = M.jumped, half = kick ? 0.05 : 0.085; q.set(M.q); h[0] = M.o[0] * this.leg; h[1] = M.o[1] * this.leg; h[2] = M.o[2] * this.leg;
+    const src = full || part ? type ?? 'hold' : 'real', again = s.act && type === this.last && s.act.t < this.when - 0.08; // online, the time may step back a little
+    this.last = type; this.when = s.act?.t ?? 0;
+    if (src !== this.src || again) { jump = true; half = full ? 0.065 : 0.09; if (full || part) this.hand.high = null; }
+    if (full || part) {
+      this.hand.update(dt, { ...s, lookAt: full ? s.lookAt : null }, again); const c = this.hand.cur;
+      for (const j of part ?? ORDER) euler(q, ORDER.indexOf(j) * 4, c[j]);
+      if (full) for (let i = 0; i < 3; i++) h[i] = this.hand.at[i]; else if (type === 'celebrate') { h[1] += this.hand.off[1]; if (this.hand.off[1] > 0.01) for (const j of ['shinL', 'shinR']) euler(q, ORDER.indexOf(j) * 4, c[j]); }
+    } else this.look = this.hand.look;
+    this.src = src;
+    if (!full) {
+      steer(q, h, M.steer); level(q, kick ? 0.25 : 0.75);
+      // Standing about: boots as wide as the hips.
+      this.wide += ((s.speed < 0.5 && !kick ? 0.055 : 0) - this.wide) * min(1, dt * 5); if (this.wide > 0.002) for (const [S, g] of [['L', 1], ['R', -1]]) for (const [j, k] of [['leg', g], ['foot', -g]]) { const i = ORDER.indexOf(j + S) * 4; euler(tmp, 0, [0, 0, k * this.wide]); qmul(q, i, tmp, 0, q, i); }
+      // A pass swings less than a shot. Quicker than any recording: lean in a little more.
+      if (type === 'pass') { const S = s.left ? 'L' : 'R', a = 0.3 * ss(s.act.hit * 0.5, s.act.hit + 0.08, s.act.t); for (const j of ['leg' + S, 'spine', 'chest']) { const k = ORDER.indexOf(j) * 4; q[k] *= 1 - a; q[k + 1] *= 1 - a; q[k + 2] *= 1 - a; const l = Math.hypot(q[k], q[k + 1], q[k + 2], q[k + 3]); for (let i = 0; i < 4; i++) q[k + i] /= l; } }
+      const fast = ss(5, 8, s.speed / size) * 0.07 * (s.forward >= 0 ? 1 : 0); this.lean += (clamp(s.lean ?? 0, -1, 1) * 0.07 * ss(2, 5, s.speed) - this.lean) * min(1, dt * 7);
+      if (fast || this.lean) { euler(tmp, 0, [fast, 0, this.lean]); qmul(q, 0, tmp, 0, q, 0); }
+      if (s.lookAt != null) { const a = clamp(s.lookAt, -1.1, 1.1); this.look = lerp(this.look, a, min(1, dt * 6)); for (const [j, k] of [['head', 0.45], ['neck', 0.3], ['chest', 0.1]]) { const i = ORDER.indexOf(j) * 4; euler(tmp, 0, [0, this.look * k, 0]); qmul(q, i, tmp, 0, q, i); } }
+      this.hand.look = this.look;
+    }
+    this.blend.apply(dt, q, h, jump, half);
+    if (!full) { const v = s.speed || 1, air = type === 'celebrate' && this.hand.off[1] > 0.01; this.feet.fix(dt, q, h, air ? 0 : M.down, M.stride, s.speed > 0.3 ? s.side / v : 0, s.speed > 0.3 ? s.forward / v : 1, s.speed < 0.6); }
+    else this.feet.s.L.on = this.feet.s.R.on = false;
+    ORDER.forEach((j, i) => this.m.bones[j].quaternion.set(q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3]));
+    this.m.bones.hips.position.set(h[0], h[1], h[2]);
   }
 }

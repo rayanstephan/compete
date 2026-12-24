@@ -38,7 +38,7 @@ The match moves in fixed steps of 1/60 s: `step(match, [input, ...])`. The same 
 ### The choosing screens, photos and music
 
 - `ui/pick.js` and `css/pick.css` are the match-up, clubs and players screens. `ui/kit.js` dresses any part of a screen in a club's shirt colours and stripes.
-- Player photos are real, free to publish, and used only on those screens: see `tools/photos/README.md` before adding one. `ui/portraits.js` draws everyone else, and always Peter, from the game's own bodies.
+- Player photos are real, free to publish, and used only on those screens: see `tools/photos/README.md` before adding one. `ui/portraits.js` draws everyone else from the game's own bodies.
 - The menu music is made by `python3 tools/make-music.py` and played by `audio/music.js`, apart from the match sounds.
 
 ### Change a name, number, kit or badge
@@ -47,4 +47,4 @@ Edit the team in `data/leagues/<league>.json`. For a badge, add `"badge": "badge
 
 ## Credits
 
-Sounds and voice: see `data/sounds/CREDITS.md`. Squads and most kit colours: Wikipedia contributors, CC BY-SA 4.0 (see `data/LICENSE.md`). 3D: three.js, MIT. Bodies and skin: made from MakeHuman data, CC0. Sky photo: Poly Haven, CC0. Player photos: Wikimedia Commons, each under the licence in `data/photos/` (see `photos/LICENSE.md`). Lettering: Sofia Sans, SIL Open Font Licence (`fonts/OFL.txt`). Not connected to any club, league or player.
+Sounds and voice: see `data/sounds/CREDITS.md`. Squads and most kit colours: Wikipedia contributors, CC BY-SA 4.0 (see `data/LICENSE.md`). 3D: three.js, MIT. Bodies and skin: made from MakeHuman data, CC0. Sky photo: Poly Haven, CC0. Movement: the data used in this project was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. Player photos: Wikimedia Commons, each under the licence in `data/photos/` (see `photos/LICENSE.md`). Lettering: Sofia Sans, SIL Open Font Licence (`fonts/OFL.txt`). Not connected to any club, league or player.

@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>Run check</title><style>body{margin:0;background:#445}</style>
+<script type="module">
+// Development page: one player moving through a list of tasks, filmed as a strip or frame by frame.
+// ?path=run|stop|turn|side|kick|walk|sprint  &strip=16  &from=0 &to=3 &child=1.  window.at(t) draws one moment.
+import * as T from '../../vendor/three.js';
+import { makePlayerMesh } from '../../src/render/body.js';
+import { Animator } from '../../src/render/anim.js';
+import { makeSky } from '../../src/render/stadium.js';
+import { loadTeam } from '../../src/data/teams.js';
+import { DEFAULT_STAR, starPlayer } from '../../src/data/peter.js';
+const q = new URLSearchParams(location.search), path = q.get('path') ?? 'run', from = +(q.get('from') ?? 0), to = +(q.get('to') ?? 3), n = +(q.get('strip') ?? 16), cols = +(q.get('cols') ?? 8);
+const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = T.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.autoClear = false; document.body.append(r.domElement);
+const s = new T.Scene(); s.background = new T.Color('#5d7486'); s.environment = makeSky(r).map; s.environmentIntensity = 0.7;
+const k = new T.DirectionalLight('#fff4e0', 2.6); k.position.set(3, 8, 6); k.castShadow = true; s.add(k, k.target, new T.HemisphereLight('#dfeaff', '#4a5a3a', 0.9));
+const grid = new T.GridHelper(80, 80, '#9fd08a', '#6fa05e'); grid.position.y = 0.002; const f = new T.Mesh(new T.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#4c7f3a' })); f.receiveShadow = true; s.add(f, grid);
+const team = await loadTeam('la-liga', 'barcelona'), p = q.has('child') ? starPlayer(DEFAULT_STAR) : team.squad.find((x) => x.n === 10), m = makePlayerMesh(p, team.kits.home, { detail: 512 }); s.add(m.group);
+// Wanted speed (m/s) and heading at each time; the body follows with the match's own limits.
+const PLAN = {
+  run: () => [+(q.get('v') ?? 5.2), 0], sprint: (t) => [t < 0.4 ? 0 : 8.1, 0], walk: () => [1.5, 0], stand: () => [0, 0], stop: (t) => [t < 1.6 ? 6 : 0, 0], turn: (t) => [5.2, t < 1.4 ? 0 : 2.6], cut: (t) => [5.5, t < 1.4 ? 0 : 1.4], curve: (t) => [5, t * 1.2],
+  side: () => [2.6, 0, Math.PI / 2], back: () => [2.6, 0, Math.PI], start: (t) => [t < 0.8 ? 0 : 5.5, 0], kick: () => [4.5, 0], standkick: () => [0.4, 0], mix: (t) => [t < 0.8 ? 0 : t < 2.4 ? 5.4 : t < 3.4 ? 0 : t < 5 ? 5.4 : t < 6.6 ? 7.8 : 1.4, t < 3.4 ? 0 : t < 5.8 ? 2.2 : 3.6],
+}[path];
+const a = new Animator(m, +(q.get('seed') ?? 0.3)), st = { t: 0, x: 0, z: 0, vx: 0, vz: 0, face: 0, act: null }, H = 1 / 60, wrap = (x) => x - 2 * Math.PI * Math.round(x / (2 * Math.PI)), slip = [];
+{ const [v, h, o = 0] = PLAN(0); st.vx = Math.sin(h) * v; st.vz = Math.cos(h) * v; st.face = h + o; }
+function step() {
+  const [v, h, o = 0] = PLAN(st.t), wx = Math.sin(h) * v, wz = Math.cos(h) * v, dx = wx - st.vx, dz = wz - st.vz, l = Math.hypot(dx, dz), lim = (v < Math.hypot(st.vx, st.vz) - 0.2 ? 10.5 : 9) * H, c = l > lim ? lim / l : 1; st.vx += dx * c; st.vz += dz * c; st.x += st.vx * H; st.z += st.vz * H; st.face += Math.max(-9 * H, Math.min(9 * H, wrap(h + o - st.face)));
+  if (/kick/.test(path) && st.t > 1.2 && !st.act && !st.done) st.act = { type: q.get('act') ?? 'shot', t: 0, hit: 0.13, dur: (q.get('act') === 'pass' ? 0.33 : 0.55), power: 0.8 }; if (st.act) { st.act.t += H; if (st.act.t > st.act.dur) { st.act = null; st.done = true; } }
+  m.group.position.set(st.x, 0, st.z); m.group.rotation.y = st.face; const sn = Math.sin(st.face), cs = Math.cos(st.face); a.update(H, { speed: Math.hypot(st.vx, st.vz), forward: st.vx * sn + st.vz * cs, side: st.vx * cs - st.vz * sn, lean: 0, act: st.act, left: false, idle: path === 'stand' }); st.t += H;
+  m.group.updateMatrixWorld(true); const e = m.bones; const w = {}; for (const S of ['L', 'R']) { const v3 = new T.Vector3(0, -0.09, 0.11).applyMatrix4(e['foot' + S].matrixWorld); w[S] = v3; } if (st.w) for (const S of ['L', 'R']) if (w[S].y < 0.03) slip.push(Math.hypot(w[S].x - st.w[S].x, w[S].z - st.w[S].z) / H); st.w = w;
+}
+const cam = new T.PerspectiveCamera(16, 1, 0.1, 200), ang = +(q.get('cam') ?? 1.57), W = innerWidth, Hh = innerHeight;
+const shoot = (x, y, w, h) => { cam.aspect = w / h; cam.updateProjectionMatrix(); const g = m.group.position, D = +(q.get('d') ?? 8.5); cam.position.set(g.x + Math.sin(ang) * D, 1.7, g.z + Math.cos(ang) * D); cam.lookAt(g.x, 0.92, g.z); k.position.set(g.x + 3, 8, g.z + 6); k.target.position.copy(g); r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); r.setScissorTest(true); r.clear(); r.render(s, cam); };
+window.at = (t) => { while (st.t < t) step(); shoot(0, 0, W, Hh); }; window.slip = slip; window.info = () => { const M = a.move, F = a.feet; return JSON.stringify({ t: st.t.toFixed(2), f: M.f.toFixed(1), mir: M.mir, o: Array.from(M.o).map((x) => +x.toFixed(2)), miss: +(M.miss ?? 0).toFixed(2), sh: F.sh.map((x) => +x.toFixed(2)), L: F.s.L, R: F.s.R, down: M.down, rate: +M.rate.toFixed(2), stride: +M.stride.toFixed(2) }); };
+if (!q.has('film')) { const rows = Math.ceil(n / cols), cw = W / cols, ch = Hh / rows; for (let i = 0; i < n; i++) { const t = from + ((to - from) * i) / (n - 1); while (st.t < t) step(); shoot((i % cols) * cw, Hh - (Math.floor(i / cols) + 1) * ch, cw, ch); } slip.sort((x, y) => x - y); console.log(path, 'foot slip while down, m/s: half', slip[slip.length >> 1]?.toFixed(2), 'most', slip[Math.floor(slip.length * 0.9)]?.toFixed(2)); }
+document.title = 'ready';
+</script>
