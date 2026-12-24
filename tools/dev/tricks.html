@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>Tricks check</title><style>body{margin:0;background:#223;color:#fff;font:15px system-ui}pre{margin:10px}</style><pre id="out"></pre>
+<script type="module">
+// Development page: how well the ball meets the body in the title page's tricks (src/render/tricks.js).
+// gap: from the ball's surface to the nearest point of the body, in centimetres. Below zero the ball sinks in.
+// First at each touch, then the closest it gets at any other time. ?height=1.6
+import { makePlayerMesh } from '../../src/render/body.js';
+import { Tricks, LENGTH } from '../../src/render/tricks.js';
+import { DEFAULT_STAR, starPlayer } from '../../src/data/peter.js';
+import { loadTeam } from '../../src/data/teams.js';
+import * as T from '../../vendor/three.js';
+const h = +(new URLSearchParams(location.search).get('height') ?? 1.6), kit = (await loadTeam('saudi-pro-league', 'al-nassr')).kits.home;
+const m = makePlayerMesh({ ...starPlayer(DEFAULT_STAR), height: h * 100 }, kit, { detail: 256 }), k = new Tricks(m), v = new T.Vector3(), n = m.mesh.geometry.attributes.position.count;
+m.closeUp(false);
+const gap = () => { m.group.updateMatrixWorld(true); m.mesh.skeleton.update(); let d = 9, low = 9; const c = k.ball.clone().multiplyScalar(m.size); for (let i = 0; i < n; i++) { m.mesh.getVertexPosition(i, v).applyMatrix4(m.mesh.matrixWorld); d = Math.min(d, v.distanceTo(c)); low = Math.min(low, v.y); } return [(d - 0.11) * 100, low * 100]; };
+const lines = ['touch   gap cm']; for (const t of [...k.meet.map((x) => x.t), 1.0, 1.4, 1.62]) { k.seek(t); lines.push(t.toFixed(2).padStart(6) + gap()[0].toFixed(1).padStart(7)); }
+lines.push('', 'on his back: lowest point, cm above the grass'); for (const t of [12.22, 12.4, 12.6, 12.77, 12.9, 13.05]) { k.seek(t); lines.push(t.toFixed(2).padStart(6) + gap()[1].toFixed(1).padStart(7)); }
+const sunk = [], soil = []; for (let t = 0; t < LENGTH; t += 1 / 30) { k.seek(t); const [g, low] = gap(); if (k.seen && g < -1.5) sunk.push(t.toFixed(2) + ' ' + g.toFixed(1)); if (low < -2.5) soil.push(t.toFixed(2) + ' ' + low.toFixed(1)); }
+document.getElementById('out').textContent = lines.join('\n') + '\n\nball inside the body by more than 1.5 cm: ' + (sunk.join(', ') || 'never') + '\nbody under the grass by more than 2.5 cm: ' + (soil.join(', ') || 'never'); document.title = 'ready';
+</script>
