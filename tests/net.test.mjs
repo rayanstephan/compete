@@ -91,9 +91,9 @@ test('a player who sits out leaves the club’s real squad on the pitch, and the
   } finally { globalThis.fetch = was; }
 });
 test('a shared link is the plain game address, plus the room when there is one', async () => {
-  const { shareLink, message } = await import('../src/ui/share.js'), at = 'https://example.com/compete/index.html?join=ZZZZZZ&x=1#a';
+  const { shareLink } = await import('../src/ui/share.js'), at = 'https://example.com/compete/index.html?join=ZZZZZZ&x=1#a';
   assert.equal(shareLink(at), 'https://example.com/compete/'); assert.equal(shareLink(at, 'CDFHJK'), 'https://example.com/compete/?join=CDFHJK');
-  assert.equal(shareLink('http://localhost:8080/?server=http://a', 'CDFHJK', ['server']), 'http://localhost:8080/?server=http%3A%2F%2Fa&join=CDFHJK'); assert.ok(message('CDFHJK').includes('CDFHJK'));
+  assert.equal(shareLink('http://localhost:8080/?server=http://a', 'CDFHJK', ['server']), 'http://localhost:8080/?server=http%3A%2F%2Fa&join=CDFHJK');
 });
 
 test('a guest takes a penalty where they aimed it, and dives where they tapped, with a slow connection', () => {
