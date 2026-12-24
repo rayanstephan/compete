@@ -2,7 +2,7 @@
 export { createMatch, step, clockMinute } from './match.js';
 export { aimed, requestSub, subsLeft } from './rules.js';
 export { saveMatch, loadMatch, setHumans } from './state.js';
-export { emptyInput, chargeTime, strengthOf } from './control.js';
+export { emptyInput, powerOf, strengthOf } from './control.js';
 export { FORMATS, DIFFICULTY, ARCADE, DT, BALL_R } from './constants.js';
 export { FORMATIONS } from './formations.js';
 export { aimedKick, pickReceiver, dirOf } from './kicks.js';

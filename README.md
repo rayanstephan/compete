@@ -2,7 +2,7 @@
 
 A free soccer game that runs in the browser: nothing to install, no account. Pick any of 126 clubs, put Peter on the wing and play the computer at 5, 7 or 11 a side, with fouls, cards, offside (11 a side) and substitutions. Or play arcade mode: three a side inside walls, with turbo, big tackles, overhead kicks and a ball that catches fire after three goals in a row. Or take turns at penalties or free kicks: you shoot, then you keep goal.
 
-- **Laptop:** arrows or WASD to run, Shift to sprint, J pass, K or Space shoot (hold for power), L through ball, I skill move. While holding Shoot, I curls it, L chips it and J fakes it.
+- **Laptop:** arrows or WASD to run, Shift to sprint, J pass, K or Space shoot, L through ball, I skill move. Hold any of them for more power and let go (`HOLD` in `sim/constants.js`). While holding Shoot, I curls it, L chips it and J fakes it.
 - **iPad and phone:** left thumb runs (push further to sprint), buttons on the right.
 
 ## Run it
