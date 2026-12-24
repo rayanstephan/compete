@@ -12,3 +12,16 @@
 @media (max-width: 620px) { .camhint { bottom: 200px; } }
 /* The pause menu has one more button now: two columns on a phone on its side, so all of them show */
 @media (max-height: 480px) { #menu.pause .panel { width: min(480px, 100%); display: grid; grid-template-columns: 1fr 1fr; } #menu.pause .panel > :is(h2, .big, .note, :last-child:nth-child(odd)) { grid-column: 1 / -1; } }
+
+/* Replay: the free camera's screen with a player along the bottom */
+#menu.replay.show { display: block; padding: 0; }
+.replay .campad { bottom: 0; } .replay.keys .stick, .replay.keys .lifts { display: none; }
+.replaytag { position: absolute; top: max(14px, env(safe-area-inset-top)); left: var(--pad); font: italic 900 30px/1 var(--narrow); color: var(--gold); text-shadow: 0 2px 8px #000; pointer-events: none; }
+.camtop .mid.on { background: var(--gold); color: #17130a; }
+.deck { position: absolute; left: var(--pad); right: max(14px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 14px; background: rgba(9, 15, 33, .84); border-radius: 14px; padding: 8px 14px 8px 8px; }
+.playbtn { flex: none; width: 56px; height: 52px; border-radius: 10px; background: var(--gold); display: grid; place-items: center; } .playbtn i { width: 0; height: 0; border: solid transparent; border-width: 12px 0 12px 20px; border-left-color: #17130a; margin-left: 4px; } .playbtn.playing i { width: 18px; height: 22px; border: solid #17130a; border-width: 0 6px; margin: 0; }
+.rail { position: relative; flex: 1; min-width: 0; } .rail input { display: block; height: 44px; touch-action: none; }
+.goalmark { position: absolute; top: -9px; transform: translateX(-50%); font: 800 15px/1 var(--narrow); color: var(--gold); pointer-events: none; }
+.speeds { display: flex; gap: 5px; } .speeds button { min-height: 46px; padding: 1px 12px 0; border-radius: 8px; font: 700 19px/1 var(--narrow); background: rgba(190, 203, 225, .18); } .speeds .on { background: var(--gold); color: #17130a; }
+.replay .lifts { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 82px); } .replay .stick:not(.on) { top: calc(100% - 166px); } .replay .camhint { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 80px); }
+@media (max-width: 620px) { .deck { flex-wrap: wrap; gap: 6px 12px; padding: 8px; } .speeds { width: 100%; } .speeds button { flex: 1; } .replay .lifts { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 138px); } .replay .stick:not(.on) { top: calc(100% - 222px); } .replay .camhint { bottom: 312px; } .replaytag { top: calc(max(10px, env(safe-area-inset-top)) + 58px); } .replay .camtop { left: 12px; justify-content: flex-end; gap: 7px; } .replay .camtop button { padding: 2px 12px 0; font-size: 20px; } }

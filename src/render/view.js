@@ -74,6 +74,7 @@ export class MatchView {
   }
 
   onEvents(ev) {
+    this.tape?.note(ev); // render/tape.js, for replays
     this.arcade?.onEvents(ev, this.m);
     for (const e of ev) {
       if (e.type === 'goal') { this.joy = 1; this.explode(e.team, ev); this.sign?.show(e.own ? 'Own goal' : this.players[e.p].info.name, e.team, this.colours[e.team], this.blast.at); }
@@ -97,6 +98,7 @@ export class MatchView {
 
   // a: how far we are between the last two simulation steps, 0..1
   draw(dt, a) {
+    if (this.tape?.playing) return this.tape.draw();
     const m = this.m, b = m.ball, P = m.pitch, jump = m.cut !== this.cut; this.cut = m.cut; if (jump) { this.blast.end(); this.sign?.end(); }
     const bx = jump ? b.x : lerp(this.prevBall.x, b.x, a), by = jump ? b.y : lerp(this.prevBall.y, b.y, a), bz = jump ? b.z : lerp(this.prevBall.z, b.z, a);
     this.ball.position.set(bx, by, bz); this.ball.spin(b.sx, b.sy, b.sz, dt);
@@ -144,7 +146,7 @@ export class MatchView {
     const hit = m.net && m.tick - m.net.t < 200 ? { ...m.net, age: (m.tick - m.net.t) / 60 } : null;
     this.blast.update(dt); this.sign?.update(dt, this.cam); this.stadium.update(dt, this.joy, hit, this.blast);
     this.arcade?.update(dt, m, this.ball.position, this.r.domElement.height, this.cam.fov);
-    this.r.render(this.scene, this.cam);
+    this.r.render(this.scene, this.cam); this.tape?.record(dt);
   }
 
   moveCamera(dt, bx, by, bz, jump) {

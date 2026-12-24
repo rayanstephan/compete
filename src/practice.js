@@ -1,4 +1,5 @@
 // Joins practice to the game: adds it to the App in main.js. Rules are in sim/practice.js, the screen in ui/practice.js, the boards in render/boards.js.
+import { Tape } from './render/tape.js';
 import { createPractice, stepPractice, freshBall, useKeeper, powerOf, DT } from './sim/index.js';
 import { MatchView } from './render/view.js';
 import { addBoards } from './render/boards.js';
@@ -16,7 +17,7 @@ const extra = {
     const keeper = [...team.squad].sort((a, b) => b.ratings.gk - a.ratings.gk)[0], lineups = [[star], [keeper]];
     const m = createPractice({ player: plain(star), keeper: plain(keeper), difficulty: this.opts.difficulty, seed: (Math.random() * 2 ** 31) | 0 });
     this.view?.dispose(); this.game = { match: m, team: 0, online: false }; this.match = m; this.lineups = lineups; this.sides = [team, team]; this.slowT = 0; this.roster = new Map(lineups.flat().map((p) => [p.id, p]));
-    this.view = new MatchView(this.r, { match: m, lineups, kits: [kit, kit], teams: this.sides, quality: this.quality }); this.view.stadium.empty(); addBoards(this.view.scene, m.practice.boards, kit);
+    this.view = new MatchView(this.r, { match: m, lineups, kits: [kit, kit], teams: this.sides, quality: this.quality }); this.view.tape = new Tape(this.view); this.view.stadium.empty(); addBoards(this.view.scene, m.practice.boards, kit);
     this.trainHud ??= new PracticeHud($('hud'), () => this.pause(), (what) => this.practiceDo(what)); this.trainHud.start(this.sides, [kit, kit], (i) => this.infoOf(i)); this.trainHud.moves(this.practiceOpts().moves);
     this.practiceKeys ??= addEventListener('keydown', (e) => { const w = CODES[e.code]; if (w && !e.repeat && !e.metaKey && !e.ctrlKey && this.mode === 'match' && this.match.practice) this.practiceDo(w); }) ?? true;
     this.mode = 'match'; this.music.stop(); this.acc = 0; this.resize(); $('menu').className = ''; this.input.setActive(true); document.activeElement?.blur();
