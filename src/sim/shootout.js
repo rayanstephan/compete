@@ -26,13 +26,14 @@ export const LEVELS = {
   easy: { aim: 0.3, lift: 12, guide: 1, read: 0.42, slow: 0.12, dive: 6.6, reach: 0.36, err: 0.8, swerve: 1, power: [0.35, 0.62], wide: [1.5, 3], stray: 0.35, mess: 0.15, tricks: 0.1, tell: 0.28, spring: 7.6, hands: 0.55 },
   medium: { aim: 0.5, lift: 5, guide: 0.5, read: 0.5, slow: 0.08, dive: 7.2, reach: 0.38, err: 0.6, swerve: 0.8, power: [0.45, 0.75], wide: [1.6, 3], stray: 0.4, mess: 0.08, tricks: 0.25, tell: 0.24, spring: 7.4, hands: 0.52 },
   hard: { aim: 0.7, lift: 3, guide: 0, read: 0.54, slow: 0.07, dive: 7.9, reach: 0.4, err: 0.58, swerve: 0.75, power: [0.55, 0.85], wide: [1.9, 3.1], stray: 0.42, mess: 0.03, tricks: 0.4, tell: null, spring: 6, hands: 0.56 },
+  extreme: { aim: 0.7, lift: 3, guide: 0, read: 0.58, slow: 0.05, dive: 8.4, reach: 0.42, err: 0.5, swerve: 0.65, power: [0.62, 0.9], wide: [2.1, 3.2], stray: 0.38, mess: 0.01, tricks: 0.6, tell: null, spring: 6, hands: 0.54 },
 };
 const SIGHT = 0.3, HEAVY = 0.6; // free kicks: seconds the wall hides the ball from their goalkeeper, and how much slower a dive from a standing start is
 
 /**
  * @param {object} o
  * @param {'pens'|'free'} o.kind
- * @param {string} o.difficulty    easy | medium | hard
+ * @param {string} o.difficulty    easy | medium | hard | extreme
  * @param {object[][]} o.lineups   for each team, the goalkeeper then five kickers in order
  * @param {number[]} o.humans      teams steered by a person, such as [0]
  * @param {number[]} o.takers      for each team, how many of the five take turns (1: the first one takes every kick)

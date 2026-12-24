@@ -154,7 +154,7 @@ export function makeStadium(P, home, away, quality) {
       for (const e of [-1, 1]) for (let i = 0; i < 12; i++) { const z = (random() * 2 - 1) * (H / 2 - 9); if (Math.abs(z) > P.goalW / 2 + 0.5) stand(e * (W / 2 + 0.5), z, SEATED, random() < 0.6 ? '#39424f' : '#c25a22', 0, -0.05); }
       if (!arcade) dugouts(g, stand);
     }
-    const crowd = makeCrowd([...s.people, ...crew], clubs); g.add(crowd); return { ...s, crowd: s.people.length + crew.length };
+    const crowd = makeCrowd([...s.people, ...crew], clubs); g.add(crowd); return { ...s, fans: s.people, people: crowd, crowd: s.people.length + crew.length };
   };
   // Both teams' benches by the tunnel: padded seats under a clear, curved cover.
   const dugouts = (g, stand) => {
@@ -172,10 +172,11 @@ export function makeStadium(P, home, away, quality) {
   const main = bowl(false); let fourth = null; paint(); [home, away].forEach((t, i) => badgeImage(t).then((p) => { badges[i] = p; if (!gone) paint(); }).catch(() => {}));
 
   return {
-    group, stats: { crowd: main.crowd }, seats: main.people, score(s, minute) { last = [[...s], minute]; score(s, minute); },
+    group, stats: { crowd: main.crowd }, seats: main.fans, score(s, minute) { last = [[...s], minute]; score(s, minute); },
     // Where the stands are, for a camera that must stay out of them: front line, corner sizes, rows and roof.
     shape: { x: x0, far: H / 2 + 3, farR: 9, near: sideEnd + closeR, nearR: closeR, tiers: main.tiers, edge: main.edge, back: main.back, roof: main.roof },
-    fourthSide(on) { if (on && !fourth) { fourth = bowl(true); board(W - 1, 0, H / 2 - 0.4, Math.PI, 0.5, 0.95, 16, 1.05, fourth.group); } if (fourth) fourth.group.visible = on; },
+    empty() { main.people.visible = false; this.nobody = true; if (fourth) fourth.people.visible = false; }, // practice: nobody is watching
+    fourthSide(on) { if (on && !fourth) { fourth = bowl(true); board(W - 1, 0, H / 2 - 0.4, Math.PI, 0.5, 0.95, 16, 1.05, fourth.group); } if (fourth) { fourth.group.visible = on; if (this.nobody) fourth.people.visible = false; } },
     update(dt, joy, hit, blast) {
       if (blast) { const t = blast.time.value; u.wave.value.set(blast.at.x, blast.at.z, blast.ending ? u.wave.value.z * Math.exp(-dt * 2) : t < 6 ? Math.min(1, blast.power) : 0, t); u.glow.value.copy(blast.colour).multiplyScalar(blast.lit * 0.8); }
       u.time.value += dt; u.joy.value += (joy - u.joy.value) * Math.min(1, dt * 3);

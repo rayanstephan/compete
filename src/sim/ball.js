@@ -13,6 +13,7 @@ export const newBall = () => ({
   shot: null,                 // { by, team, t } while a shot is in flight
   freeT: 0,
   tT: 0, tt: 0, ux: 0, uz: 0, tv: 0, lead: 0, fix: 0, slip: 0, // the last dribbling touch: length, time since, direction, speed, how far ahead
+  sure: false,                // a kick-off pass: whoever it is meant for goes straight to it
   foot: false,                // a pass kicked or thrown to our own keeper, who may not handle it
   over: false, hot: 0,        // arcade: struck by an overhead kick; 2 for a super shot
 });

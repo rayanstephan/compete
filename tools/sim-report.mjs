@@ -1,5 +1,5 @@
 // Plays computer v computer matches with no graphics and prints how they went. Use it when tuning.
-//   node tools/sim-report.mjs [matches] [5|7|11] [easy|medium|hard]
+//   node tools/sim-report.mjs [matches] [5|7|11] [easy|medium|hard|extreme]
 import { createMatch, step } from '../src/sim/index.js';
 const [n = 10, format = 5, difficulty = 'medium'] = process.argv.slice(2);
 const mk = (k) => Array.from({ length: +format }, (_, i) => ({ id: k + i, height: 182, foot: 'R', ratings: { pac: 82, sho: 78, pas: 80, dri: 80, def: 72, phy: 76, gk: i ? 10 : 83 } }));
