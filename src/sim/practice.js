@@ -6,11 +6,11 @@ import { newBall } from './ball.js';
 import { orderKick, takeBall } from './actions.js';
 import { dirOf } from './kicks.js';
 import { createMatch, step } from './match.js';
-import { clamp, dist, hyp } from './util.js';
+import { clamp, dist, hyp, lerp } from './util.js';
 
-// pass, lob: metres a ball is played ahead of you.   goal, out: seconds until a new ball comes.   keeper: seconds they hold it.
+// pass, lob: metres a ball is played ahead of you, from a tap to full power.   goal, out: seconds until a new ball comes.   keeper: seconds they hold it.
 // bounce: share of speed a board gives back.   spring: but at least this much, m/s, so that a gentle pass returns too.
-export const PRACTICE = { size: 7, pass: 13, lob: 17, goal: 1.3, out: 0.9, keeper: 0.9, bounce: 0.85, spring: 8.5 };
+export const PRACTICE = { size: 7, pass: [13, 28], lob: [17, 32], goal: 1.3, out: 0.9, keeper: 0.9, bounce: 0.85, spring: 8.5 };
 // Two boards near the touchlines send passes back. z is the side facing the pitch.
 const BOARD = { x: 17, length: 11, h: 1, thick: 0.3, edge: 1.4 };
 
@@ -45,8 +45,8 @@ export function freshBall(m) {
 }
 
 // There is nobody to pass to, so a pass goes where you point. Stands in for the teammate pickReceiver would find.
-export function ahead(m, p, dir, lob) {
-  const g = lob ? PRACTICE.lob : PRACTICE.pass;
+export function ahead(p, dir, lob, power) {
+  const g = lerp(...(lob ? PRACTICE.lob : PRACTICE.pass), power);
   return { x: p.x + dir.x * g, z: p.z + dir.z * g, vx: 0, vz: 0, i: -1 };
 }
 

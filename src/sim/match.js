@@ -1,6 +1,6 @@
 // The match itself: one plain-data state object and a step function that moves it on by 1/60 s.
 // No drawing, sound or page code in here, so it can run in tests, or on a host for online play.
-import { ARCADE, BALL_R, DRIBBLE, DT, FORMATS, HELP, SETKICK } from './constants.js';
+import { ARCADE, BALL_R, DRIBBLE, DT, FORMATS, HELP, HOLD, SETKICK } from './constants.js';
 import { clamp, dist, hyp, lerp, rnd } from './util.js';
 import { flyBall, hitWalls, newBall } from './ball.js';
 import { integrate, movePlayer, newPlayer, separate, turnTo } from './players.js';
@@ -109,7 +109,7 @@ function ballOut(m) {
     if (b.lastTeam === defending) r = { type: 'corner', team: other(defending), x: s * (X - 0.3), z: (Math.sign(b.z) || 1) * (Z - 0.3) };
     else r = { type: 'goalkick', team: defending, x: s * (X - Math.min(5.5, P.boxDepth * 0.6)), z: Math.sign(b.z) * P.goalW * 0.5 };
     if (m.lastShot && b.shot) m.events.push({ type: 'miss', p: b.shot.by, close: Math.abs(b.z) < P.goalW / 2 + 1.4 && b.y < P.goalH + 1.2 });
-  } else r = { type: P.offside ? 'throw' : 'kickin', team: other(b.lastTeam), x: clamp(b.x, -X + 1, X - 1), z: Math.sign(b.z) * (Z + 0.05) };
+  } else r = { type: 'throw', team: other(b.lastTeam), x: clamp(b.x, -X + 1, X - 1), z: Math.sign(b.z) * (Z + 0.05) };
   stopPlay(m, r);
 }
 
@@ -425,11 +425,11 @@ export function step(m, inputs = []) {
       if (inp) {
         v = { x: inp.x, z: inp.z }; sprint = inp.sprint;
         const L = hyp(v.x, v.z), c = m.controllers[ci - 1];
-        if (c.charge > 0) mult *= 0.9;
+        if (c.charge > HOLD.tap && has) mult *= 0.9;
         // Help a receiver on to the ball: fully with the stick at rest, partly otherwise.
         if (b.owner < 0 && b.lastTeam === p.team && b.target === p.i) {
           p.tx = p.chase.x; p.tz = p.chase.z;
-          const s = steer(p), w = L < 0.2 ? 1 : 0.6;
+          const s = steer(p), w = L < 0.2 || b.sure ? 1 : 0.6;
           v = { x: lerp(v.x, s.x, w), z: lerp(v.z, s.z, w) };
           sprint = sprint || (L < 0.2 && dist(p, p.chase) > 2);
         }

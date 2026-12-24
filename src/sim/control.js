@@ -1,6 +1,6 @@
-import { ARCADE, DT, HELP, SETKICK } from './constants.js';
-import { clamp, dist, hyp } from './util.js';
-import { dirOf, pickReceiver } from './kicks.js';
+import { ARCADE, DT, HELP, HOLD, SETKICK } from './constants.js';
+import { clamp, dist, hyp, wrap } from './util.js';
+import { dirOf, kickOffMate, pickReceiver } from './kicks.js';
 import { orderKick, startTackle } from './actions.js';
 import { aimed } from './rules.js';
 import { ahead } from './practice.js';
@@ -11,11 +11,17 @@ import { SPINS } from './spins.js';
 export const emptyInput = () => ({ x: 0, z: 0, sprint: false, pass: false, through: false, shoot: false, skill: false });
 
 export const newController = (team, name = '') => ({
-  team, name, player: -1, prev: emptyInput(), charge: -1, style: null, tapT: 9, buffer: null, switchT: 0,
+  team, name, player: -1, prev: emptyInput(), charge: -1, key: null, style: null, tapT: 9, buffer: null, switchT: 0,
+  head: 0, run: 0, from: 0, pace: 0, // heading and speed over the last tenth of a second, and the same at the moment Skill was pressed
 });
 
-const CHARGE = 0.8; // seconds to full power
-export const chargeTime = (m) => (m.arcade ? ARCADE.charge : CHARGE);
+export const chargeTime = (m) => (m.arcade ? ARCADE.charge : HOLD.full);
+// How strong the button being held would be if it were let go now, 0..1. A tap gives 0, or a normal shot.
+export function powerOf(m, c) {
+  if (c.charge < 0) return 0;
+  const k = clamp((c.charge - HOLD.tap) / (chargeTime(m) - HOLD.tap), 0, 1);
+  return c.key === 'shoot' ? HOLD.shot + (1 - HOLD.shot) * k : k;
+}
 
 const setPlayer = (c, i) => { if (c.player !== i) { c.player = i; c.switchT = 0; } };
 
@@ -53,52 +59,59 @@ export function readController(m, c, inp) {
   const down = (k) => inp[k] && !was[k], up = (k) => !inp[k] && was[k];
   c.prev = { ...inp }; c.tapT += DT;
   if (c.buffer && (c.buffer.life -= DT) <= 0) c.buffer = null;
-  if (!p || (m.phase !== 'play' && m.phase !== 'set')) { c.charge = -1; return; }
+  if (!p || (m.phase !== 'play' && m.phase !== 'set')) { c.charge = -1; c.key = null; return; }
   if (m.phase === 'set' && m.restart.taker === p.i && aimed(m.restart)) return lineUp(m, c, p, inp, down);
   const has = b.owner === p.i;
+  c.head = wrap(c.head + wrap(p.face - c.head) * 0.12); c.run += (hyp(p.vx, p.vz) - c.run) * 0.12;
   const attacking = m.practice || has || (b.owner < 0 && b.lastTeam === c.team) || (b.owner >= 0 && m.players[b.owner].team === c.team);
   const L = hyp(inp.x, inp.z), aim = L > 0.25 ? { x: inp.x / L, z: inp.z / L } : null;
   const face = { x: Math.sin(p.face), z: Math.cos(p.face) };
   const send = (o) => { if (has) orderKick(m, p, o); else c.buffer = { ...o, life: 0.9 }; };
 
-  if (attacking) {
-    if (c.charge >= 0) {
-      // Buttons pressed while holding Shoot change the kind of shot.
-      if (down('pass') && has && m.phase === 'play') { c.charge = -1; orderKick(m, p, { type: 'skill', kind: 'fake', x: inp.x, z: inp.z }); return; }
-      if (down('through')) c.style = 'chip';
-      if (down('skill')) c.style = 'curl';
-    } else {
-      for (const k of ['pass', 'through']) {
-        if (!down(k)) continue;
-        const solo = m.practice && ahead(m, p, aim ?? face, k === 'through'), q = solo || pickReceiver(m, p, aim ?? (has ? face : null), k === 'through');
-        const kind = k === 'pass' ? {} : m.arcade || solo ? { lob: true } : { through: true };
-        if (q) send({ type: 'pass', to: solo || q.i, ...kind, aim: has ? aim : null, bend: solo ? 0 : help.aim, err: 0.7 });
-      }
-      if (down('skill') && has) {
-        orderKick(m, p, { type: 'skill', kind: c.tapT < 0.32 ? 'rainbow' : null, x: inp.x, z: inp.z });
-        c.tapT = 0;
-      }
-    }
-    if (down('shoot')) { c.charge = 0; c.style = null; }
-    if (c.charge >= 0) {
-      c.charge += DT;
-      const full = chargeTime(m);
-      if (up('shoot') || !inp.shoot || c.charge > full * 1.3) {
-        const power = clamp(c.charge / full, 0.12, 1);
-        c.charge = -1;
-        // From your own half a "shot" is a long clearance. A keeper kicks long too.
-        const far = !m.arcade && hyp((dirOf(m, c.team) * m.pitch.length) / 2 - p.x, p.z) > m.pitch.length * 0.55;
-        send(far || p.gk ? { type: 'clear' } : { type: 'shot', power, style: c.style, aimZ: aim ? clamp(aim.z * 1.5, -1, 1) || null : null, err: help.shot });
-      }
-    }
+  const stop = () => { c.charge = -1; c.key = null; };
+
+  // Someone else has the ball now: what was being held no longer means the same thing.
+  if (c.charge >= 0 && c.atk !== attacking) stop();
+  c.atk = attacking;
+  // Buttons pressed while holding Shoot change the kind of shot.
+  if (attacking && c.charge >= 0 && c.key === 'shoot') {
+    if (down('pass') && has && m.phase === 'play') { stop(); orderKick(m, p, { type: 'skill', kind: 'fake', x: inp.x, z: inp.z }); return; }
+    if (down('through')) c.style = 'chip';
+    if (down('skill')) c.style = 'curl';
   } else {
-    c.charge = -1;
-    if (down('pass')) {
-      const i = bestDefender(m, c, (j) => m.controllers.some((o) => o !== c && o.player === j), p.i);
-      if (i >= 0) setPlayer(c, i);
-    } else if (down('shoot')) startTackle(m, p, m.arcade && inp.sprint);
-    else if (down('through') || down('skill')) startTackle(m, p, true);
+    for (const k of ['pass', 'through', 'skill', 'shoot']) {
+      if (!down(k)) continue;
+      if (!attacking && k === 'pass') {
+        const i = bestDefender(m, c, (j) => m.controllers.some((o) => o !== c && o.player === j), p.i);
+        if (i >= 0) setPlayer(c, i);
+        stop(); return;
+      }
+      if (attacking && k === 'skill') {
+        const twice = c.tapT < 0.32; c.tapT = 0;
+        if (!has) continue;
+        if (twice) { stop(); orderKick(m, p, { type: 'skill', kind: 'rainbow', x: inp.x, z: inp.z }); return; }
+      }
+      c.charge = 0; c.key = k; c.style = null; c.from = c.head; c.pace = Math.max(c.run, hyp(p.vx, p.vz));
+    }
   }
+  if (c.charge < 0) return;
+  c.charge += DT;
+  if (inp[c.key]) return; // still holding: it goes when they let go
+  const key = c.key, power = powerOf(m, c);
+  stop();
+  if (!attacking) return startTackle(m, p, key !== 'shoot' || (m.arcade && inp.sprint), power);
+  if (key === 'skill') return has ? orderKick(m, p, { type: 'skill', x: inp.x, z: inp.z, power, from: c.from, pace: c.pace }) : undefined;
+  if (key === 'shoot' && !(m.phase === 'set' && b.held)) {
+    // From your own half a "shot" is a long clearance. A keeper kicks long too.
+    const far = !m.arcade && hyp((dirOf(m, c.team) * m.pitch.length) / 2 - p.x, p.z) > m.pitch.length * 0.55;
+    return send(far || p.gk ? { type: 'clear', power: (power - HOLD.shot) / (1 - HOLD.shot) } : { type: 'shot', power, style: c.style, aimZ: aim ? clamp(aim.z * 1.5, -1, 1) || null : null, err: help.shot });
+  }
+  // From a kick-off a pass always finds a teammate, wherever the stick points.
+  if (m.phase === 'set' && m.restart.type === 'kickoff') return send({ type: 'pass', to: kickOffMate(m, p, aim, power).i, power: power * 0.5, sure: true });
+  if (m.practice) return send({ type: 'pass', to: ahead(p, aim ?? face, key === 'through', power), power, lob: key === 'through', aim: has ? aim ?? face : null, bend: 0, err: 0.7 });
+  // A pass or a throw. Shoot at a throw-in throws it too.
+  const through = key === 'through', q = pickReceiver(m, p, aim ?? (has ? face : null), through, power);
+  if (q) send({ type: 'pass', to: q.i, power, ...(!through ? {} : m.arcade ? { lob: true } : { through: true }), aim: has ? aim : null, bend: help.aim, err: 0.7 });
 }
 
 // How hard a lined-up kick would be if Shoot were let go now.
@@ -114,7 +127,7 @@ function lineUp(m, c, p, inp, down) {
     a.up = clamp(a.up - inp.z * SETKICK.aim * DT, 0, 1);
     a.bend = 0;
     if (down('skill')) a.spin = SPINS[(SPINS.findIndex((s) => s.id === a.spin) + 1) % SPINS.length].id;
-    if (down('shoot')) c.charge = 0;
+    if (down('shoot')) { c.charge = 0; c.key = 'shoot'; }
     else if ((down('pass') || down('through')) && r.type !== 'penalty') {
       const q = pickReceiver(m, p, null, false);
       if (q) orderKick(m, p, { type: 'pass', to: q.i, err: 0.7 });
@@ -123,7 +136,7 @@ function lineUp(m, c, p, inp, down) {
   }
   c.charge += DT;
   a.bend += (inp.x * d - a.bend) * 0.14;
-  if (inp.shoot && c.charge <= SETKICK.charge * 1.3) return;
+  if (inp.shoot) return;
   orderKick(m, p, { type: 'shot', power: strengthOf(c), aim: { ...a } });
   c.charge = -1;
 }

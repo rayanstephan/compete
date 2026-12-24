@@ -1,4 +1,4 @@
-import { ARCADE, BALL_R, SETKICK } from './constants.js';
+import { ARCADE, BALL_R, HOLD, SETKICK } from './constants.js';
 import { clamp, dist, hyp, lerp, rnd, rndN, segDist, wrap } from './util.js';
 import { flyBall, rollSpeed, solveKick } from './ball.js';
 import { noteOffside } from './rules.js';
@@ -18,7 +18,7 @@ export function release(m, p, v, spin, target = -1) {
   b.kn = 0; Object.assign(b, v, spin);
   b.owner = -1; b.held = false; b.freeT = 0;
   b.last = p.i; b.lastTeam = p.team; b.block = p.i; b.blockT = 0.35;
-  b.target = target; b.shot = null; b.over = false; b.hot = 0; b.foot = false;
+  b.target = target; b.shot = null; b.over = false; b.hot = 0; b.foot = b.sure = false;
   p.guard = 0;
   m.predT = 0;
 }
@@ -37,7 +37,9 @@ export function laneClear(m, team, a, b) {
 }
 
 // Choose who a pass is meant for. aim is a direction the kicker is pointing, or null.
-export function pickReceiver(m, p, aim, through) {
+// power 0 is a tap: anyone handy. Held longer, it looks for someone further away.
+export function pickReceiver(m, p, aim, through, power = 0) {
+  const reach = power > 0 ? lerp(HOLD.near, Math.min(HOLD.far, m.pitch.length * 0.55), power) : 0;
   let best = null, bestScore = -1e9;
   const d = dirOf(m, p.team);
   for (const q of m.players) {
@@ -53,6 +55,7 @@ export function pickReceiver(m, p, aim, through) {
     } else {
       s += clamp(laneClear(m, p.team, p, q), -1, 3) * 1.5 - Math.abs(L - 11) * 0.1 + (dx * d) * 0.08;
     }
+    if (reach) s -= Math.abs(L - reach) * 0.3;
     if (through) s += dx * d * 0.12;
     if (q.gk) s -= 5;
     if (q.stun > 0 || q.act?.lock) s -= 4;
@@ -61,17 +64,31 @@ export function pickReceiver(m, p, aim, through) {
   return best;
 }
 
-export function doPass(m, p, { to, through = false, lob = false, aim = null, bend = 0, err = 1, lead = 1, setPiece = null }) {
+// A teammate nobody can cut the ball off from. The stick only chooses between those.
+export function kickOffMate(m, p, aim, power) {
+  let best = null, bs = -1e9;
+  for (const q of m.players) {
+    if (q.team !== p.team || q === p || q.off || q.gk) continue;
+    const L = dist(p, q), space = Math.min(laneClear(m, p.team, p, q), nearestOpp(m, q) - 0.1 * L);
+    const s = Math.min(space, 4) * 3 + (aim ? ((q.x - p.x) * aim.x + (q.z - p.z) * aim.z) / (L || 1) : 0) - Math.abs(L - lerp(6, 18, power)) * 0.1;
+    if (s > bs) { bs = s; best = q; }
+  }
+  return best;
+}
+
+export function doPass(m, p, { to, through = false, lob = false, aim = null, bend = 0, err = 1, lead = 1, setPiece = null, power = 0, sure = false }) {
+  if (sure) { aim = null; err = 0; lead = 0; }
   const b = m.ball, q = m.players[to] ?? to; // in practice there is no teammate, only a spot
   const d = dirOf(m, p.team), P = m.pitch;
   let L = dist(b, q);
   const tEst = L / (m.arcade ? 18 : 13);
   let x = q.x + q.vx * tEst * 0.8 * lead, z = q.z + q.vz * tEst * 0.8 * lead;
   if (through) {
-    const run = clamp(4 + L * 0.28, 5, 11) * (m.format < 7 ? 0.7 : 1);
+    const run = clamp(4 + L * 0.28, 5, 11) * (m.format < 7 ? 0.7 : 1) * (1 + power * HOLD.ahead);
     x = q.x + d * run + q.vx * 0.2; z = q.z + q.vz * 0.5;
     q.runT = 1.8; q.runX = x + d * 3; q.runZ = z;
   }
+  if (lob) x += d * power * 5;
   x = clamp(x, -P.length / 2 + 2, P.length / 2 - 2);
   z = clamp(z, -P.width / 2 + 1, P.width / 2 - 1);
   L = hyp(x - b.x, z - b.z);
@@ -80,6 +97,8 @@ export function doPass(m, p, { to, through = false, lob = false, aim = null, ben
     const want = Math.atan2(z - b.z, x - b.x), a = Math.atan2(aim.z, aim.x), off = wrap(a - want), turn = off - clamp(off, -bend, bend);
     if (turn) { x = clamp(b.x + Math.cos(want + turn) * L, -P.length / 2 + 1, P.length / 2 - 1); z = clamp(b.z + Math.sin(want + turn) * L, -P.width / 2 + 0.6, P.width / 2 - 0.6); L = hyp(x - b.x, z - b.z) || 1; }
   }
+  const throwIn = setPiece === 'throw', most = lerp(HOLD.throwNear, HOLD.throwFar, power);
+  if (throwIn && L > most) { x = b.x + ((x - b.x) / L) * most; z = b.z + ((z - b.z) / L) * most; } // arms only throw so far
   const skill = clamp((100 - p.r.pas) / 60, 0.1, 1);
   const pressure = nearestOpp(m, p) < 1.5 ? 1.5 : 1;
   const wob = rndN(m) * 0.045 * err * skill * pressure;
@@ -87,17 +106,17 @@ export function doPass(m, p, { to, through = false, lob = false, aim = null, ben
   x = b.x + dx * Math.cos(wob) - dz * Math.sin(wob);
   z = b.z + dx * Math.sin(wob) + dz * Math.cos(wob);
   const clear = laneClear(m, p.team, b, { x, z });
-  const loft = lob || setPiece === 'corner' || setPiece === 'throw' || b.held || L > 30 || (L > 9 && clear < 0.7);
+  const loft = lob || setPiece === 'corner' || throwIn || b.held || L > 30 || (L > 9 && clear < 0.7);
   if (loft) {
-    const T = lob ? 0.75 + L * 0.022 : (b.held ? 0.4 : 0.55) + L * 0.034;
+    const T = lob ? 0.75 + L * 0.022 : ((b.held ? 0.4 : 0.55) + L * 0.034) * (1 - 0.18 * power);
     const back = 18, ux = dx / L, uz = dz / L;
     const spin = { sx: -uz * back, sy: rndN(m) * 4, sz: ux * back };
     release(m, p, solveKick(b, { x, y: lob ? 1.7 : setPiece === 'corner' ? 1.7 : 0.3, z }, T, spin), spin, q.i);
   } else {
-    const v = Math.min(m.arcade ? 32 : 25, rollSpeed(L, m.arcade ? 10 : through ? 3.4 : 6)) * (1 + rndN(m) * 0.04 * err * skill);
+    const v = Math.min(m.arcade ? 32 : 25, rollSpeed(L, (m.arcade ? 10 : through ? 3.4 : 6) + power * HOLD.pace * (through ? 0.5 : 1))) * (1 + rndN(m) * 0.04 * err * skill);
     release(m, p, { vx: (x - b.x) / L * v, vy: 0.4, vz: (z - b.z) / L * v }, { sx: 0, sy: 0, sz: 0 }, q.i);
   }
-  b.foot = q.gk;
+  b.foot = q.gk; b.sure = sure;
   m.events.push({ type: 'pass', p: p.i, to: q.i, loft, through, lob });
 }
 
@@ -183,9 +202,9 @@ function heightAt(b, v, spin, D) {
   return g.y;
 }
 
-export function doClear(m, p) {
+export function doClear(m, p, power = 0) {
   const b = m.ball, d = dirOf(m, p.team), P = m.pitch;
-  const x = clamp(b.x + d * P.length * 0.38, -P.length / 2 + 3, P.length / 2 - 3);
+  const x = clamp(b.x + d * P.length * lerp(...HOLD.clear, power), -P.length / 2 + 3, P.length / 2 - 3);
   const z = clamp(b.z + (rnd(m) - 0.5) * P.width * 0.7, -P.width / 2 + 3, P.width / 2 - 3);
   const spin = { sx: 0, sy: 0, sz: d * 15 };
   release(m, p, solveKick(b, { x, y: 0.3, z }, 0.7 + hyp(x - b.x, z - b.z) * 0.032, spin), spin);

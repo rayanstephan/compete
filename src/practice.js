@@ -1,5 +1,5 @@
 // Joins practice to the game: adds it to the App in main.js. Rules are in sim/practice.js, the screen in ui/practice.js, the boards in render/boards.js.
-import { createPractice, stepPractice, freshBall, useKeeper, DT } from './sim/index.js';
+import { createPractice, stepPractice, freshBall, useKeeper, powerOf, DT } from './sim/index.js';
 import { MatchView } from './render/view.js';
 import { addBoards } from './render/boards.js';
 import { PracticeHud } from './ui/practice.js';
@@ -33,7 +33,7 @@ const extra = {
     if (this.mode === 'match') {
       this.acc = Math.min(this.acc + dt, 0.1);
       while (this.acc >= DT) { this.acc -= DT; v.beforeStep(); stepPractice(m, [this.input.read()]); if (m.events.length) { evs.push(...m.events); v.onEvents(m.events); } }
-      this.input.label(true, true); // you always attack here, and a through ball becomes a lob
+      const c = m.controllers[0]; this.input.power(c.charge >= 0 ? c.key : null, powerOf(m, c)); this.input.label(true, true); // you always attack here, and a through ball becomes a lob
       this.sound.onEvents(evs.filter((e) => HEARD.has(e.type)), m); for (const e of evs) if (this.sound.c && e.type === 'scored') this.sound.play('net', { v: 0.7 }); else if (this.sound.c && e.type === 'post') this.sound.play('post', { v: 0.7 }); else if (this.sound.c && e.type === 'save') this.sound.kick(0.5, 1.25);
       this.trainHud.onEvents(evs, m); this.trainHud.update(m, dt, this.input.usedTouch);
     }

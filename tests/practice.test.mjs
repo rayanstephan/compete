@@ -59,6 +59,14 @@ test('every skill move works without anyone to beat', () => {
   assert.deepEqual([...kinds].sort(), ['cut', 'elastico', 'fake', 'rainbow', 'roulette', 'stepover']);
 });
 
+test('a skill move goes the way you point, however long the tap', () => {
+  const at = (deg, tap, early, sprint) => { const m = make(2); m.players[0].x = -20; freshBall(m); const a = (deg * Math.PI) / 180; return run(m, 150, (i) => { const t = i >= 90 - early && i < 90 + tap + 5; return { x: t ? Math.cos(a) : 1, z: t ? Math.sin(a) : 0, sprint, skill: i >= 90 && i < 90 + tap }; }).find((e) => e.type === 'skill')?.kind; };
+  for (const tap of [1, 4, 6, 8, 10, 14]) for (const early of [0, 5]) {
+    const say = `a tap of ${tap} steps, stick ${early} steps earlier`;
+    assert.equal(at(90, tap, early, false), 'cut', say); assert.equal(at(90, tap, early, true), 'elastico', say); assert.equal(at(180, tap, early, false), 'roulette', say); assert.equal(at(0, tap, early, false), 'stepover', say);
+  }
+});
+
 test('a new ball comes to your feet from anywhere', () => {
   const m = make(), P = FORMATS[7], p = m.players[0]; p.x = -P.length / 2 - 2; p.z = P.width / 2 + 2; freshBall(m);
   assert.ok(Math.abs(m.ball.x) < P.length / 2 && Math.abs(m.ball.z) < P.width / 2); run(m, 200); assert.equal(m.ball.owner, 0);

@@ -4,7 +4,7 @@ import { Hud } from './hud.js';
 
 // id, name, on a touch screen, on a keyboard
 const MOVES = [
-  ['pass', 'Pass', 'Pass', 'J'], ['lob', 'Lob', 'Lob', 'L'], ['shot', 'Shot', 'Hold Shoot, let go', 'Hold K, let go'],
+  ['pass', 'Pass', 'Pass, hold for longer', 'J, hold for longer'], ['lob', 'Lob', 'Lob, hold for longer', 'L, hold for longer'], ['shot', 'Shot', 'Hold Shoot, let go', 'Hold K, let go'],
   ['curl', 'Curler', 'Hold Shoot, slide to Skill', 'Hold K, press I'], ['chip', 'Chip', 'Hold Shoot, slide to Lob', 'Hold K, press L'], ['fake', 'Fake shot', 'Hold Shoot, slide to Pass', 'Hold K, press J'],
   ['stepover', 'Step-over', 'Run, then Skill', 'Run, then I'], ['cut', 'Cut', 'Stick sideways + Skill', 'Turn sideways + I'], ['elastico', 'Elastico', 'Sprint, sideways + Skill', 'Sprint, sideways + I'],
   ['roulette', 'Spin', 'Stick back + Skill', 'Turn back + I'], ['rainbow', 'Rainbow flick', 'Skill twice, fast', 'I twice, fast'],
