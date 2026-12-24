@@ -11,6 +11,7 @@ import { runKeeper, tryStop } from './keeper.js';
 import { meetBall, orderKick, runAction, startTackle, takeBall } from './actions.js';
 import { aimed, clearKeeper, keepLegal, legalSpot, makeSubs, penaltySpot, placeFreeKick, sendOff, stopPlay } from './rules.js';
 import { attach } from './state.js';
+import { practiceOut } from './practice.js';
 import { autoSwitch, newController, readController } from './control.js';
 
 /**
@@ -24,16 +25,16 @@ import { autoSwitch, newController, readController } from './control.js';
  * @param {object[]} o.humans      [{ team: 0|1, name }], one per person playing. Empty means computer v computer
  */
 export function createMatch(o) {
-  const format = o.format ?? 5, slots = FORMATIONS[format];
+  const format = o.format ?? 5, slots = o.slots ?? FORMATIONS[format]; // practice brings its own places and pitch
   const m = {
-    format, pitch: FORMATS[format], difficulty: o.difficulty ?? 'easy',
+    format, pitch: o.pitch ?? FORMATS[format], difficulty: o.difficulty ?? 'easy',
     seed: o.seed ?? 1, half: o.half ?? 120,
     time: 0, period: 1, ends: 1, phase: 'kickoff', phaseT: 0,
     score: [0, 0], scorers: [], lastShot: null, assist: -1,
     stats: [0, 1].map(() => ({ shots: 0, onTarget: 0, tackles: 0, saves: 0, possession: 0, fouls: 0, yellow: 0, red: 0 })),
     players: [], ball: newBall(), pred: [], predT: 0,
     restart: null, kickTeam: 0, firstKick: 0, cut: 0, wait: 0.75,
-    arcade: !!FORMATS[format].arcade, streak: [0, 0], fire: -1, fireLeft: 0,      // arcade: goals in a row, and who is on fire
+    arcade: !!FORMATS[format]?.arcade, streak: [0, 0], fire: -1, fireLeft: 0,      // arcade: goals in a row, and who is on fire
     flag: null, freeKick: false, restartWall: 0,                                                   // offside: see rules.js
     bench: (o.benches ?? [[], []]).map((l) => l.map((p) => ({ ...p }))), subsUsed: [0, 0], subQueue: [],
     plans: [null, null],                                                           // who is making which run: see ai.js
@@ -483,6 +484,6 @@ export function step(m, inputs = []) {
     }
   }
   if (m.once >= 0 && b.last !== m.once) { m.once = -1; m.predT = 0; }
-  if (m.phase === 'play' && !b.held) ballOut(m);
+  if (m.phase === 'play' && !b.held) { if (m.practice) practiceOut(m); else ballOut(m); }
   return m;
 }

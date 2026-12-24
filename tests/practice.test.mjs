@@ -1,0 +1,65 @@
+// Practice: alone with a ball. Nothing may stop play, and there must always be a ball to play with.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createPractice, stepPractice, freshBall, useKeeper, emptyInput, FORMATS } from '../src/sim/index.js';
+
+const one = (id, gk = 10) => ({ id, height: 170, foot: 'R', ratings: { pac: 85, sho: 85, pas: 80, dri: 88, def: 50, phy: 60, gk } });
+const make = (seed = 1, difficulty = 'easy') => createPractice({ player: one('peter'), keeper: one('keeper', 82), difficulty, seed });
+const run = (m, n, input = () => ({})) => { const seen = []; for (let i = 0; i < n; i++) { stepPractice(m, [{ ...emptyInput(), ...input(i) }]); seen.push(...m.events.map((e) => ({ ...e, i }))); } return seen; };
+const types = (ev) => new Set(ev.map((e) => e.type));
+
+test('you start alone, with the ball at your feet', () => {
+  const m = make(); assert.deepEqual(m.players.filter((p) => !p.off).map((p) => p.id), ['peter']); assert.equal(m.ball.owner, 0);
+});
+
+test('nothing stops play: no clock, score, whistle or restart, whatever you do', () => {
+  for (let seed = 1; seed <= 4; seed++) {
+    const m = make(seed, ['easy', 'medium', 'hard', 'easy'][seed - 1]); let away = 0, most = 0; useKeeper(m, seed > 2);
+    const stop = ['goal', 'out', 'half', 'full', 'foul', 'offside', 'card', 'penalty', 'nogoal'];
+    for (let i = 0; i < 9000; i++) {
+      const t = i + seed * 77; if (i % 900 === 899) useKeeper(m, m.players[1].off);
+      stepPractice(m, [{ x: Math.sin(t / 70), z: Math.cos(t / 47), sprint: t % 300 < 150, pass: t % 170 < 4, through: t % 410 < 4, shoot: t % 260 < 30, skill: t % 130 < 4 }]);
+      assert.equal(m.phase, 'play'); assert.deepEqual(m.score, [0, 0]); assert.ok(!m.events.some((e) => stop.includes(e.type)));
+      const b = m.ball, p = m.players[0]; for (const v of [b.x, b.y, b.z, p.x, p.z]) assert.ok(Number.isFinite(v));
+      away = Math.abs(b.x) > m.pitch.length / 2 + 0.2 || Math.abs(b.z) > m.pitch.width / 2 + 0.2 ? away + 1 : 0; if (b.owner < 0) most = Math.max(most, away);
+    }
+    assert.ok(most < 100, `a ball stayed off the pitch for ${most} steps`);
+  }
+});
+
+test('a shot at the empty goal goes in, and a new ball comes to your feet', () => {
+  let goals = 0;
+  for (let seed = 1; seed <= 10; seed++) { const m = make(seed), ev = run(m, 240, (i) => ({ shoot: i > 20 && i < 45 })); if (types(ev).has('scored')) { goals++; assert.equal(m.ball.owner, 0); } }
+  assert.ok(goals >= 7, `${goals} of 10`);
+});
+
+test('a goalkeeper saves some, then gives the ball back', () => {
+  let saves = 0, held = 0, back = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const m = make(seed, 'hard'); useKeeper(m, true); const ev = run(m, 500, (i) => ({ shoot: i > 20 && i < 45 }));
+    if (types(ev).has('save')) saves++;
+    if (ev.some((e) => e.type === 'save' && e.held)) { held++; if (m.ball.owner === 0) back++; }
+  }
+  assert.ok(saves >= 5 && held >= 2, `${saves} saves, ${held} held`); assert.equal(back, held);
+  const m = make(); useKeeper(m, true); useKeeper(m, false); assert.equal(m.players[1].off, true);
+});
+
+test('a pass at a board comes back to you', () => {
+  for (const s of [-1, 1]) {
+    const m = make(3), p = m.players[0]; p.x = 17; p.z = s * 10; p.face = s > 0 ? 0 : Math.PI; freshBall(m);
+    const ev = run(m, 260, (i) => ({ z: i < 12 ? s : 0, pass: i === 10 })); assert.ok(types(ev).has('pass')); assert.ok(types(ev).has('wall')); assert.equal(m.ball.owner, 0);
+  }
+});
+
+test('every skill move works without anyone to beat', () => {
+  const kinds = new Set();
+  for (const [x, z, sprint] of [[1, 0], [0, 1], [-1, 0], [0.7, 0.7, true]]) for (const e of run(make(2), 110, (i) => (i < 60 ? { x: 1, sprint: !!sprint } : { x, z, sprint: !!sprint, skill: i === 60 }))) if (e.type === 'skill') kinds.add(e.kind);
+  for (const e of run(make(2), 90, (i) => ({ x: 1, skill: i === 40 || i === 50 }))) if (e.type === 'skill') kinds.add(e.kind);
+  for (const e of run(make(2), 90, (i) => ({ x: 1, shoot: i > 40 && i < 60, pass: i === 50 }))) if (e.type === 'skill') kinds.add(e.kind);
+  assert.deepEqual([...kinds].sort(), ['cut', 'elastico', 'fake', 'rainbow', 'roulette', 'stepover']);
+});
+
+test('a new ball comes to your feet from anywhere', () => {
+  const m = make(), P = FORMATS[7], p = m.players[0]; p.x = -P.length / 2 - 2; p.z = P.width / 2 + 2; freshBall(m);
+  assert.ok(Math.abs(m.ball.x) < P.length / 2 && Math.abs(m.ball.z) < P.width / 2); run(m, 200); assert.equal(m.ball.owner, 0);
+});

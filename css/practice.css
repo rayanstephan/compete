@@ -1,0 +1,9 @@
+/* Practice: the bar at the top and the list of moves. The list lets touches through to the stick underneath. */
+.trainbar { position: absolute; top: max(8px, env(safe-area-inset-top)); left: var(--pad); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; max-width: calc(100% - 90px); } .trainbar strong { font: 900 24px/46px var(--narrow); background: rgba(9, 15, 33, .84); border-radius: 10px; padding: 0 14px; }
+.tool { pointer-events: auto; display: inline-block; height: 46px; border-radius: 10px; padding: 0 16px; background: rgba(9, 15, 33, .78); font: 800 20px/46px var(--narrow); white-space: nowrap; } .tool.ball { background: var(--gold); color: #17130a; } .tool:active { filter: brightness(1.3); }
+.tool kbd { display: none; } .keys .tool kbd { display: inline-block; margin-left: 9px; font: 800 15px/22px var(--narrow); padding: 0 7px; border-radius: 5px; background: rgba(130, 140, 160, .35); }
+.movelist { display: none; position: absolute; left: var(--pad); top: calc(max(8px, env(safe-area-inset-top)) + 56px); background: rgba(9, 15, 33, .66); border-radius: 10px; padding: 7px 6px; font-size: 14.5px; line-height: 1.25; } .movelist.on { display: block; }
+.movelist div { white-space: nowrap; padding: 3px 9px; border-radius: 6px; } .movelist b { display: inline-block; width: 104px; } .movelist span { color: var(--dim); } .movelist .did { background: var(--gold); color: #17130a; } .movelist .did span { color: #17130a; }
+#hud.practice .shout { top: 25%; } #hud.practice .shout b { font-size: clamp(26px, 5.4vmin, 48px); }
+@media (max-width: 620px) { .trainbar strong { display: none; } .tool { padding: 0 11px; font-size: 18px; } .movelist { font-size: 13px; } .movelist div { padding: 1px 8px; } }
+@media (max-height: 480px) { .movelist { font-size: 12.5px; padding: 4px; } .movelist div { padding: 1px 8px; } .movelist b { width: 88px; } }

@@ -62,7 +62,7 @@ export function pickReceiver(m, p, aim, through) {
 }
 
 export function doPass(m, p, { to, through = false, lob = false, aim = null, bend = 0, err = 1, lead = 1, setPiece = null }) {
-  const b = m.ball, q = m.players[to];
+  const b = m.ball, q = m.players[to] ?? to; // in practice there is no teammate, only a spot
   const d = dirOf(m, p.team), P = m.pitch;
   let L = dist(b, q);
   const tEst = L / (m.arcade ? 18 : 13);

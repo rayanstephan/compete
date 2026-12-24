@@ -3,6 +3,7 @@ import { clamp, dist, hyp } from './util.js';
 import { dirOf, pickReceiver } from './kicks.js';
 import { orderKick, startTackle } from './actions.js';
 import { aimed } from './rules.js';
+import { ahead } from './practice.js';
 import { SPINS } from './spins.js';
 
 // What one person's device sends each tick. Directions are pitch directions: +x is screen right,
@@ -55,7 +56,7 @@ export function readController(m, c, inp) {
   if (!p || (m.phase !== 'play' && m.phase !== 'set')) { c.charge = -1; return; }
   if (m.phase === 'set' && m.restart.taker === p.i && aimed(m.restart)) return lineUp(m, c, p, inp, down);
   const has = b.owner === p.i;
-  const attacking = has || (b.owner < 0 && b.lastTeam === c.team) || (b.owner >= 0 && m.players[b.owner].team === c.team);
+  const attacking = m.practice || has || (b.owner < 0 && b.lastTeam === c.team) || (b.owner >= 0 && m.players[b.owner].team === c.team);
   const L = hyp(inp.x, inp.z), aim = L > 0.25 ? { x: inp.x / L, z: inp.z / L } : null;
   const face = { x: Math.sin(p.face), z: Math.cos(p.face) };
   const send = (o) => { if (has) orderKick(m, p, o); else c.buffer = { ...o, life: 0.9 }; };
@@ -69,9 +70,9 @@ export function readController(m, c, inp) {
     } else {
       for (const k of ['pass', 'through']) {
         if (!down(k)) continue;
-        const q = pickReceiver(m, p, aim ?? (has ? face : null), k === 'through');
-        const kind = k === 'pass' ? {} : m.arcade ? { lob: true } : { through: true };
-        if (q) send({ type: 'pass', to: q.i, ...kind, aim: has ? aim : null, bend: help.aim, err: 0.7 });
+        const solo = m.practice && ahead(m, p, aim ?? face, k === 'through'), q = solo || pickReceiver(m, p, aim ?? (has ? face : null), k === 'through');
+        const kind = k === 'pass' ? {} : m.arcade || solo ? { lob: true } : { through: true };
+        if (q) send({ type: 'pass', to: solo || q.i, ...kind, aim: has ? aim : null, bend: solo ? 0 : help.aim, err: 0.7 });
       }
       if (down('skill') && has) {
         orderKick(m, p, { type: 'skill', kind: c.tapT < 0.32 ? 'rainbow' : null, x: inp.x, z: inp.z });

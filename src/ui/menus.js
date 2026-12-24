@@ -24,6 +24,7 @@ export function home(app, el) {
   wipe(el, h('div.homebox', logo(), me(app, () => app.go('star')),
     h('button.big', { onclick: () => app.go('setup') }, 'Play'),
     h('button.mid', { onclick: () => app.go('shootout') }, 'Penalties and free kicks'),
+    h('button.mid', { onclick: () => app.startPractice() }, 'Practice'),
     app.canPlayOnline() && h('button.mid', { onclick: () => app.go('online') }, 'Play with friends'),
     h('button.mid', { onclick: () => app.go('star') }, 'My player'),
     h('div.row', h('button.small', { onclick: () => app.go('help') }, 'Controls'), h('button.small', { onclick: () => app.toggleSound() }, app.sound.on ? 'Sound on' : 'Sound off'), musicButton(app), h('button.small', { onclick: () => app.go('credits') }, 'Credits'))));
@@ -61,7 +62,7 @@ export function help(app, el, to = 'home') {
       row('Turbo', 'Shift', 'Push the thumb further', 'Runs out in three seconds, then refills'), row('Overhead kick', 'L, then K as it arrives', 'Lob, then Shoot', 'Lob it to a teammate near goal'), row('Super shot', 'Hold K to the top', 'Hold Shoot to the top', 'Knocks people over'), row('Smash', 'L or I', 'Smash', 'Sends them flying. No fouls here'))),
     h('table', h('thead', h('tr', h('th', 'Shootout'), h('th', 'Keyboard'), h('th', 'Touch'), h('th', 'Tip'))), h('tbody',
       row('Shoot', 'Arrows, then hold Space', 'Draw from the ball to the goal', 'Harder is faster, but a Blast can fly over'), row('Strength', 'How long you hold Space', 'Slide the strength bar', 'Soft, Medium, Hard or Blast'), row('Spin', 'V, or left or right while holding Space', 'Tap one, or draw a curved line', 'Curl, dip, float or knuckleball. Try a dip over the wall'), row('Save', 'Left or right, plus up or down', 'Tap where the ball is going', 'You get one dive. On hard you must time it too'))),
-    h('p.note', 'Press Shoot or Pass just before the ball arrives to hit it first time. Escape pauses. In the pause menu, Free camera lets you fly round the frozen match. A game controller works too.')), ));
+    h('p.note', 'Practice is just you and a ball: New ball brings one to your feet, a pass goes where you point, and the boards send it back. Press Shoot or Pass just before the ball arrives to hit it first time. Escape pauses. In the pause menu, Free camera lets you fly round the frozen match. A game controller works too.')), ));
 }
 
 export function credits(app, el) {
@@ -87,7 +88,7 @@ function photoCredits(a) {
 
 export function pause(app, el) {
   const live = app.game?.online;
-  wipe(el, h('div.panel.slim', h('h2', app.game?.online ? 'Match menu' : 'Paused'), h('button.big', { onclick: () => app.resume() }, 'Carry on'), !live && h('button.mid', { onclick: () => app.go('camera') }, 'Free camera'), app.canSub && h('button.mid', { onclick: () => app.go('subs') }, 'Substitutions'), h('button.mid', { onclick: () => app.go('help', 'pause') }, 'Controls'), h('button.mid', { onclick: () => { app.toggleSound(); app.go('pause'); } }, app.sound.on ? 'Sound on' : 'Sound off'), h('button.mid', { onclick: () => app.quit() }, live ? 'Leave the room' : 'Leave match'), live && h('p.note', 'The match keeps going while this is open.')));
+  wipe(el, h('div.panel.slim', h('h2', app.game?.online ? 'Match menu' : 'Paused'), h('button.big', { onclick: () => app.resume() }, 'Carry on'), !live && h('button.mid', { onclick: () => app.go('camera') }, 'Free camera'), app.canSub && h('button.mid', { onclick: () => app.go('subs') }, 'Substitutions'), h('button.mid', { onclick: () => app.go('help', 'pause') }, 'Controls'), h('button.mid', { onclick: () => { app.toggleSound(); app.go('pause'); } }, app.sound.on ? 'Sound on' : 'Sound off'), h('button.mid', { onclick: () => app.quit() }, live ? 'Leave the room' : app.match?.practice ? 'Leave practice' : 'Leave match'), live && h('p.note', 'The match keeps going while this is open.')));
 }
 
 export function subs(app, el) {
