@@ -2,7 +2,7 @@
 // real people (motion.js). Dives, tackles, slides and tricks are made here from joint angles, on top of gait.js. Angles in radians: for a leg or arm, negative x swings it
 // forward; positive x bends a knee, negative x bends an elbow; positive z leans or lifts to their left.
 import { gait, bend } from './gait.js';
-import { Mover, Blend, Feet, LEGS, steer, qmul } from './motion.js';
+import { Mover, Blend, Feet, LEGS, steer, level, qmul } from './motion.js';
 const { sin, cos, max, min, abs, PI } = Math;
 const clamp = (v, a, b) => min(b, max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
 const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -245,7 +245,7 @@ const euler = (o, k, [x, y, z]) => { const a = cos(x / 2), b = cos(y / 2), c = c
 export class Animator {
   constructor(mesh, seed = 0) {
     this.m = mesh; const half = mesh.bones.legL.position.x, d = { ...mesh.dims, half }; this.leg = (d.thigh + d.shin) / LEGS.leg;
-    this.hand = new Poser(mesh, seed); this.move = new Mover(seed % 1); this.blend = new Blend(); this.feet = new Feet(d); this.q = new Float32Array(76); this.h = [0, 0, 0]; this.look = 0; this.yaw = null; this.src = ''; this.tmp = new Float32Array(4); this.lean = 0;
+    this.hand = new Poser(mesh, seed); this.move = new Mover(seed % 1); this.blend = new Blend(); this.feet = new Feet(d); this.q = new Float32Array(76); this.h = [0, 0, 0]; this.look = 0; this.yaw = null; this.src = ''; this.tmp = new Float32Array(4); this.lean = this.wide = 0;
   }
 
   // s: { speed, forward, side, lean, act, holding, stamina, lookAt, idle, left, diveSide } all in the player's own frame
@@ -263,7 +263,9 @@ export class Animator {
     } else this.look = this.hand.look;
     this.src = src;
     if (!full) {
-      steer(q, h, M.steer);
+      steer(q, h, M.steer); level(q, kick ? 0.25 : 0.75);
+      // Standing about: boots as wide as the hips.
+      this.wide += ((s.speed < 0.5 && !kick ? 0.055 : 0) - this.wide) * min(1, dt * 5); if (this.wide > 0.002) for (const [S, g] of [['L', 1], ['R', -1]]) for (const [j, k] of [['leg', g], ['foot', -g]]) { const i = ORDER.indexOf(j + S) * 4; euler(tmp, 0, [0, 0, k * this.wide]); qmul(q, i, tmp, 0, q, i); }
       // A pass swings less than a shot. Quicker than any recording: lean in a little more.
       if (type === 'pass') { const S = s.left ? 'L' : 'R', a = 0.3 * ss(s.act.hit * 0.5, s.act.hit + 0.08, s.act.t); for (const j of ['leg' + S, 'spine', 'chest']) { const k = ORDER.indexOf(j) * 4; q[k] *= 1 - a; q[k + 1] *= 1 - a; q[k + 2] *= 1 - a; const l = Math.hypot(q[k], q[k + 1], q[k + 2], q[k + 3]); for (let i = 0; i < 4; i++) q[k + i] /= l; } }
       const fast = ss(5, 8, s.speed / size) * 0.07 * (s.forward >= 0 ? 1 : 0); this.lean += (clamp(s.lean ?? 0, -1, 1) * 0.07 * ss(2, 5, s.speed) - this.lean) * min(1, dt * 7);

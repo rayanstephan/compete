@@ -44,10 +44,12 @@ const contact = (f, mir) => { const c = D.C[f]; return mir ? ((c & 1) << 1) | ((
 
 // What each moment looks like to the search: path and facing 0.2, 0.4 and 0.6 s ahead, both feet and how they move.
 const NF = 24, AHEAD = [6, 12, 18], N = D.frames, FEAT = new Float32Array(N * 2 * NF), CLIP = new Uint16Array(N), OK = new Uint8Array(N); // OK 1: move, 2: standing about, 0: too near the end or a kick
-const SCALE = new Float32Array(NF);
+const SCALE = new Float32Array(NF), BIAS = new Float32Array(N); // BIAS: how odd a moment looks on a player: head bowed or leaning off the feet when slow, bent double or crouching at any pace
 {
   const q = new Float32Array(J * 4), o = new Float32Array(6), t = new Float32Array(4), p = [0, 0, 0], feet = new Float32Array(N * 6);
-  for (let f = 0; f < N; f++) { frame(q, o, f, false); for (const [i, s, g] of [[0, 'L', 1], [1, 'R', -1]]) { let x = o[0], y = o[1], z = o[2]; turn(p, q, 0, g * A.half, -A.drop, 0); x += p[0]; y += p[1]; z += p[2]; qmul(t, 0, q, 0, q, B['leg' + s] * 4); turn(p, t, 0, 0, -A.thigh, 0); x += p[0]; y += p[1]; z += p[2]; qmul(t, 0, t, 0, q, B['shin' + s] * 4); turn(p, t, 0, 0, -A.shin, 0); feet.set([x + p[0], y + p[1], z + p[2]], f * 6 + i * 3); } }
+  for (let f = 0; f < N; f++) { frame(q, o, f, false); qmul(t, 0, q, 0, q, 4); qmul(t, 0, t, 0, q, 8); const lean = abs(turn(p, t, 0, 0, 1, 0)[2]); qmul(t, 0, t, 0, q, 12); qmul(t, 0, t, 0, q, 16); const bow = -turn(p, t, 0, 0, 0, 1)[1];
+    for (const [i, s, g] of [[0, 'L', 1], [1, 'R', -1]]) { let x = o[0], y = o[1], z = o[2]; turn(p, q, 0, g * A.half, -A.drop, 0); x += p[0]; y += p[1]; z += p[2]; qmul(t, 0, q, 0, q, B['leg' + s] * 4); turn(p, t, 0, 0, -A.thigh, 0); x += p[0]; y += p[1]; z += p[2]; qmul(t, 0, t, 0, q, B['shin' + s] * 4); turn(p, t, 0, 0, -A.shin, 0); feet.set([x + p[0], y + p[1], z + p[2]], f * 6 + i * 3); }
+    const off = abs((feet[f * 6 + 2] + feet[f * 6 + 5]) / 2 + 0.02), still = 1 - ss(0.4, 1.8, hypot(o[3], o[4])); BIAS[f] = still * (max(0, bow - 0.25) * 2 + max(0, lean - 0.15) * 3 + max(0, off - 0.06) * 6) + max(0, lean - 0.5) * 8 + max(0, 0.86 - o[1]) * 10; }
   D.clips.forEach((c, ci) => {
     const X = new Float32Array(c.n + 19), Z = new Float32Array(c.n + 19), Y = new Float32Array(c.n + 19), e = c.at + c.n;
     for (let i = 1; i < c.n + 19; i++) { const f = min(c.at + i - 1, e - 1) * 6, a = Y[i - 1], vx = D.R[f + 3] / 2000 / FPS, vz = D.R[f + 4] / 2000 / FPS; X[i] = X[i - 1] + vx * cos(a) + vz * sin(a); Z[i] = Z[i - 1] - vx * sin(a) + vz * cos(a); Y[i] = a + (i < c.n ? D.R[f + 5] / 2000 / FPS : 0); }
@@ -101,9 +103,9 @@ export class Mover {
     for (let i = 1; i <= n; i++) { const e = exp((-i * h) / tau); vx = this.vx + this.ax * tau * (1 - e); vz = this.vz + this.az * tau * (1 - e); const s = hypot(vx, vz), m = s > 0.01 ? slow(s) / s : 1; a += this.w * h * exp(-i * h / 0.5); x += (vx * m) * h * cos(a) + vz * m * h * sin(a); z += -vx * m * h * sin(a) + vz * m * h * cos(a); if (i === AHEAD[j]) { want[j * 2] = x; want[j * 2 + 1] = z; want[6 + j * 2] = sin(a); want[7 + j * 2] = cos(a); j++; } }
     const cur = min(floor(this.f), N - 1), at = (this.mir ? N + cur : cur) * NF; for (let d = 0; d < 12; d++) want[d] *= SCALE[d]; for (let d = 12; d < NF; d++) want[d] = FEAT[at + d];
     let best = 1e9, bf = -1, bm = false; const L = stand ? LIST.stand : LIST.move;
-    if (!must && (OK[cur] === 1 && !stand || OK[cur] === 2 && stand)) { let e = 0; for (let d = 0; d < 12; d++) e += (FEAT[at + d] - want[d]) ** 2; best = e * 0.8 - 0.12; bf = this.f; bm = this.mir; }
+    if (!must && (OK[cur] === 1 && !stand || OK[cur] === 2 && stand)) { let e = 0; for (let d = 0; d < 12; d++) e += (FEAT[at + d] - want[d]) ** 2; best = e * 0.8 - (speed < 0.4 ? 0.6 : 0.12) + BIAS[cur]; bf = this.f; bm = this.mir; }
     for (let m = 0; m < 2; m++) for (let i = 0; i < L.length; i++) {
-      const f = L[i], b = (m ? N + f : f) * NF; let e = 0; for (let d = 0; d < 12; d++) { const q = FEAT[b + d] - want[d]; e += q * q; } if (e >= best) continue;
+      const f = L[i]; if (speed < 0.4 && abs(f - cur) < 45) continue; const b = (m ? N + f : f) * NF; let e = BIAS[f]; for (let d = 0; d < 12; d++) { const q = FEAT[b + d] - want[d]; e += q * q; } if (e >= best) continue;
       for (let d = 12; d < NF; d++) { const q = FEAT[b + d] - want[d]; e += q * q; } if (e < best) { best = e; bf = f; bm = !!m; }
     }
     if (bf < 0) { bf = this.f; bm = this.mir; }
@@ -145,13 +147,16 @@ export class Blend {
 
 // Boots: a planted one stays on its spot, steps stretch to the real speed, and none goes under the grass.
 export class Feet {
-  constructor(dims) { this.d = dims; this.x = this.z = this.yaw = 0; this.sh = [0, 0]; this.s = { L: { off: [0, 0], on: false, at: [0, 0] }, R: { off: [0, 0], on: false, at: [0, 0] } }; }
+  constructor(dims) { this.d = dims; this.x = this.z = this.yaw = 0; this.sh = [0, 0]; this.s = { L: { off: [0, 0], on: false, at: [0, 0], step: 1 }, R: { off: [0, 0], on: false, at: [0, 0], step: 1 } }; this.rest = 0; }
   move(dt, side, forward, w) { this.yaw += w * dt; const s = sin(this.yaw), c = cos(this.yaw); this.x += (side * c + forward * s) * dt; this.z += (forward * c - side * s) * dt; }
   // q: all joints, h: hips. down: bits for the feet on the ground. k: longer steps by this much along (dx, dz).
   fix(dt, q, h, down, k, dx, dz, still = false) {
     const d = this.d, W = new Float32Array(16), t = new Float32Array(4), p = [0, 0, 0], sn = sin(this.yaw), cs = cos(this.yaw), { L, R } = this.s, e = 1 - exp(-dt * 8);
+    // Standing with the boots left behind or too far ahead: bring them back under him, one small step at a time.
+    this.rest = still ? this.rest + dt : 0;
+    if (this.rest > 0.12 && L.step >= 1 && R.step >= 1) { const a = hypot(L.off[0] + this.sh[0], L.off[1] + this.sh[1]), b = hypot(R.off[0] + this.sh[0], R.off[1] + this.sh[1]), S = a > b ? L : R; if (max(a, b) > 0.07) { S.step = 0; S.from = [...S.off]; } }
     // Rather than lean over boots that stayed behind, the whole body eases back over them.
-    for (let i = 0; i < 2; i++) { const w = (L.on ? L.off[i] : 0) * (R.on ? 0.5 : 0.35) + (R.on ? R.off[i] : 0) * (L.on ? 0.5 : 0.35); this.sh[i] = clamp((this.sh[i] + w * e) * exp(-dt * (still ? 0.25 : 4)), -0.22, 0.22); }
+    for (let i = 0; i < 2; i++) { const w = (L.on ? L.off[i] : 0) * (R.on ? 0.5 : 0.35) + (R.on ? R.off[i] : 0) * (L.on ? 0.5 : 0.35); this.sh[i] = clamp((this.sh[i] + w * e) * exp(-dt * (L.step < 1 || R.step < 1 ? 3 : still ? 0.25 : 4)), -0.22, 0.22); }
     h[0] += this.sh[0] * cs - this.sh[1] * sn; h[2] += this.sh[0] * sn + this.sh[1] * cs;
     for (const [S, g, bit] of [['L', 1, 1], ['R', -1, 2]]) {
       const l = B['leg' + S] * 4, s = B['shin' + S] * 4, f = B['foot' + S] * 4, m = this.s[S];
@@ -159,9 +164,10 @@ export class Feet {
       qmul(W, 0, q, 0, q, l); turn(p, W, 0, 0, -d.thigh, 0); const K = [H[0] + p[0], H[1] + p[1], H[2] + p[2]]; qmul(W, 4, W, 0, q, s); turn(p, W, 4, 0, -d.shin, 0); const E = [K[0] + p[0], K[1] + p[1], K[2] + p[2]]; qmul(W, 8, W, 4, q, f);
       const G = [...E]; if (k !== 1) { const a = (G[0] - h[0]) * dx + (G[2] - h[2]) * dz; G[0] += a * (k - 1) * dx; G[2] += a * (k - 1) * dz; }
       const ball = turn([0, 0, 0], W, 8, 0, -d.ankle, 0.11), bx = G[0] + ball[0], bz = G[2] + ball[2], wx = this.x + bx * cs + bz * sn, wz = this.z + bz * cs - bx * sn;
-      if (down & bit) { if (!m.on) { m.on = true; m.at = [wx + m.off[0], wz + m.off[1]]; } let ox = m.at[0] - wx, oz = m.at[1] - wz; const far = hypot(ox, oz), lim = 0.16; if (far > lim) { ox *= lim / far; oz *= lim / far; m.at = [wx + ox, wz + oz]; } m.off = [ox, oz]; } else { m.on = false; const e = exp(-dt * 13); m.off[0] *= e; m.off[1] *= e; }
+      let up = 0; if (m.step < 1) { m.step = min(1, m.step + dt / 0.3); const e = 1 - ss(0, 1, m.step); m.off = [m.from[0] * e, m.from[1] * e]; m.on = false; up = 0.07 * sin(PI * m.step); }
+      else if (down & bit) { if (!m.on) { m.on = true; m.at = [wx + m.off[0], wz + m.off[1]]; } let ox = m.at[0] - wx, oz = m.at[1] - wz; const far = hypot(ox, oz), lim = 0.16; if (far > lim) { ox *= lim / far; oz *= lim / far; m.at = [wx + ox, wz + oz]; } m.off = [ox, oz]; } else { m.on = false; const e = exp(-dt * 13); m.off[0] *= e; m.off[1] *= e; }
       G[0] += m.off[0] * cs - m.off[1] * sn; G[2] += m.off[0] * sn + m.off[1] * cs;
-      const toe = turn(p, W, 8, 0, -d.ankle, 0.15)[1], heel = turn(p, W, 8, 0, -d.ankle, -0.06)[1], floor = -min(toe, heel); if (G[1] < floor) G[1] = floor; else if (down & bit) G[1] += (floor - G[1]) * 0.6;
+      const toe = turn(p, W, 8, 0, -d.ankle, 0.15)[1], heel = turn(p, W, 8, 0, -d.ankle, -0.06)[1], floor = -min(toe, heel); if (G[1] < floor) G[1] = floor; else if (down & bit) G[1] += (floor - G[1]) * 0.6; G[1] += up;
       // Bend the knee to the new length, then swing the whole leg onto the spot.
       let tx = G[0] - H[0], ty = G[1] - H[1], tz = G[2] - H[2]; const L = hypot(tx, ty, tz), R = clamp(L, abs(d.thigh - d.shin) + 0.05, (d.thigh + d.shin) * 0.997), ux = K[0] - H[0], uy = K[1] - H[1], uz = K[2] - H[2], vx = E[0] - K[0], vy = E[1] - K[1], vz = E[2] - K[2];
       if (hypot(G[0] - E[0], G[1] - E[1], G[2] - E[2]) < 0.0015) continue;
@@ -178,4 +184,12 @@ export function steer(q, h, a) {
   if (abs(a) < 0.01) return; const t = new Float32Array(4), u = new Float32Array(4), c = cos(a), s = sin(a), x = h[0]; h[0] = x * c + h[2] * s; h[2] = h[2] * c - x * s;
   qexp(t, 0, 0, a, 0); qmul(q, 0, t, 0, q, 0);
   for (const j of [B.spine, B.chest]) { qexp(t, 0, 0, -a / 2, 0); qmul(q, j * 4, t, 0, q, j * 4); }
+}
+
+// Players look at the play, not at their feet or away over a shoulder: lift a bowed head and bring a turned one back.
+export function level(q, share) {
+  const t = new Float32Array(4), p = [0, 0, 0]; qmul(t, 0, q, 0, q, 4); for (const j of [B.chest, B.neck, B.head]) qmul(t, 0, t, 0, q, j * 4); turn(p, t, 0, 0, 0, 1);
+  const bow = -max(0, Math.asin(clamp(-p[1], -1, 1)) - 0.09) * share, side = -clamp(atan2(p[0], p[2]), -1.6, 1.6) * share * 0.8;
+  qexp(t, 0, 0, side / 2, 0); for (const j of [B.neck, B.head]) qmul(q, j * 4, t, 0, q, j * 4);
+  qexp(t, 0, bow / 2, 0, 0); for (const j of [B.neck, B.head]) qmul(q, j * 4, q, j * 4, t, 0);
 }
