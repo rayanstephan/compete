@@ -1,4 +1,5 @@
 // Screens for playing with friends: make or join a room, then the room itself.
+import { LEVEL_NAMES } from '../sim/index.js';
 import { h, wipe } from './dom.js';
 import { badge } from './badge.js';
 import { back, seg } from './menus.js';
@@ -31,7 +32,7 @@ export function room(app, el) {
   const over = [0, 1].some((i) => r.people.filter((p) => p.on && p.side === i).length > cap), names = r.people.filter((p) => p.id !== f.you).map((p) => p.nick);
   const nick = h('select', { 'aria-label': 'Your name in this room', onchange: (e) => app.setNick(+e.target.value) }, NICKS.map((n, i) => h('option', { value: String(i), selected: i === me.nick, disabled: names.includes(i) }, n)));
   const set = (o) => app.setRoom(o), say = (k, v) => h('div.field', h('label', k), h('b', v));
-  const diff = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }, len = { 60: '2 min', 120: '4 min', 240: '8 min' };
+  const diff = LEVEL_NAMES, len = { 60: '2 min', 120: '4 min', 240: '8 min' };
   const wait = !f.up ? 'Connecting again…' : over ? `Only ${cap} people fit on one side at ${s.format} a side.` : host ? (r.people.length < 2 ? 'Share the code, then start when everyone is in.' : '') : leader?.on ? `${NICKS[leader.nick]} starts the match.` : '';
   wipe(el, h('div.panel.wide.lobby',
     h('header', h('button.back', { onclick: () => app.leaveRoom(), 'aria-label': 'Leave the room' }, '‹'), h('h2', 'Room'), h('b.roomcode', { 'aria-label': 'Room code ' + [...r.code].join(' ') }, r.code), h('button.small', { onclick: (e) => app.shareRoom(e.target) }, 'Share')),

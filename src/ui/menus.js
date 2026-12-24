@@ -11,7 +11,7 @@ const logo = () => h('h1.logo', { 'aria-label': 'ComPete' }, h('span', 'Com'), h
 export const seg = (label, opts, value, set) => {
   const row = h('div.seg', { role: 'group', 'aria-label': label });
   const draw = (v) => wipe(row, opts.map(([k, t]) => h('button' + (k === v ? '.on' : ''), { onclick: () => { set(k); draw(k); }, 'aria-pressed': String(k === v) }, t)));
-  draw(value); return h('div.field', h('label', label), row);
+  draw(value); return h('div.field' + (opts.length > 3 ? '.many' : ''), h('label', label), row);
 };
 
 export const musicButton = (app) => h('button.small.music', { onclick: (e) => { app.music.setOn(!app.music.on); e.target.textContent = app.music.on ? 'Music on' : 'Music off'; e.target.classList.toggle('off', !app.music.on); } }, app.music.on ? 'Music on' : 'Music off');

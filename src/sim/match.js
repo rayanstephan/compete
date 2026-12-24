@@ -16,7 +16,7 @@ import { autoSwitch, newController, readController } from './control.js';
 /**
  * @param {object} o
  * @param {4|5|7|11} o.format      players a side; 4 is arcade mode
- * @param {string} o.difficulty    easy | medium | hard
+ * @param {string} o.difficulty    easy | medium | hard | extreme
  * @param {number} o.half          real seconds per half
  * @param {number} o.seed
  * @param {object[][]} o.lineups   two arrays of players in formation order: { id, ratings, height, foot, star }

@@ -5,7 +5,7 @@ import { dress } from './kit.js';
 import { face, photoCredit } from './faces.js';
 import { back, seg, musicButton } from './menus.js';
 import { loadIndex, loadLeague, pickLineup } from '../data/teams.js';
-import { FORMATIONS } from '../sim/index.js';
+import { FORMATIONS, LEVEL_NAMES } from '../sim/index.js';
 
 // The name on the shirt, in ordinary letters: Mbappé, Vini Jr., De Ligt.
 const last = (p) => { const l = p.name.split(' ').slice(-1)[0], s = (p.shirt ?? l).toLowerCase(); return p.star ? p.name : s === l.toLowerCase() ? l : s.replace(/(^|[\s.'’-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()); };
@@ -36,7 +36,7 @@ export function setup(app, el) {
   duel(app, el, 'setup', 'New match', [
       seg('Style', [['real', 'Realistic'], ['arcade', 'Arcade']], o.mode, (v) => { app.set({ mode: v }); setup(app, el); }),
       o.mode === 'arcade' ? h('div.field.wide', h('label', 'Arcade rules'), h('p.note', 'Three a side plus keepers, inside walls. No fouls. Three goals in a row sets the ball on fire.')) : seg('Players a side', [[5, '5'], [7, '7'], [11, '11']], o.format, (v) => { app.set({ format: v }); setup(app, el); }),
-      seg('Difficulty', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']], o.difficulty, (v) => app.set({ difficulty: v })),
+      seg('Difficulty', Object.entries(LEVEL_NAMES), o.difficulty, (v) => app.set({ difficulty: v })),
       seg('Match length', [[60, '2 min'], [120, '4 min'], [240, '8 min']], o.half, (v) => app.set({ half: v })),
       h('div.go', h('button.mid', { onclick: () => app.go('lineup') }, 'Players'), h('button.big', { onclick: () => app.play() }, 'Kick off'))]);
 }

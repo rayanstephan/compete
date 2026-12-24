@@ -76,7 +76,10 @@ export const DIFFICULTY = {
   easy:   { think: 0.4, err: 1.35, speed: 0.93, tackle: 1.4, win: -0.04, keeper: 0.28, reach: 1, shoot: 1, press: 1, lead: 0.5, bite: 0.85, smash: 0.25, foul: 0.3 },
   medium: { think: 0.18, err: 0.9, speed: 1.05, tackle: 2.8, win: 0.16, keeper: 0.23, reach: 1.13, shoot: 1.1, press: 1, lead: 0.85, bite: 0.55, smash: 0.7, foul: 0.65 },
   hard:   { think: 0.08, err: 0.5, speed: 1.12, tackle: 4.4, win: 0.3, keeper: 0.16, reach: 1.32, shoot: 1.2, press: 2, lead: 1, bite: 0.25, smash: 1.3, foul: 0.65 },
+  extreme: { think: 0.05, err: 0.28, speed: 1.26, tackle: 8, win: 0.5, keeper: 0.12, reach: 1.5, shoot: 1.7, press: 2, lead: 1, bite: 0.12, smash: 1.7, foul: 0.65 },
 };
+// The names on the buttons, easiest first.
+export const LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard', extreme: 'Extreme' };
 // Computer teammates of a human always play at this level.
 export const TEAMMATE = { ...DIFFICULTY.medium, speed: 1, err: 0.9, tackle: 0.8, keeper: 0.25, reach: 1.06, smash: 0.35, foul: 0.6 };
 // Help for the person playing. aim: how far a pass may bend towards a teammate, in radians.
@@ -85,6 +88,7 @@ export const HELP = {
   easy: { aim: 0.6, shot: 0.8, touch: 0.45, loose: 0.75 },
   medium: { aim: 0.35, shot: 1.4, touch: 0.7, loose: 0.9 },
   hard: { aim: 0.16, shot: 2.1, touch: 1, loose: 1 },
+  extreme: { aim: 0.16, shot: 2.1, touch: 1, loose: 1 }, // the computer is tougher, your own player is not worse
 };
 
 // Realistic mode: how the referee sees things. Chances of a foul when a tackle misses the ball.
@@ -101,4 +105,4 @@ export const HOLD = { tap: 0.16, full: 0.8, shot: 0.3, near: 10, far: 40, pace: 
 // Free kicks at goal and penalties, when a person lines them up.
 //  back: length of the run-up    time: seconds before it is taken for you    aim: how fast the target moves, 1/s
 //  charge: seconds to full strength    curl: most sidespin, rad/s    err: how far it may miss, in metres at 20 m, by difficulty
-export const SETKICK = { back: 2.3, time: 15, aim: 1.25, charge: 1.4, curl: 60, slow: 17, fast: 30, err: { easy: 0.35, medium: 0.7, hard: 1.1 } };
+export const SETKICK = { back: 2.3, time: 15, aim: 1.25, charge: 1.4, curl: 60, slow: 17, fast: 30, err: { easy: 0.35, medium: 0.7, hard: 1.1, extreme: 1.1 } };
