@@ -265,7 +265,7 @@ export function stepShootout(s, inputs = []) {
     return s;
   }
   // Aftermath: a goalkeeper who saved it gets up and celebrates.
-  if (s.shot.how === 'save' && s.phaseT > 1.15 && g.act?.type !== 'celebrate') { g.act = { type: 'celebrate', t: 0, dur: 4, lock: false }; s.dive = null; g.vz = 0; }
+  if (s.shot.how === 'save' && s.phaseT > 1.15 && !s.shot.up) { s.shot.up = true; g.act = b.held ? null : { type: 'celebrate', t: 0, dur: 4, lock: false }; s.dive = null; g.vz = 0; } // or stands there holding it
   if (g.act?.type === 'celebrate') g.act.t += DT;
   if (s.phaseT > (s.winner >= 0 ? 3.4 : 2.9)) {
     if (s.winner >= 0) { s.phase = 'full'; s.phaseT = 0; s.events.push({ type: 'full', score: [...s.score], winner: s.winner }); return s; }
