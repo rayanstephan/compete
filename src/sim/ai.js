@@ -12,7 +12,7 @@ export function readBall(m) {
   m.predT -= DT;
   if (m.predT > 0) return;
   m.predT = 0.1;
-  m.pred = predictBall(m.ball, m.pitch);
+  m.pred = predictBall({ ...m.ball, kn: 0 }, m.pitch);
   const L = m.pitch.length / 2 + 1, W = m.pitch.width / 2 + 1;
   for (const p of m.players) {
     const v = topSpeed(p, true) * 0.92;

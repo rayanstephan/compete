@@ -54,7 +54,7 @@ export function help(app, el, to = 'home') {
       row('Run', 'Arrows or WASD', 'Left thumb', 'Drag anywhere on the left'), row('Sprint', 'Shift', 'Push the thumb further', 'Tired legs slow down'),
       row('Pass', 'J or Z', 'Pass', 'Point at a teammate'), row('Shoot', 'K, X or Space', 'Shoot', 'Hold for power, aim up or down for the corners'),
       row('Through ball', 'L or C', 'Through', 'Plays it ahead of a runner'), row('Skill move', 'I or V', 'Skill', 'Forward: step-over. Sideways: cut. Back: spin. Press twice: rainbow flick'),
-      row('Curler', 'I while holding Shoot', 'Slide from Shoot to Skill', 'Bends round the keeper'), row('Chip', 'L while holding Shoot', 'Slide from Shoot to Through', 'Over a keeper who has come out'), row('Fake shot', 'J while holding Shoot', 'Slide from Shoot to Pass', 'Sends defenders the wrong way'))),
+      row('Curler', 'I while holding Shoot', 'Slide from Shoot to Skill', 'Bends round the keeper'), row('Chip', 'L while holding Shoot', 'Slide from Shoot to Through', 'Over a keeper who has come out'), row('Fake shot', 'J while holding Shoot', 'Slide from Shoot to Pass', 'Sends defenders the wrong way'), row('Free kick, penalty', 'Arrows, I, then hold Shoot', 'Stick, tap a spin, hold Shoot', 'Aim, pick a spin, hold for strength'))),
     h('table', h('thead', h('tr', h('th', 'Without it'), h('th', 'Keyboard'), h('th', 'Touch'), h('th', 'Tip'))), h('tbody',
       row('Tackle', 'K, X or Space', 'Tackle', 'Get close first'), row('Slide', 'L, C, I or V', 'Slide', 'Reaches further, slow to get up'), row('Switch player', 'J or Z', 'Switch', 'Picks someone near the ball'))),
     h('table', h('thead', h('tr', h('th', 'Arcade mode'), h('th', 'Keyboard'), h('th', 'Touch'), h('th', 'Tip'))), h('tbody',

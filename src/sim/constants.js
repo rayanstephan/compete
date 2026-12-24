@@ -92,5 +92,5 @@ export const REF = { stand: 0.42, slide: 0.7, behind: 1.5, box: 0.4, eleven: 1.5
 
 // Free kicks at goal and penalties, when a person lines them up.
 //  back: length of the run-up    time: seconds before it is taken for you    aim: how fast the target moves, 1/s
-//  curl: most sidespin, rad/s    err: how far it may miss, in metres at 20 m, by difficulty
-export const SETKICK = { back: 2.3, time: 15, aim: 1.25, curl: 60, slow: 17, fast: 30, err: { easy: 0.35, medium: 0.7, hard: 1.1 } };
+//  charge: seconds to full strength    curl: most sidespin, rad/s    err: how far it may miss, in metres at 20 m, by difficulty
+export const SETKICK = { back: 2.3, time: 15, aim: 1.25, charge: 1.4, curl: 60, slow: 17, fast: 30, err: { easy: 0.35, medium: 0.7, hard: 1.1 } };

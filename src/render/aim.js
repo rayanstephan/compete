@@ -1,7 +1,7 @@
 // Lining up a free kick or a penalty: the view from behind the ball, a target on the goal and the path the ball
 // is meant to take. It reads the match and never changes it.
 import * as T from '../../vendor/three.js';
-import { aimed, aimedKick, chargeTime, dirOf, flyBall } from '../sim/index.js';
+import { aimed, aimedKick, dirOf, flyBall, strengthOf } from '../sim/index.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const DOTS = 26, SHOWN = { easy: 1, medium: 0.6, hard: 0.25 }; // how much of the path each difficulty shows
@@ -28,7 +28,7 @@ export class AimView {
   }
 
   draw(m, r, c, p) {
-    const P = m.pitch, b = m.ball, d = dirOf(m, r.team), power = c.charge >= 0 ? clamp(c.charge / chargeTime(m), 0.12, 1) : 0.6;
+    const P = m.pitch, b = m.ball, d = dirOf(m, r.team), power = c.charge >= 0 ? strengthOf(c) : 0.6;
     this.mark.position.set((d * P.length) / 2 - d * 0.1, lerp(0.3, P.goalH - 0.3, r.aim.up), r.aim.side * (P.goalW / 2 - 0.35)); this.mark.rotation.y = -d * Math.PI / 2;
     const { v, spin } = aimedKick(m, p, r.aim, power, r.shot ? r.men : null, r.wall), g = { x: b.x, y: b.y, z: b.z, ...v, ...spin }, path = [];
     while (path.length < 150 && g.x * d < P.length / 2) { flyBall(g, 1 / 60); path.push([g.x, g.y, g.z]); }
