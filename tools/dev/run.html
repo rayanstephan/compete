@@ -16,7 +16,7 @@ const grid = new T.GridHelper(80, 80, '#9fd08a', '#6fa05e'); grid.position.y = 0
 const team = await loadTeam('la-liga', 'barcelona'), p = q.has('child') ? starPlayer(DEFAULT_STAR) : team.squad.find((x) => x.n === 10), m = makePlayerMesh(p, team.kits.home, { detail: 512 }); s.add(m.group);
 // Wanted speed (m/s) and heading at each time; the body follows with the match's own limits.
 const PLAN = {
-  run: () => [5.2, 0], sprint: (t) => [t < 0.4 ? 0 : 8.1, 0], walk: () => [1.5, 0], stand: () => [0, 0], stop: (t) => [t < 1.6 ? 6 : 0, 0], turn: (t) => [5.2, t < 1.4 ? 0 : 2.6], cut: (t) => [5.5, t < 1.4 ? 0 : 1.4], curve: (t) => [5, t * 1.2],
+  run: () => [+(q.get('v') ?? 5.2), 0], sprint: (t) => [t < 0.4 ? 0 : 8.1, 0], walk: () => [1.5, 0], stand: () => [0, 0], stop: (t) => [t < 1.6 ? 6 : 0, 0], turn: (t) => [5.2, t < 1.4 ? 0 : 2.6], cut: (t) => [5.5, t < 1.4 ? 0 : 1.4], curve: (t) => [5, t * 1.2],
   side: () => [2.6, 0, Math.PI / 2], back: () => [2.6, 0, Math.PI], start: (t) => [t < 0.8 ? 0 : 5.5, 0], kick: () => [4.5, 0], standkick: () => [0.4, 0], mix: (t) => [t < 0.8 ? 0 : t < 2.4 ? 5.4 : t < 3.4 ? 0 : t < 5 ? 5.4 : t < 6.6 ? 7.8 : 1.4, t < 3.4 ? 0 : t < 5.8 ? 2.2 : 3.6],
 }[path];
 const a = new Animator(m, +(q.get('seed') ?? 0.3)), st = { t: 0, x: 0, z: 0, vx: 0, vz: 0, face: 0, act: null }, H = 1 / 60, wrap = (x) => x - 2 * Math.PI * Math.round(x / (2 * Math.PI)), slip = [];

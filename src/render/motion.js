@@ -44,17 +44,17 @@ const contact = (f, mir) => { const c = D.C[f]; return mir ? ((c & 1) << 1) | ((
 
 // What each moment looks like to the search: path and facing 0.2, 0.4 and 0.6 s ahead, both feet and how they move.
 const NF = 24, AHEAD = [6, 12, 18], N = D.frames, FEAT = new Float32Array(N * 2 * NF), CLIP = new Uint16Array(N), OK = new Uint8Array(N); // OK 1: move, 2: standing about, 0: too near the end or a kick
-const SCALE = new Float32Array(NF), BIAS = new Float32Array(N); // BIAS: how odd a moment looks on a player: head bowed or leaning off the feet when slow, bent double or crouching at any pace
+const SCALE = new Float32Array(NF), BIAS = new Float32Array(N); // BIAS: how odd a moment looks on a player: head bowed or leaning off the feet when slow, bent double, crouching, or about to run out of recording at any pace
 {
   const q = new Float32Array(J * 4), o = new Float32Array(6), t = new Float32Array(4), p = [0, 0, 0], feet = new Float32Array(N * 6);
   for (let f = 0; f < N; f++) { frame(q, o, f, false); qmul(t, 0, q, 0, q, 4); qmul(t, 0, t, 0, q, 8); const lean = abs(turn(p, t, 0, 0, 1, 0)[2]); qmul(t, 0, t, 0, q, 12); qmul(t, 0, t, 0, q, 16); const bow = -turn(p, t, 0, 0, 0, 1)[1];
     for (const [i, s, g] of [[0, 'L', 1], [1, 'R', -1]]) { let x = o[0], y = o[1], z = o[2]; turn(p, q, 0, g * A.half, -A.drop, 0); x += p[0]; y += p[1]; z += p[2]; qmul(t, 0, q, 0, q, B['leg' + s] * 4); turn(p, t, 0, 0, -A.thigh, 0); x += p[0]; y += p[1]; z += p[2]; qmul(t, 0, t, 0, q, B['shin' + s] * 4); turn(p, t, 0, 0, -A.shin, 0); feet.set([x + p[0], y + p[1], z + p[2]], f * 6 + i * 3); }
-    const off = abs((feet[f * 6 + 2] + feet[f * 6 + 5]) / 2 + 0.02), still = 1 - ss(0.4, 1.8, hypot(o[3], o[4])); BIAS[f] = still * (max(0, bow - 0.25) * 2 + max(0, lean - 0.15) * 3 + max(0, off - 0.06) * 6) + max(0, lean - 0.5) * 8 + max(0, 0.86 - o[1]) * 10; }
+    const off = abs((feet[f * 6 + 2] + feet[f * 6 + 5]) / 2 + 0.02), still = 1 - ss(0.4, 1.8, hypot(o[3], o[4])); BIAS[f] = still * (max(0, bow - 0.25) * 2 + max(0, lean - 0.15) * 3 + max(0, off - 0.06) * 6) + max(0, lean - 0.34) * 5 + max(0, 0.88 - o[1]) * 10; }
   D.clips.forEach((c, ci) => {
     const X = new Float32Array(c.n + 19), Z = new Float32Array(c.n + 19), Y = new Float32Array(c.n + 19), e = c.at + c.n;
     for (let i = 1; i < c.n + 19; i++) { const f = min(c.at + i - 1, e - 1) * 6, a = Y[i - 1], vx = D.R[f + 3] / 2000 / FPS, vz = D.R[f + 4] / 2000 / FPS; X[i] = X[i - 1] + vx * cos(a) + vz * sin(a); Z[i] = Z[i - 1] - vx * sin(a) + vz * cos(a); Y[i] = a + (i < c.n ? D.R[f + 5] / 2000 / FPS : 0); }
     for (let i = 0; i < c.n; i++) {
-      const f = c.at + i, a = Y[i], w = []; CLIP[f] = ci; OK[f] = i > c.n - 6 || (D.C[f] & 4) ? 0 : c.kind === 'stand' ? 2 : c.kind === 'kick' ? 0 : 1;
+      const f = c.at + i, a = Y[i], w = []; CLIP[f] = ci; BIAS[f] += max(0, 16 - (c.n - 5 - i)) * 0.09; OK[f] = i > c.n - 6 || (D.C[f] & 4) ? 0 : c.kind === 'stand' ? 2 : c.kind === 'kick' ? 0 : 1;
       for (const k of AHEAD) { const x = X[i + k] - X[i], z = Z[i + k] - Z[i]; w.push(x * cos(a) - z * sin(a), x * sin(a) + z * cos(a)); }
       for (const k of AHEAD) w.push(sin(Y[i + k] - a), cos(Y[i + k] - a));
       const n = i + 1 < c.n ? f + 1 : f, b = n > f ? f : f - 1; for (let s = 0; s < 2; s++) for (let d = 0; d < 3; d++) w.push(feet[f * 6 + s * 3 + d]); for (let s = 0; s < 2; s++) for (let d = 0; d < 3; d++) w.push((feet[(b + 1) * 6 + s * 3 + d] - feet[b * 6 + s * 3 + d]) * FPS);
@@ -102,10 +102,10 @@ export class Mover {
     this.wait = 0.12 + this.seed * 0.03; const k = speed > 0.01 ? slow(speed) / speed : 1, tau = 0.22; let x = 0, z = 0, a = 0, j = 0, vx = this.vx, vz = this.vz; const T = 0.6, n = 18, h = T / n;
     for (let i = 1; i <= n; i++) { const e = exp((-i * h) / tau); vx = this.vx + this.ax * tau * (1 - e); vz = this.vz + this.az * tau * (1 - e); const s = hypot(vx, vz), m = s > 0.01 ? slow(s) / s : 1; a += this.w * h * exp(-i * h / 0.5); x += (vx * m) * h * cos(a) + vz * m * h * sin(a); z += -vx * m * h * sin(a) + vz * m * h * cos(a); if (i === AHEAD[j]) { want[j * 2] = x; want[j * 2 + 1] = z; want[6 + j * 2] = sin(a); want[7 + j * 2] = cos(a); j++; } }
     const cur = min(floor(this.f), N - 1), at = (this.mir ? N + cur : cur) * NF; for (let d = 0; d < 12; d++) want[d] *= SCALE[d]; for (let d = 12; d < NF; d++) want[d] = FEAT[at + d];
-    let best = 1e9, bf = -1, bm = false; const L = stand ? LIST.stand : LIST.move;
-    if (!must && (OK[cur] === 1 && !stand || OK[cur] === 2 && stand)) { let e = 0; for (let d = 0; d < 12; d++) e += (FEAT[at + d] - want[d]) ** 2; best = e * 0.8 - (speed < 0.4 ? 0.6 : 0.12) + BIAS[cur]; bf = this.f; bm = this.mir; }
+    let best = 1e9, bf = -1, bm = false; const odd = 1 - 0.6 * min(1, hypot(this.ax, this.az) / 9); const L = stand ? LIST.stand : LIST.move;
+    if (!must && (OK[cur] === 1 && !stand || OK[cur] === 2 && stand)) { let e = 0; for (let d = 0; d < 12; d++) e += (FEAT[at + d] - want[d]) ** 2; best = e * 0.8 - (speed < 0.4 ? 0.6 : 0.12) + BIAS[cur] * odd; bf = this.f; bm = this.mir; }
     for (let m = 0; m < 2; m++) for (let i = 0; i < L.length; i++) {
-      const f = L[i]; if (speed < 0.4 && abs(f - cur) < 45) continue; const b = (m ? N + f : f) * NF; let e = BIAS[f]; for (let d = 0; d < 12; d++) { const q = FEAT[b + d] - want[d]; e += q * q; } if (e >= best) continue;
+      const f = L[i]; if (speed < 0.4 && abs(f - cur) < 45) continue; const b = (m ? N + f : f) * NF; let e = BIAS[f] * odd; for (let d = 0; d < 12; d++) { const q = FEAT[b + d] - want[d]; e += q * q; } if (e >= best) continue;
       for (let d = 12; d < NF; d++) { const q = FEAT[b + d] - want[d]; e += q * q; } if (e < best) { best = e; bf = f; bm = !!m; }
     }
     if (bf < 0) { bf = this.f; bm = this.mir; }
