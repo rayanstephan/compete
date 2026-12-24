@@ -42,19 +42,21 @@ function frame(q, o, f, mir) {
 }
 const contact = (f, mir) => { const c = D.C[f]; return mir ? ((c & 1) << 1) | ((c >> 1) & 1) : c & 3; };
 
+const KIND = { move: 1, stand: 2, ready: 3 }; // what a moment can be used for: running about, standing at ease, standing ready on bent knees
 // What each moment looks like to the search: path and facing 0.2, 0.4 and 0.6 s ahead, both feet and how they move.
-const NF = 24, AHEAD = [6, 12, 18], N = D.frames, FEAT = new Float32Array(N * 2 * NF), CLIP = new Uint16Array(N), OK = new Uint8Array(N); // OK 1: move, 2: standing about, 0: too near the end or a kick
+const NF = 24, AHEAD = [6, 12, 18], N = D.frames, FEAT = new Float32Array(N * 2 * NF), CLIP = new Uint16Array(N), OK = new Uint8Array(N); // OK: a number from KIND, or 0: too near the end, a kick or another whole movement
 const SCALE = new Float32Array(NF), BIAS = new Float32Array(N); // BIAS: how odd a moment looks on a player: head bowed or leaning off the feet when slow, bent double, crouching, or about to run out of recording at any pace
 {
-  const q = new Float32Array(J * 4), o = new Float32Array(6), t = new Float32Array(4), p = [0, 0, 0], feet = new Float32Array(N * 6);
-  for (let f = 0; f < N; f++) { frame(q, o, f, false); qmul(t, 0, q, 0, q, 4); qmul(t, 0, t, 0, q, 8); const lean = abs(turn(p, t, 0, 0, 1, 0)[2]); qmul(t, 0, t, 0, q, 12); qmul(t, 0, t, 0, q, 16); const bow = -turn(p, t, 0, 0, 0, 1)[1];
+  const q = new Float32Array(J * 4), o = new Float32Array(6), t = new Float32Array(4), u = new Float32Array(4), p = [0, 0, 0], feet = new Float32Array(N * 6);
+  for (let f = 0; f < N; f++) { frame(q, o, f, false); qmul(t, 0, q, 0, q, 4); qmul(t, 0, t, 0, q, 8); const lean = abs(turn(p, t, 0, 0, 1, 0)[2]); let arms = 0; // hands held up, out in front or wide: fine in the hall, odd on a pitch
+    for (const [c, g] of [[5, 1], [9, -1]]) { qmul(u, 0, t, 0, q, c * 4); qmul(u, 0, u, 0, q, c * 4 + 4); turn(p, u, 0, 0, -0.28, 0); let hx = p[0], hy = p[1], hz = p[2]; qmul(u, 0, u, 0, q, c * 4 + 8); turn(p, u, 0, 0, -0.26, 0); hx += p[0]; hy += p[1]; hz += p[2]; arms += max(0, hy + 0.12) * 9 + max(0, hz - 0.36) * 7 + max(0, hx * g - 0.3) * 6; } qmul(t, 0, t, 0, q, 12); qmul(t, 0, t, 0, q, 16); const bow = -turn(p, t, 0, 0, 0, 1)[1];
     for (const [i, s, g] of [[0, 'L', 1], [1, 'R', -1]]) { let x = o[0], y = o[1], z = o[2]; turn(p, q, 0, g * A.half, -A.drop, 0); x += p[0]; y += p[1]; z += p[2]; qmul(t, 0, q, 0, q, B['leg' + s] * 4); turn(p, t, 0, 0, -A.thigh, 0); x += p[0]; y += p[1]; z += p[2]; qmul(t, 0, t, 0, q, B['shin' + s] * 4); turn(p, t, 0, 0, -A.shin, 0); feet.set([x + p[0], y + p[1], z + p[2]], f * 6 + i * 3); }
-    const off = abs((feet[f * 6 + 2] + feet[f * 6 + 5]) / 2 + 0.02), still = 1 - ss(0.4, 1.8, hypot(o[3], o[4])); BIAS[f] = still * (max(0, bow - 0.25) * 2 + max(0, lean - 0.15) * 3 + max(0, off - 0.06) * 6) + max(0, lean - 0.34) * 5 + max(0, 0.88 - o[1]) * 10; }
+    const off = abs((feet[f * 6 + 2] + feet[f * 6 + 5]) / 2 + 0.02), still = 1 - ss(0.4, 1.8, hypot(o[3], o[4])); BIAS[f] = still * (max(0, bow - 0.25) * 2 + max(0, lean - 0.15) * 3 + max(0, off - 0.06) * 6) + max(0, lean - 0.34) * 5 + max(0, 0.88 - o[1]) * 10 + arms; }
   D.clips.forEach((c, ci) => {
     const X = new Float32Array(c.n + 19), Z = new Float32Array(c.n + 19), Y = new Float32Array(c.n + 19), e = c.at + c.n;
     for (let i = 1; i < c.n + 19; i++) { const f = min(c.at + i - 1, e - 1) * 6, a = Y[i - 1], vx = D.R[f + 3] / 2000 / FPS, vz = D.R[f + 4] / 2000 / FPS; X[i] = X[i - 1] + vx * cos(a) + vz * sin(a); Z[i] = Z[i - 1] - vx * sin(a) + vz * cos(a); Y[i] = a + (i < c.n ? D.R[f + 5] / 2000 / FPS : 0); }
     for (let i = 0; i < c.n; i++) {
-      const f = c.at + i, a = Y[i], w = []; CLIP[f] = ci; BIAS[f] += max(0, 16 - (c.n - 5 - i)) * 0.09; OK[f] = i > c.n - 6 || (D.C[f] & 4) ? 0 : c.kind === 'stand' ? 2 : c.kind === 'kick' ? 0 : 1;
+      const f = c.at + i, a = Y[i], w = []; CLIP[f] = ci; BIAS[f] += max(0, 16 - (c.n - 5 - i)) * 0.09; OK[f] = i > c.n - 6 || (D.C[f] & 4) ? 0 : KIND[c.kind] ?? 0;
       for (const k of AHEAD) { const x = X[i + k] - X[i], z = Z[i + k] - Z[i]; w.push(x * cos(a) - z * sin(a), x * sin(a) + z * cos(a)); }
       for (const k of AHEAD) w.push(sin(Y[i + k] - a), cos(Y[i + k] - a));
       const n = i + 1 < c.n ? f + 1 : f, b = n > f ? f : f - 1; for (let s = 0; s < 2; s++) for (let d = 0; d < 3; d++) w.push(feet[f * 6 + s * 3 + d]); for (let s = 0; s < 2; s++) for (let d = 0; d < 3; d++) w.push((feet[(b + 1) * 6 + s * 3 + d] - feet[b * 6 + s * 3 + d]) * FPS);
@@ -67,45 +69,56 @@ const SCALE = new Float32Array(NF), BIAS = new Float32Array(N); // BIAS: how odd
   for (let d = 0; d < NF; d++) SCALE[d] = W[d] / sqrt(sum[group[d]] / cnt[group[d]]);
   for (let f = 0; f < N * 2; f++) for (let d = 0; d < NF; d++) FEAT[f * NF + d] *= SCALE[d];
 }
-const LISTS = { move: [], stand: [] }; for (let f = 0; f < N; f += 2) if (OK[f]) LISTS[OK[f] === 2 ? 'stand' : 'move'].push(f);
-const LIST = { move: Int32Array.from(LISTS.move), stand: Int32Array.from(LISTS.stand) }, KICKS = D.clips.filter((c) => c.kind === 'kick').map((c) => ({ ...c, v: hypot(D.R[(c.at + c.hit - 8) * 6 + 3], D.R[(c.at + c.hit - 8) * 6 + 4]) / 2000 }));
-export const LEGS = { ...A, leg: LEG };
+// How fast each moment is really going, evened out over a stride: a walk stretched into a run is no run.
+const PACE = new Float32Array(N);
+for (const c of D.clips) { let sum = 0; const v = (i) => hypot(D.R[(c.at + i) * 6 + 3], D.R[(c.at + i) * 6 + 4]) / 2000, w = 10; for (let i = 0; i < min(w, c.n); i++) sum += v(i); let n = min(w, c.n);
+  for (let i = 0; i < c.n; i++) { if (i + w < c.n) { sum += v(i + w); n++; } if (i - w - 1 >= 0) { sum -= v(i - w - 1); n--; } PACE[c.at + i] = Math.log(max(sum / n, 0.35)); } }
+const LISTS = [[], [], [], []]; for (let f = 0; f < N; f += 2) LISTS[OK[f]].push(f);
+const LIST = { move: Int32Array.from(LISTS[1]), stand: Int32Array.from(LISTS[2]), ready: Int32Array.from(LISTS[3]) }, WHOLE = Object.fromEntries(D.clips.filter((c) => !KIND[c.kind] && c.kind !== 'kick').map((c) => [c.kind, c])), KICKS = D.clips.filter((c) => c.kind === 'kick').map((c) => ({ ...c, v: hypot(D.R[(c.at + c.hit - 8) * 6 + 3], D.R[(c.at + c.hit - 8) * 6 + 4]) / 2000 }));
+export const LEGS = { ...A, leg: LEG }, LENGTH = Object.fromEntries(Object.entries(WHOLE).map(([k, c]) => [k, (c.n - 2) / FPS])); // seconds of each whole movement
+const CALM = 0.08, STAY = 0.62, GAIT = 30; // a new moment must fit this much better than carrying on: movement keeps its rhythm instead of being chopped up
 
 const q1 = new Float32Array(J * 4), q2 = new Float32Array(J * 4), o1 = new Float32Array(6), o2 = new Float32Array(6), want = new Float32Array(NF);
 
 export class Mover {
   constructor(seed = 0) {
-    this.seed = seed; this.f = LIST.stand[floor(seed * LIST.stand.length) % LIST.stand.length]; this.mir = seed * 7 % 1 > 0.5; this.wait = seed * 0.15; this.kick = null;
+    this.seed = seed; this.f = LIST.stand[floor(seed * LIST.stand.length) % LIST.stand.length]; // everyone starts at a different moment of standing about this.mir = seed * 7 % 1 > 0.5; this.wait = seed * 0.15; this.kick = null;
     this.q = new Float32Array(J * 4); this.o = new Float32Array(6); this.vx = this.vz = this.ax = this.az = this.w = 0; this.rate = 1; this.stride = 1; this.steer = 0; this.jumped = false; this.pace = 0;
   }
   // vx, vz: speed to his left and forward, w: turn rate, all for a body the size of the recordings. Fills q, o. jumped: went to another moment.
-  update(dt, vx, vz, w, { stand = false, kick = null, left = false } = {}) {
-    this.jumped = false; const g = dt > 0 ? min(1, dt * 9) : 0;
+  // stand: 'stand' at ease or 'ready' on bent knees, when he is not going anywhere. whole: { kind, t } plays a whole recorded movement, t seconds in.
+  update(dt, vx, vz, w, { stand = false, kick = null, left = false, whole = null } = {}) {
+    this.jumped = false; const g = dt > 0 ? min(1, dt * 9) : 0, rx = vx, rz = vz;
+    // The match changes a player's speed many times a second. A runner keeps his rhythm and takes shorter or longer
+    // steps instead: the recordings follow the steadied speed, the length of each step follows the real one.
+    if (this.mx == null || dt <= 0) { this.mx = vx; this.mz = vz; } else { const c = cos(-w * dt), s = sin(-w * dt), x = this.mx * c + this.mz * s, z = this.mz * c - this.mx * s, k = 1 - exp(-dt / (kick ? 0.05 : CALM)); this.mx = x + (vx - x) * k; this.mz = z + (vz - z) * k; }
+    vx = this.mx; vz = this.mz;
     if (dt > 0) { // what he is about to do: keep changing speed a moment longer, in a frame that turns with him
       const c = cos(-w * dt), s = sin(-w * dt), px = this.vx * c + this.vz * s, pz = this.vz * c - this.vx * s, ex = clamp((vx - px) / dt, -14, 14), ez = clamp((vz - pz) / dt, -14, 14);
       this.ax += (ex - this.ax) * g; this.az += (ez - this.az) * g; this.w += (clamp(w, -9, 9) - this.w) * g; this.vx = vx; this.vz = vz;
     }
-    const speed = hypot(vx, vz), slow = (v) => v < 3.8 ? v : 3.8 + (v - 3.8) * 0.32; this.pace = speed;
+    const speed = hypot(vx, vz), slow = (v) => v < 4.6 ? v : 4.6 + (v - 4.6) * 0.6; this.pace = speed; // few recordings are faster than 5 m/s: a sprint is a fast run played a little quicker with longer steps
     if (kick) return this.playKick(dt, kick, left, speed);
+    if (whole && WHOLE[whole.kind]) { const c = WHOLE[whole.kind]; if (this.kick !== c) { this.kick = c; this.jumped = true; this.mir = !!whole.mirror; } this.f = clamp(c.at + whole.t * FPS, c.at, c.at + c.n - 2); this.sample(this.f, this.mir); this.rate = this.stride = 1; this.steer *= exp(-dt * 10); return; }
     const was = this.kick; this.kick = null;
     // Along the recording, a little faster or slower and with longer or shorter steps to fit the real speed.
     this.f += dt * FPS * this.rate; this.wait -= dt;
-    const c = D.clips[CLIP[min(floor(this.f), N - 1)]], end = this.f >= c.at + c.n - 5 || this.f < c.at || (!OK[min(floor(this.f), N - 1)] && !was);
+    const c = D.clips[CLIP[min(floor(this.f), N - 1)]], end = this.f >= c.at + c.n - 5 || this.f < c.at || (!OK[min(floor(this.f), N - 1)] && !was) || OK[min(floor(this.f), N - 1)] !== (stand ? KIND[stand] : 1);
     const now = min(floor(this.f), N - 1), cl = D.R[now * 6 + 3] ** 2 + D.R[now * 6 + 4] ** 2, off = abs(slow(speed) - sqrt(cl) / 2000);
     if (was || end || this.wait <= 0 || (off > 1.1 && this.wait < 0.09)) this.search(dt, slow, speed, stand, was || end);
     this.sample(this.f, this.mir);
-    const cv = hypot(this.o[3], this.o[4]), R = cv > 0.5 && speed > 0.35 ? clamp(speed / cv, 0.55, 2) : 1, r = clamp(R ** 0.55, 0.8, 1.32), k = dt > 0 ? min(1, dt * 10) : 1;
-    this.rate += (r - this.rate) * k; this.stride += (clamp(R / r, 0.6, 1.5) - this.stride) * k;
-    const st = cv > 0.7 && speed > 0.7 ? clamp(wrap(atan2(vx, vz) - atan2(this.o[3], this.o[4])), -1, 1) : 0; this.steer += (st - this.steer) * min(1, dt * 8);
+    const cv = hypot(this.o[3], this.o[4]), R = cv > 0.5 && speed > 0.35 ? clamp(speed / cv, 0.55, 2) : 1, r = clamp(R ** 0.55, 0.8, 1.32), k = dt > 0 ? min(1, dt * 10) : 1, real = hypot(rx, rz);
+    this.rate += (r - this.rate) * k; this.stride += (clamp((cv > 0.5 && real > 0.35 ? real / cv : 1) / this.rate, 0.55, 1.55) - this.stride) * (dt > 0 ? min(1, dt * 24) : 1);
+    const st = cv > 0.7 && real > 0.7 ? clamp(wrap(atan2(rx, rz) - atan2(this.o[3], this.o[4])), -1, 1) : 0; this.steer += (st - this.steer) * min(1, dt * 8);
   }
   search(dt, slow, speed, stand, must) {
-    this.wait = 0.12 + this.seed * 0.03; const k = speed > 0.01 ? slow(speed) / speed : 1, tau = 0.22; let x = 0, z = 0, a = 0, j = 0, vx = this.vx, vz = this.vz; const T = 0.6, n = 18, h = T / n;
+    this.wait = 0.16 + this.seed * 0.04; const k = speed > 0.01 ? slow(speed) / speed : 1, tau = 0.22; let x = 0, z = 0, a = 0, j = 0, vx = this.vx, vz = this.vz; const T = 0.6, n = 18, h = T / n;
     for (let i = 1; i <= n; i++) { const e = exp((-i * h) / tau); vx = this.vx + this.ax * tau * (1 - e); vz = this.vz + this.az * tau * (1 - e); const s = hypot(vx, vz), m = s > 0.01 ? slow(s) / s : 1; a += this.w * h * exp(-i * h / 0.5); x += (vx * m) * h * cos(a) + vz * m * h * sin(a); z += -vx * m * h * sin(a) + vz * m * h * cos(a); if (i === AHEAD[j]) { want[j * 2] = x; want[j * 2 + 1] = z; want[6 + j * 2] = sin(a); want[7 + j * 2] = cos(a); j++; } }
     const cur = min(floor(this.f), N - 1), at = (this.mir ? N + cur : cur) * NF; for (let d = 0; d < 12; d++) want[d] *= SCALE[d]; for (let d = 12; d < NF; d++) want[d] = FEAT[at + d];
-    let best = 1e9, bf = -1, bm = false; const odd = 1 - 0.6 * min(1, hypot(this.ax, this.az) / 9); const L = stand ? LIST.stand : LIST.move;
-    if (!must && (OK[cur] === 1 && !stand || OK[cur] === 2 && stand)) { let e = 0; for (let d = 0; d < 12; d++) e += (FEAT[at + d] - want[d]) ** 2; best = e * 0.8 - (speed < 0.4 ? 0.6 : 0.12) + BIAS[cur] * odd; bf = this.f; bm = this.mir; }
+    let best = 1e9, bf = -1, bm = false; const odd = 1 - 0.6 * min(1, hypot(this.ax, this.az) / 9), lw = Math.log(max(slow(speed), 0.35)), gait = speed > 0.7 && !stand ? GAIT : 0, calm = stand ? 2.5 : speed < 0.4 ? 0.9 : 0.45; const L = stand ? LIST[stand] : LIST.move, kind = stand ? KIND[stand] : 1;
+    if (!must && OK[cur] === kind) { let e = 0; for (let d = 0; d < 12; d++) e += (FEAT[at + d] - want[d]) ** 2; e += (PACE[cur] - lw) ** 2 * gait; best = e * STAY - calm + BIAS[cur] * odd; bf = this.f; bm = this.mir; }
     for (let m = 0; m < 2; m++) for (let i = 0; i < L.length; i++) {
-      const f = L[i]; if (speed < 0.4 && abs(f - cur) < 45) continue; const b = (m ? N + f : f) * NF; let e = BIAS[f] * odd; for (let d = 0; d < 12; d++) { const q = FEAT[b + d] - want[d]; e += q * q; } if (e >= best) continue;
+      const f = L[i]; if (speed < 0.4 && abs(f - cur) < 45) continue; const b = (m ? N + f : f) * NF; let e = BIAS[f] * odd + (PACE[f] - lw) ** 2 * gait; if (e >= best) continue; for (let d = 0; d < 12; d++) { const q = FEAT[b + d] - want[d]; e += q * q; } if (e >= best) continue;
       for (let d = 12; d < NF; d++) { const q = FEAT[b + d] - want[d]; e += q * q; } if (e < best) { best = e; bf = f; bm = !!m; }
     }
     if (bf < 0) { bf = this.f; bm = this.mir; }
@@ -150,7 +163,8 @@ export class Feet {
   constructor(dims) { this.d = dims; this.x = this.z = this.yaw = 0; this.sh = [0, 0]; this.s = { L: { off: [0, 0], on: false, at: [0, 0], step: 1 }, R: { off: [0, 0], on: false, at: [0, 0], step: 1 } }; this.rest = 0; }
   move(dt, side, forward, w) { this.yaw += w * dt; const s = sin(this.yaw), c = cos(this.yaw); this.x += (side * c + forward * s) * dt; this.z += (forward * c - side * s) * dt; }
   // q: all joints, h: hips. down: bits for the feet on the ground. k: longer steps by this much along (dx, dz).
-  fix(dt, q, h, down, k, dx, dz, still = false) {
+  // tilt: [forward, to his left] in radians: the whole body leans over its boots, which stay where they were. sit: hips this much lower, knees bent.
+  fix(dt, q, h, down, k, dx, dz, still = false, tilt = null, sit = 0) {
     const d = this.d, W = new Float32Array(16), t = new Float32Array(4), p = [0, 0, 0], sn = sin(this.yaw), cs = cos(this.yaw), { L, R } = this.s, e = 1 - exp(-dt * 8);
     // Standing with the boots left behind or too far ahead: bring them back under him, one small step at a time.
     this.rest = still ? this.rest + dt : 0;
@@ -158,24 +172,44 @@ export class Feet {
     // Rather than lean over boots that stayed behind, the whole body eases back over them.
     for (let i = 0; i < 2; i++) { const w = (L.on ? L.off[i] : 0) * (R.on ? 0.5 : 0.35) + (R.on ? R.off[i] : 0) * (L.on ? 0.5 : 0.35); this.sh[i] = clamp((this.sh[i] + w * e) * exp(-dt * (L.step < 1 || R.step < 1 ? 3 : still ? 0.25 : 4)), -0.22, 0.22); }
     h[0] += this.sh[0] * cs - this.sh[1] * sn; h[2] += this.sh[0] * sn + this.sh[1] * cs;
+    const keep = {};
+    if (tilt || sit) { // where the boots are before he leans
+      for (const [S, g] of [['L', 1], ['R', -1]]) { const l = B['leg' + S] * 4, sh = B['shin' + S] * 4, f = B['foot' + S] * 4; turn(p, q, 0, g * d.half, -d.drop, 0); const E = [h[0] + p[0], h[1] + p[1], h[2] + p[2]]; qmul(W, 0, q, 0, q, l); turn(p, W, 0, 0, -d.thigh, 0); E[0] += p[0]; E[1] += p[1]; E[2] += p[2]; qmul(W, 4, W, 0, q, sh); turn(p, W, 4, 0, -d.shin, 0); E[0] += p[0]; E[1] += p[1]; E[2] += p[2]; qmul(W, 8, W, 4, q, f); keep[S] = { E, F: W.slice(8, 12) }; }
+      if (tilt) { const a = hypot(tilt[0], tilt[1]); if (a > 1e-4) { qexp(t, 0, tilt[0], 0, tilt[1]); const y = h[1]; turn(p, t, 0, 0, y, 0); h[0] += p[0] * 0.8; h[2] += p[2] * 0.8; h[1] = y + (p[1] - y); qmul(q, 0, t, 0, q, 0); } }
+      h[1] -= sit;
+    }
     for (const [S, g, bit] of [['L', 1, 1], ['R', -1, 2]]) {
       const l = B['leg' + S] * 4, s = B['shin' + S] * 4, f = B['foot' + S] * 4, m = this.s[S];
       turn(p, q, 0, g * d.half, -d.drop, 0); const H = [h[0] + p[0], h[1] + p[1], h[2] + p[2]];
       qmul(W, 0, q, 0, q, l); turn(p, W, 0, 0, -d.thigh, 0); const K = [H[0] + p[0], H[1] + p[1], H[2] + p[2]]; qmul(W, 4, W, 0, q, s); turn(p, W, 4, 0, -d.shin, 0); const E = [K[0] + p[0], K[1] + p[1], K[2] + p[2]]; qmul(W, 8, W, 4, q, f);
-      const G = [...E]; if (k !== 1) { const a = (G[0] - h[0]) * dx + (G[2] - h[2]) * dz; G[0] += a * (k - 1) * dx; G[2] += a * (k - 1) * dz; }
+      const G = keep[S] ? [...keep[S].E] : [...E]; if (keep[S]) W.set(keep[S].F, 8); if (k !== 1) { const a = (G[0] - h[0]) * dx + (G[2] - h[2]) * dz; G[0] += a * (k - 1) * dx; G[2] += a * (k - 1) * dz; }
       const ball = turn([0, 0, 0], W, 8, 0, -d.ankle, 0.11), bx = G[0] + ball[0], bz = G[2] + ball[2], wx = this.x + bx * cs + bz * sn, wz = this.z + bz * cs - bx * sn;
       let up = 0; if (m.step < 1) { m.step = min(1, m.step + dt / 0.3); const e = 1 - ss(0, 1, m.step); m.off = [m.from[0] * e, m.from[1] * e]; m.on = false; up = 0.07 * sin(PI * m.step); }
       else if (down & bit) { if (!m.on) { m.on = true; m.at = [wx + m.off[0], wz + m.off[1]]; } let ox = m.at[0] - wx, oz = m.at[1] - wz; const far = hypot(ox, oz), lim = 0.16; if (far > lim) { ox *= lim / far; oz *= lim / far; m.at = [wx + ox, wz + oz]; } m.off = [ox, oz]; } else { m.on = false; const e = exp(-dt * 13); m.off[0] *= e; m.off[1] *= e; }
       G[0] += m.off[0] * cs - m.off[1] * sn; G[2] += m.off[0] * sn + m.off[1] * cs;
       const toe = turn(p, W, 8, 0, -d.ankle, 0.15)[1], heel = turn(p, W, 8, 0, -d.ankle, -0.06)[1], floor = -min(toe, heel); if (G[1] < floor) G[1] = floor; else if (down & bit) G[1] += (floor - G[1]) * 0.6; G[1] += up;
-      // Bend the knee to the new length, then swing the whole leg onto the spot.
-      let tx = G[0] - H[0], ty = G[1] - H[1], tz = G[2] - H[2]; const L = hypot(tx, ty, tz), R = clamp(L, abs(d.thigh - d.shin) + 0.05, (d.thigh + d.shin) * 0.997), ux = K[0] - H[0], uy = K[1] - H[1], uz = K[2] - H[2], vx = E[0] - K[0], vy = E[1] - K[1], vz = E[2] - K[2];
       if (hypot(G[0] - E[0], G[1] - E[1], G[2] - E[2]) < 0.0015) continue;
-      const bend = (r) => PI - acos(clamp((d.thigh ** 2 + d.shin ** 2 - r * r) / (2 * d.thigh * d.shin), -1, 1)), was = acos(clamp((ux * vx + uy * vy + uz * vz) / (d.thigh * d.shin), -1, 1)), da = bend(R) - was;
-      let ax = uy * vz - uz * vy, ay = uz * vx - ux * vz, az = ux * vy - uy * vx, al = hypot(ax, ay, az); turn(p, W, 0, 1, 0, 0); if (al < 0.012) { ax = p[0]; ay = p[1]; az = p[2]; al = 1; } else if (ax * p[0] + ay * p[1] + az * p[2] < 0 && was < 0.15) { ax = p[0]; ay = p[1]; az = p[2]; al = 1; }
-      qexp(t, 0, (ax / al) * da, (ay / al) * da, (az / al) * da); const ns = new Float32Array(4); qmul(ns, 0, t, 0, W, 4); turn(p, ns, 0, 0, -d.shin, 0); const ex = ux + p[0], ey = uy + p[1], ez = uz + p[2]; between(t, ex, ey, ez, tx, ty, tz);
-      const nl = new Float32Array(4); qmul(nl, 0, t, 0, W, 0); qmul(ns, 0, t, 0, ns, 0); qinv(t, 0, q, 0); qmul(q, l, t, 0, nl, 0); qinv(t, 0, nl, 0); qmul(q, s, t, 0, ns, 0); qinv(t, 0, ns, 0); qmul(q, f, t, 0, W, 8);
+      this.put(q, l, s, f, W, H, K, E, G);
     }
+  }
+  // Bend the knee to the new length, then swing the whole leg so the ankle E comes to G. The boot keeps its angle to the ground.
+  put(q, l, s, f, W, H, K, E, G) {
+    const d = this.d, t = new Float32Array(4), p = [0, 0, 0];
+    let tx = G[0] - H[0], ty = G[1] - H[1], tz = G[2] - H[2]; const L = hypot(tx, ty, tz), R = clamp(L, abs(d.thigh - d.shin) + 0.05, (d.thigh + d.shin) * 0.997), ux = K[0] - H[0], uy = K[1] - H[1], uz = K[2] - H[2], vx = E[0] - K[0], vy = E[1] - K[1], vz = E[2] - K[2];
+    const bend = (r) => PI - acos(clamp((d.thigh ** 2 + d.shin ** 2 - r * r) / (2 * d.thigh * d.shin), -1, 1)), was = acos(clamp((ux * vx + uy * vy + uz * vz) / (d.thigh * d.shin), -1, 1)), da = bend(R) - was;
+    let ax = uy * vz - uz * vy, ay = uz * vx - ux * vz, az = ux * vy - uy * vx, al = hypot(ax, ay, az); turn(p, W, 0, 1, 0, 0); if (al < 0.012) { ax = p[0]; ay = p[1]; az = p[2]; al = 1; } else if (ax * p[0] + ay * p[1] + az * p[2] < 0 && was < 0.15) { ax = p[0]; ay = p[1]; az = p[2]; al = 1; }
+    qexp(t, 0, (ax / al) * da, (ay / al) * da, (az / al) * da); const ns = new Float32Array(4); qmul(ns, 0, t, 0, W, 4); turn(p, ns, 0, 0, -d.shin, 0); const ex = ux + p[0], ey = uy + p[1], ez = uz + p[2]; between(t, ex, ey, ez, tx, ty, tz);
+    const nl = new Float32Array(4); qmul(nl, 0, t, 0, W, 0); qmul(ns, 0, t, 0, ns, 0); qinv(t, 0, q, 0); qmul(q, l, t, 0, nl, 0); qinv(t, 0, nl, 0); qmul(q, s, t, 0, ns, 0); qinv(t, 0, ns, 0); qmul(q, f, t, 0, W, 8);
+  }
+  // The boot of leg S ('L' or 'R') goes to the point P, given like the hips h: the spot on the boot that strikes a ball ends up there.
+  // w: how far to go, 0..1. Returns how far the point is out of the leg's reach, as [x, y, z], so the body can be moved after it.
+  reach(q, h, S, P, w) {
+    const d = this.d, W = new Float32Array(16), p = [0, 0, 0], g = S === 'L' ? 1 : -1, l = B['leg' + S] * 4, s = B['shin' + S] * 4, f = B['foot' + S] * 4;
+    turn(p, q, 0, g * d.half, -d.drop, 0); const H = [h[0] + p[0], h[1] + p[1], h[2] + p[2]];
+    qmul(W, 0, q, 0, q, l); turn(p, W, 0, 0, -d.thigh, 0); const K = [H[0] + p[0], H[1] + p[1], H[2] + p[2]]; qmul(W, 4, W, 0, q, s); turn(p, W, 4, 0, -d.shin, 0); const E = [K[0] + p[0], K[1] + p[1], K[2] + p[2]]; qmul(W, 8, W, 4, q, f);
+    turn(p, W, 8, 0, -d.ankle * 0.45, 0.1); const A = [P[0] - p[0], P[1] - p[1], P[2] - p[2]], G = [E[0] + (A[0] - E[0]) * w, E[1] + (A[1] - E[1]) * w, E[2] + (A[2] - E[2]) * w];
+    const x = A[0] - H[0], y = A[1] - H[1], z = A[2] - H[2], far = hypot(x, y, z), over = max(0, far - (d.thigh + d.shin) * 0.97) / (far || 1);
+    this.put(q, l, s, f, W, H, K, E, G); return [x * over, y * over, z * over];
   }
 }
 

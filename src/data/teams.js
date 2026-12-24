@@ -9,13 +9,13 @@ const get = (f) => (cache[f] ??= fetch(url(f)).then((r) => { if (!r.ok) throw ne
 
 export const loadIndex = () => get('index.json');
 export async function loadLeague(id) {
-  const [league, ratings, looks] = await Promise.all([get(`leagues/${id}.json`), get('ratings.json'), get('looks.json')]);
+  const [league, ratings, looks] = await Promise.all([get(`leagues/${id}.json`), get('ratings.json'), get('looks.json')]), faces = await get(`faces/${id}.json`).catch(() => ({}));
   if (!league.ready) {
     for (const t of league.teams) {
       t.league = league.id;
       for (const k of Object.values(t.kits)) k.club = { id: t.id, badge: t.badge }; // whose logo goes on the shirt
       t.strength = ratings.teams[t.id] ?? ratings.leagueBase[league.id] ?? 72;
-      t.squad = t.squad.map((p) => ({ ...finish(p, t, ratings, looks), team: t.id }));
+      t.squad = t.squad.map((p) => ({ ...finish(p, t, ratings, looks, faces[t.id]?.[p.name]), team: t.id }));
     }
     league.ready = true;
   }
@@ -41,7 +41,8 @@ export function hash(s) {
 }
 
 export const SKINS = ['#f3d3bd', '#eac0a2', '#dcaa86', '#c68f69', '#a87250', '#86553a', '#663e2a', '#4a2c1f'];
-const STYLES = ['short', 'short', 'fade', 'fade', 'buzz', 'curly', 'long', 'braids', 'bald'];
+// Players nobody has measured yet get a made-up look: middling skin tones and everyday haircuts, so none stands out.
+const TONES = [2, 3, 3, 4, 4, 5, 5, 6], STYLES = ['short', 'short', 'quiff', 'crop', 'crop', 'fade', 'buzz', 'curls', 'wavy', 'swept', 'spiky'];
 
 const SHAPE = { // how each kind of player differs from their overall
   GK: { pac: -30, sho: -45, pas: -12, dri: -25, def: -30, phy: 0, gk: 0 },
@@ -62,19 +63,23 @@ export function makeRatings(overall, role, key) {
   return r;
 }
 
-function finish(p, t, ratings, looks) {
+// Measured looks of real players (data/faces, made by tools/art/looks.py). Anything missing stays as made up below.
+const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const real = (f) => ({ ...f, face: f.face && [...f.face].map((c) => (ABC.indexOf(c) - 31.5) / 31.5 * 1.4) });
+
+function finish(p, t, ratings, looks, seen) {
   const key = p.name + t.id;
   const overall = ratings.players[p.name] ?? Math.round(t.strength - 4 + hash(key) * 6 - (p.n > 40 ? 5 : 0));
   const k = looks.players[p.name];
-  const skin = k ? k[0] : 1 + Math.floor(hash(key + 'skin') * 8);
+  const skin = k ? k[0] : TONES[Math.floor(hash(key + 'skin') * 8)];
   const look = {
     skin: SKINS[skin - 1],
     hair: k ? k[1] : skin > 4 ? '#120e0c' : ['#1f1510', '#2c1d14', '#4a3322', '#8a6840'][Math.floor(hash(key + 'hair') * 4)],
     style: k ? k[2] : STYLES[Math.floor(hash(key + 'style') * STYLES.length)],
     beard: k ? k[3] : Math.max(0, hash(key + 'beard') - 0.45),
     eyes: skin < 3 && hash(key + 'eyes') < 0.4 ? '#5b7f95' : '#3b2415',
-    face: hash(key + 'face'),
   };
+  if (seen) Object.assign(look, real(seen));
   return {
     id: `${t.id}-${p.n}-${p.name}`, n: p.n, name: p.name, shirt: p.shirt, pos: p.pos, role: p.role,
     height: p.height ?? (p.pos === 'GK' ? 190 : 176 + Math.round(hash(key + 'h') * 14)),

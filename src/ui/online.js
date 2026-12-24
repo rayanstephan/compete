@@ -3,6 +3,7 @@ import { LEVEL_NAMES } from '../sim/index.js';
 import { h, wipe } from './dom.js';
 import { badge } from './badge.js';
 import { back, seg } from './menus.js';
+import { starChoice } from './pick.js';
 import { NICKS, cleanCode, CODE_LENGTH, MAX_SIDE } from '../net/protocol.js';
 import { room as fits } from '../net/setup.js';
 
@@ -37,7 +38,7 @@ export function room(app, el) {
   wipe(el, h('div.panel.wide.lobby',
     h('header', h('button.back', { onclick: () => app.leaveRoom(), 'aria-label': 'Leave the room' }, '‹'), h('h2', 'Room'), h('b.roomcode', { 'aria-label': 'Room code ' + [...r.code].join(' ') }, r.code), h('button.small', { onclick: (e) => app.shareRoom(e.target) }, 'Share')),
     h('div.sides', side(0), h('i', 'v'), side(1)),
-    h('div.fields', h('div.field', h('label', 'Your name'), nick),
+    h('div.fields', h('div.field', h('label', 'Your name'), nick), starChoice(app, NICKS[me.nick], () => app.tellStar()),
       host ? [seg('Players a side', app.formats(), s.format, (v) => set({ format: v })), seg('Match length', [[60, '2 min'], [120, '4 min'], [240, '8 min']], s.half, (v) => set({ half: v })), seg('Computer', Object.entries(diff), s.difficulty, (v) => set({ difficulty: v }))]
         : [say('Players a side', app.formats().find(([k]) => k === s.format)?.[1] ?? String(s.format)), say('Match length', len[s.half]), say('Computer', diff[s.difficulty])]),
     h('div.row.end', h('p.note', { role: 'status' }, wait), !host && !leader?.on && h('button.mid', { onclick: () => f.say({ t: 'nohost' }) }, 'Be the leader'),

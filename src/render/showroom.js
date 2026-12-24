@@ -45,7 +45,7 @@ export class Showroom {
   }
   show(info, kit) {
     this.mesh?.dispose(); this.mesh = makePlayerMesh(info, kit, { detail: 1024 }); this.h = info.height / 180;
-    this.scene.add(this.mesh.group); this.anim = new Animator(this.mesh, 0.2); this.tricks = new Tricks(this.mesh, this.tricks?.t);
+    this.scene.add(this.mesh.group); this.anim = new Animator(this.mesh, 0.2); this.tricks = new Tricks(this.mesh, this.tricks?.t, info.foot === 'L');
   }
   // Tricks (the title page) or standing still (My player).
   set play(on) {
