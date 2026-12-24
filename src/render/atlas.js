@@ -1,6 +1,7 @@
 // Paints one texture per player: skin, eyes, brows, beard, kit, boots. The layout matches tools/art/assemble.py:
 // rectangles are [x, y, w, h] from the top left of the texture.
 import * as T from '../../vendor/three.js';
+import { logoNow } from '../data/logos.js';
 
 export const UV = {
   head: [0, 0, 0.5, 0.5], front: [0.5, 0, 0.25, 0.36], back: [0.75, 0, 0.25, 0.36], sleeveL: [0.5, 0.36, 0.25, 0.14], sleeveR: [0.75, 0.36, 0.25, 0.14],
@@ -105,9 +106,10 @@ export function paintAtlas(canvas, info, kit, look) {
       text(info.shirt, cx, y + h * 0.2, size, 1.15); text(String(info.n), cx, y + h * 0.42, h * 0.33, 1.1);
     } else {
       text(String(info.n), cx - w * 0.13, y + h * 0.29, h * 0.085, 1.1);
-      const bx = cx + w * 0.15, by = y + h * 0.285, r = w * 0.042; // made-up crest over the heart
-      g.fillStyle = kit.number; g.beginPath(); g.moveTo(bx - r, by - r); g.lineTo(bx + r, by - r); g.lineTo(bx + r, by + r * 0.3); g.quadraticCurveTo(bx, by + r * 1.9, bx - r, by + r * 0.3); g.fill();
-      g.fillStyle = kit.shirt; g.beginPath(); g.arc(bx, by - r * 0.1, r * 0.42, 0, 7); g.fill();
+      const bx = cx + w * 0.15, by = y + h * 0.285, r = w * 0.042, logo = logoNow(kit.club); // the club's logo over the heart, or a made-up crest
+      if (logo) { const d = w * 0.15; g.imageSmoothingQuality = 'high'; g.drawImage(logo, bx - d / 2, by - d / 2, d, d); }
+      else { g.fillStyle = kit.number; g.beginPath(); g.moveTo(bx - r, by - r); g.lineTo(bx + r, by - r); g.lineTo(bx + r, by + r * 0.3); g.quadraticCurveTo(bx, by + r * 1.9, bx - r, by + r * 0.3); g.fill();
+      g.fillStyle = kit.shirt; g.beginPath(); g.arc(bx, by - r * 0.1, r * 0.42, 0, 7); g.fill(); }
     }
     g.fillStyle = rgba(kit.sleeves === kit.shirt ? kit.shirt2 : kit.sleeves, 0.9); g.fillRect(x, y + h * 0.978, w, h * 0.022);
     g.restore();

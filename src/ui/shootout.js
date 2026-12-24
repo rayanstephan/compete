@@ -26,7 +26,7 @@ const SAID = { goal: 'GOAL!', save: 'SAVED!', miss: 'MISSED!', post: 'OFF THE PO
 export class ShootoutHud extends Hud {
   start(teams, kits, infoOf) {
     super.start(teams, kits, infoOf); this.el.classList.add('so');
-    this.rows = teams.map((t, i) => h('div.so-row', h('i.so-kit', { style: { background: kits[i].shirt } }), h('b', t.short), this['d' + i] = h('span'), this['n' + i] = h('strong', '0')));
+    this.rows = teams.map((t, i) => h('div.so-row', badge(t, 26), h('i.so-kit', { style: { background: kits[i].shirt } }), h('b', t.short), this['d' + i] = h('span'), this['n' + i] = h('strong', '0')));
     this.el.querySelector('.board').replaceWith(h('div.so-board', this.rows));
   }
   hide() { super.hide(); this.el.classList.remove('so'); }
@@ -50,7 +50,7 @@ export function shootoutResult(app, el) {
   const s = app.match, [a, b] = app.sides, won = s.winner === 0, saves = s.kicks[1].filter((k) => k.how === 'save').length;
   wipe(el, h('div.panel.wide.result', h('h2', won ? 'You win the shootout!' : `${b.name} win the shootout`),
     h('div.score', h('div', badge(a, 60), h('strong', a.name)), h('b', `${s.score[0]} – ${s.score[1]}`), h('div', badge(b, 60), h('strong', b.name))),
-    h('div.so-rows', [a, b].map((t, i) => h('div.so-long', h('b', t.short), h('span.dots', s.kicks[i].map((k) => h('i' + (k.ok ? '.in' : '.out'), { title: app.infoOf(k.by).name }, k.ok ? '✓' : '×')))))),
+    h('div.so-rows', [a, b].map((t, i) => h('div.so-long', badge(t, 28), h('b', t.short), h('span.dots', s.kicks[i].map((k) => h('i' + (k.ok ? '.in' : '.out'), { title: app.infoOf(k.by).name }, k.ok ? '✓' : '×')))))),
     h('p.note', saves === 1 ? 'You made 1 save.' : `You made ${saves} saves.`),
     h('div.row.end', h('button.mid', { onclick: () => app.go('shootout') }, 'Change teams'), h('button.big', { onclick: () => app.playShootout() }, 'Play again'))));
 }

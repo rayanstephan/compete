@@ -5,7 +5,7 @@ import { clockMinute, chargeTime } from '../sim/index.js';
 export class Hud {
   constructor(el, onPause) { this.el = el; this.onPause = onPause; }
   start(teams, kits, infoOf) {
-    this.infoOf = infoOf; const side = (t, k) => h('span.side', h('i', { style: { background: `linear-gradient(90deg, ${k.shirt} 50%, ${k.pattern === 'plain' ? k.shorts : k.shirt2} 50%)` } }), t.short);
+    this.infoOf = infoOf; const side = (t, k) => h('span.side', badge(t, 26), h('i', { style: { background: `linear-gradient(90deg, ${k.shirt} 50%, ${k.pattern === 'plain' ? k.shorts : k.shirt2} 50%)` } }), t.short);
     this.score = h('b.nums', '0 – 0'); this.clock = h('span.clock', '1′');
     this.name = h('strong'); this.stam = h('i'); this.power = h('div.power', h('i')); this.cap = h('div.caption', { role: 'status' }); this.banner = h('div.banner'); this.shout = h('div.shout'); this.flames = h('span.flames'); this.hint = h('div.hint'); this.ref = h('div.ref', { role: 'status' });
     wipe(this.el, h('div.board', side(teams[0], kits[0]), this.score, side(teams[1], kits[1]), this.clock, this.flames), h('button.pausebtn', { onclick: this.onPause, 'aria-label': 'Pause' }, h('i'), h('i')),
@@ -39,7 +39,7 @@ export class Hud {
         clearTimeout(this.bt); const show = () => { this.banner.classList.add('on'); this.bt = setTimeout(() => this.banner.classList.remove('on'), m.arcade ? 1500 : 3900); };
         if (m.arcade) { this.banner.classList.remove('on'); this.bt = setTimeout(show, 2200); } else show(); // in arcade the name and badge burst out of the explosion first (render/goal-sign.js)
       }
-      if (e.type === 'half') { wipe(this.banner, h('div', h('b', 'Half-time'), h('strong', `${this.teams[0].short} ${e.score[0]} – ${e.score[1]} ${this.teams[1].short}`))); this.banner.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => this.banner.classList.remove('on'), 4000); }
+      if (e.type === 'half') { wipe(this.banner, badge(this.teams[0], 56), h('div', h('b', 'Half-time'), h('strong', `${this.teams[0].short} ${e.score[0]} – ${e.score[1]} ${this.teams[1].short}`)), badge(this.teams[1], 56)); this.banner.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => this.banner.classList.remove('on'), 4000); }
     }
   }
   lining(m, c, kind) { return m.restart.go || m.restart.ran || m.restart.taker !== c.player ? '' : c.charge >= 0 ? 'Push left or right to curl it, let go to shoot' : `${kind}: move the target, then hold Shoot`; }
