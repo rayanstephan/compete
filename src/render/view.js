@@ -3,6 +3,7 @@ import * as T from '../../vendor/three.js';
 import { makePlayerMesh } from './body.js';
 import { Animator } from './anim.js';
 import { makeStadium, makeSky } from './stadium.js';
+import { clockMinute } from '../sim/index.js';
 import { makeBall } from './ball.js';
 import { AimView } from './aim.js';
 import { Arcade } from './arcade.js';
@@ -142,7 +143,7 @@ export class MatchView {
     else this.moveCamera(dt, bx, by, bz, jump || turn);
     this.joy = lerp(this.joy, m.phase === 'goal' ? 1 : Math.abs(b.x) > P.length * 0.3 && m.phase === 'play' ? 0.3 : 0.12, Math.min(1, dt * 0.8));
     const hit = m.net && m.tick - m.net.t < 200 ? { ...m.net, age: (m.tick - m.net.t) / 60 } : null;
-    this.blast.update(dt); this.sign?.update(dt, this.cam); this.stadium.update(dt, this.joy, hit, this.blast);
+    this.blast.update(dt); this.sign?.update(dt, this.cam); this.stadium.update(dt, this.joy, hit, this.blast); if (m.score) this.stadium.score(m.score, m.period ? `${clockMinute(m)}'` : '');
     this.arcade?.update(dt, m, this.ball.position, this.r.domElement.height, this.cam.fov);
     this.r.render(this.scene, this.cam);
   }
