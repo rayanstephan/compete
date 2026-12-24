@@ -225,9 +225,9 @@ class Poser {
       }
       case 'ready': { set('armL', -2.75, 0, 0.0); set('armR', -2.75, 0, 0.0); W.foreL[0] = W.foreR[0] = -0.75; return 12; }
       case 'celebrate': {
-        const k = ss(0, 0.35, t), jump = t > 2 ? max(0, sin((t - 2) * 6.5)) : 0, spread = t < 2 ? 1 : 0;
+        const k = ss(0, 0.35, t), jump = t > 2 ? max(0, sin((t - 2) * 6.5)) : 0, up = ss(1.85, 2.2, t);
         // Arms out like a plane on the run, then leaping with fists up.
-        for (const [Q, zz] of [['L', 1], ['R', -1]]) { set('arm' + Q, spread ? -0.1 : -2.5, 0, zz * (spread ? 1.45 : 0.35) * k); W['fore' + Q][0] = spread ? -0.12 : -0.5 - jump * 0.3; }
+        for (const [Q, zz] of [['L', 1], ['R', -1]]) { set('arm' + Q, lerp(-0.1, -2.5, up), 0, zz * lerp(1.45, 0.35, up) * k); W['fore' + Q][0] = lerp(-0.12, -0.5 - jump * 0.3, up); }
         W.head[0] = -0.3; W.spine[0] = -0.06; this.wantOff[1] = jump * 0.36;
         if (jump > 0) W.shinL[0] = W.shinR[0] = 0.75 * jump;
         return 14;
@@ -255,7 +255,8 @@ export class Animator {
     this.feet.move(dt, s.side / size, s.forward / size, w);
     M.update(dt, s.side / u, s.forward / u, w, { stand: !!s.idle, kick: kick ? s.act : null, left: !!s.left });
     let jump = M.jumped, half = kick ? 0.05 : 0.085; q.set(M.q); h[0] = M.o[0] * this.leg; h[1] = M.o[1] * this.leg; h[2] = M.o[2] * this.leg;
-    const src = full || part ? type ?? 'hold' : 'real', again = s.act && type === this.last && s.act.t < this.when - 0.001; this.last = type; this.when = s.act?.t ?? 0;
+    const src = full || part ? type ?? 'hold' : 'real', again = s.act && type === this.last && s.act.t < this.when - 0.08; // online, the time may step back a little
+    this.last = type; this.when = s.act?.t ?? 0;
     if (src !== this.src || again) { jump = true; half = full ? 0.065 : 0.09; if (full || part) this.hand.high = null; }
     if (full || part) {
       this.hand.update(dt, { ...s, lookAt: full ? s.lookAt : null }, again); const c = this.hand.cur;
