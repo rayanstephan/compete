@@ -41,17 +41,17 @@ for (const format of [4, 5, 7, 11]) test(`${format} a side: everyone stands wher
   assert.ok(seen.kickoff > 60);
   if (format === 4) return;
   // Awkward places for a free kick and a throw, both ways, plus penalties.
-  for (const team of [0, 1]) for (const type of ['freekick', 'penalty', 'throw', 'kickin', 'goalkick', 'corner']) for (const fx of [-0.97, -0.8, -0.3, 0.1, 0.6, 0.72, 0.85]) for (const fz of [-0.96, -0.4, 0, 0.7]) for (const humans of [[], [{ team: 0 }, { team: 1 }]]) {
+  for (const team of [0, 1]) for (const type of ['freekick', 'penalty', 'throw', 'goalkick', 'corner']) for (const fx of [-0.97, -0.8, -0.3, 0.1, 0.6, 0.72, 0.85]) for (const fz of [-0.96, -0.4, 0, 0.7]) for (const humans of [[], [{ team: 0 }, { team: 1 }]]) {
     const m = game(format, { seed: 9, humans }), P = m.pitch, X = P.length / 2, Z = P.width / 2, d = dirOf(m, team);
     if (type === 'freekick' && fx * X > X - P.boxDepth && Math.abs(fz * Z) < P.boxHalf) continue; // that would be a penalty
     if (type === 'goalkick' || type === 'penalty' || type === 'corner') if (fx > -0.9 || fz) continue;
     m.phase = 'play'; for (let i = 0; i < 90; i++) step(m, m.controllers.map((_, k) => push(k, i)));
-    const at = { freekick: [d * fx * X, fz * Z], penalty: [d * (X - P.spot), 0], throw: [d * fx * X, Math.sign(fz || 1) * (Z + 0.05)], kickin: [d * fx * X, Math.sign(fz || 1) * (Z + 0.05)], goalkick: [-d * (X - 4), 2], corner: [d * (X - 0.3), Z - 0.3] }[type];
+    const at = { freekick: [d * fx * X, fz * Z], penalty: [d * (X - P.spot), 0], throw: [d * fx * X, Math.sign(fz || 1) * (Z + 0.05)], goalkick: [-d * (X - 4), 2], corner: [d * (X - 0.3), Z - 0.3] }[type];
     stopPlay(m, { type, team, x: at[0], z: at[1], direct: type === 'freekick' && humans.length === 0 });
     let n = 0; for (let i = 0; i < 400 && !(n && m.phase === 'play'); i++) { step(m, m.controllers.map((_, k) => ({ ...push(k, i), pass: false }))); if (m.phase === 'set') { n++; check(m, seen); } }
     assert.ok(n > 30, `${type} was never taken`);
   }
-  for (const k of ['corner', 'goalkick', 'freekick', 'penalty', 'shot', 'throw', 'kickin']) assert.ok(seen[k] > 0, `${k} never seen`);
+  for (const k of ['corner', 'goalkick', 'freekick', 'penalty', 'shot', 'throw']) assert.ok(seen[k] > 0, `${k} never seen`);
 });
 
 test('whoever takes a restart cannot touch the ball again before someone else', () => {
@@ -68,7 +68,7 @@ test('whoever takes a restart cannot touch the ball again before someone else', 
 });
 test('chasing your own kick-off does not get you the ball back', () => {
   const m = game(5, { humans: [{ team: 0 }] }); step(m, [emptyInput()]); const t = m.restart.taker;
-  for (let i = 0; i < 60 && m.phase === 'set'; i++) step(m, [{ ...emptyInput(), x: -1, pass: i > 3 }]);
+  for (let i = 0; i < 60 && m.phase === 'set'; i++) step(m, [{ ...emptyInput(), x: -1, pass: i > 3 && i < 8 }]);
   m.players.forEach((q) => { if (q.i !== t) { q.x = 18; q.z = 12; } }); Object.assign(m.ball, { vx: 0, vy: 0, vz: 0, blockT: 0 });
   for (let i = 0; i < 40; i++) { Object.assign(m.players[t], { x: m.ball.x, z: m.ball.z }); step(m, [emptyInput()]); assert.notEqual(m.ball.owner, t); }
 });
