@@ -14,7 +14,7 @@ export function shootout(app, el) {
     on && seg('Who shoots', [['star', name], ['team', 'Whole team']], o.kicker, set('kicker')),
     on && seg('Who is in goal', [['star', name], ['team', 'Club keeper']], o.keeper, set('keeper')),
     seg('Difficulty', Object.entries(LEVEL_NAMES), app.opts.difficulty, (v) => app.set({ difficulty: v })),
-    h('div.go', h('button.big', { onclick: () => app.playShootout() }, 'Start'))]);
+    h('div.go', app.canPlayOnline() && h('button.mid.pals', { onclick: () => app.makeRoom(o.kind), 'aria-label': 'Play with friends' }, h('i', 'With '), 'friends'), h('button.big', { onclick: () => app.playShootout() }, 'Start'))]);
 }
 
 // One row of dots for each team: a tick for a goal, a cross for a miss.
@@ -31,11 +31,12 @@ export class ShootoutHud extends Hud {
     this.el.querySelector('.board').replaceWith(h('div.so-board', this.rows));
   }
   hide() { super.hide(); this.el.classList.remove('so'); }
-  results(ev, s, team) {
+  // playing: is it your own go? With friends on your side it may be someone else's.
+  results(ev, s, team, playing = true) {
     for (const e of ev) {
       const p = this.infoOf(e.p), k = this.infoOf(e.k), mine = e.team === team;
       if (e.type === 'so_result') this.yell(SAID[e.how], e.how === 'save' ? `by ${k.name}` : p.name, (e.how === 'goal') === mine ? 'good' : 'bad');
-      if (e.type === 'so_turn' && !s.practice) this.yell(mine ? (e.chance === 'win' ? 'Score to win!' : e.sudden ? 'Sudden death' : 'Your kick') : e.chance === 'win' ? 'Save it or lose!' : e.sudden ? 'Sudden death' : 'You’re in goal', mine ? (e.chance === 'must' ? 'You must score this one' : p.name) : `against ${p.name}`);
+      if (e.type === 'so_turn' && !s.practice) this.yell(mine ? (e.chance === 'win' ? 'Score to win!' : e.sudden ? 'Sudden death' : playing ? 'Your kick' : 'Your side’s kick') : e.chance === 'win' ? 'Save it or lose!' : e.sudden ? 'Sudden death' : playing ? 'You’re in goal' : 'Your side is in goal', mine ? (e.chance === 'must' ? 'You must score this one' : p.name) : `against ${p.name}`);
     }
   }
   show(s, { hint = '', power = 0, label = '' }, dt) {
@@ -48,10 +49,10 @@ export class ShootoutHud extends Hud {
 }
 
 export function shootoutResult(app, el) {
-  const s = app.match, [a, b] = app.sides, won = s.winner === 0, saves = s.kicks[1].filter((k) => k.how === 'save').length;
-  wipe(el, h('div.panel.wide.result', h('h2', won ? 'You win the shootout!' : `${b.name} win the shootout`),
+  const s = app.match, [a, b] = app.sides, live = app.game.online, me = app.game.team, won = s.winner === me, saves = s.kicks[1 - me].filter((k) => k.how === 'save').length;
+  wipe(el, h('div.panel.wide.result', h('h2', won ? 'You win the shootout!' : s.winner < 0 ? 'The shootout stopped early' : `${app.sides[1 - me].name} win the shootout`),
     h('div.score', h('div', badge(a, 60), h('strong', a.name)), h('b', `${s.score[0]} – ${s.score[1]}`), h('div', badge(b, 60), h('strong', b.name))),
     h('div.so-rows', [a, b].map((t, i) => h('div.so-long', badge(t, 28), h('b', t.short), h('span.dots', s.kicks[i].map((k) => h('i' + (k.ok ? '.in' : '.out'), { title: app.infoOf(k.by).name }, k.ok ? '✓' : '×')))))),
-    h('p.note', saves === 1 ? 'You made 1 save.' : `You made ${saves} saves.`),
-    h('div.row.end', h('button.mid', { onclick: () => app.go('shootout') }, 'Change teams'), h('button.big', { onclick: () => app.playShootout() }, 'Play again'))));
+    h('p.note', `${live && s.people[me].length > 1 ? 'Your side' : 'You'} made ${saves === 1 ? '1 save' : saves + ' saves'}.`),
+    h('div.row.end', live ? h('button.big', { onclick: () => app.toRoom() }, 'Back to the room') : [h('button.mid', { onclick: () => app.go('shootout') }, 'Change teams'), h('button.big', { onclick: () => app.playShootout() }, 'Play again')])));
 }

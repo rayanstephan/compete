@@ -15,3 +15,6 @@ body.shooting #touch { display: none !important; }
 @media (max-width: 620px) { #hud.so:has(.kickpanel.on) .hint, #hud.lining:has(.kickpanel.on) .hint { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 150px); max-width: 94vw; } }
 /* A phone on its side: two buttons to a row on the home screen. The card at the top opens My player too. */
 @media (max-height: 480px) { .homebox { display: grid; grid-template-columns: 1fr 1fr; width: min(390px, 88vw); } .homebox > .logo, .homebox > .me, .homebox > .big, .homebox > .row { grid-column: 1 / -1; } .homebox > .mid { padding: 2px 8px 0; font-size: 20px; } .homebox > .mid:last-of-type:nth-of-type(odd) { display: none; } }
+/* Against friends: a short label where a phone on its side has no room for more. */
+.pals { white-space: pre; } .pals i { font-style: normal; } @media (max-height: 480px) and (min-width: 721px) { .pals i { display: none; } .pals { text-transform: capitalize; } #menu.shootout .go .pals { padding-left: 10px; padding-right: 10px; } #menu.shootout .go .big { padding-left: 12px; padding-right: 12px; } }
+@media (max-height: 480px) and (min-width: 721px) and (max-width: 900px) { #menu.shootout .options .seg button { font-size: 14.5px; padding: 1px 0 0; letter-spacing: -.01em; } #menu.shootout .options { gap: 6px 8px; } }

@@ -10,6 +10,7 @@ import { hitFrame } from './match.js';
 
 export const SQUAD = 6;      // a goalkeeper and five kickers
 export const BEST_OF = 5;
+export const PATIENCE = 25; // online: seconds you may take over a kick before it is taken for you
 const PITCH = { ...FORMATS[11], n: SQUAD, length: 84, width: 56, offside: false };
 const GOAL = PITCH.length / 2;
 const RUN = 0.95, HIT = 0.13; // seconds from the first step to the strike, and from the start of the swing
@@ -38,6 +39,7 @@ const SIGHT = 0.3, HEAVY = 0.6; // free kicks: seconds the wall hides the ball f
  * @param {number[]} o.humans      teams steered by a person, such as [0]
  * @param {boolean} o.practice    only the first team kicks, for as long as it likes, and nobody wins
  * @param {number[]} o.takers      for each team, how many of the five take turns (1: the first one takes every kick)
+ * @param {string[][]} o.people    online: the names of the people on each side, who take turns. Replaces humans; see seatShootout
  */
 export function createShootout(o) {
   const s = {
@@ -47,9 +49,19 @@ export function createShootout(o) {
     controllers: [], pred: [], scorers: [], bench: [[], []], subsUsed: [0, 0], subQueue: [], arcade: false, restart: null, // what the match view and menus look for
   };
   for (const t of [0, 1]) o.lineups[t].forEach((p, k) => s.players.push(newPlayer(s.players.length, t, { pos: k ? 'FW' : 'GK' }, p)));
+  if (o.people) seatShootout(s, o.people);
   setUp(s);
   return s;
 }
+
+// Who is playing on each side, by name, in the order they take turns. It may change at any time: the computer plays for an empty side.
+export function seatShootout(s, people) {
+  s.people = people.map((l) => [...l]); s.humans = [0, 1].filter((t) => s.people[t].length);
+  s.by = [0, 1].map((t) => (s.people[t].includes(s.by?.[t]) ? s.by[t] : turnOf(s, t)));
+  if ((s.phase === 'run' || s.phase === 'play') && !human(s, 1 - s.turn) && !s.plan && !s.dive && !s.asked) keeperPlan(s);
+}
+// The person on side t whose go it is. Both sides count by the kicks of the side that is shooting.
+const turnOf = (s, t) => { const l = s.people[t]; return l.length ? l[s.kicks[s.turn].length % l.length] : null; };
 
 const human = (s, team) => s.humans.includes(team);
 export const levelOfShootout = (s) => LEVELS[s.difficulty];
@@ -69,7 +81,7 @@ function setUp(s) {
   Object.assign(k, { off: false, x: s.from.x, z: s.from.z, face: Math.atan2(b.x - s.from.x, b.z - s.from.z) });
   Object.assign(g, { off: false, x: GOAL - 0.45, z: isFree(s) ? -Math.sign(b.z) * 0.55 : 0 }); g.face = Math.atan2(b.x - g.x, b.z - g.z);
   const seen = new Set([k.id, g.id]); // the star can be both kicker and goalkeeper: never show the same person twice
-  s.wall = [];
+  s.wall = []; if (s.people) s.by = [0, 1].map((t) => turnOf(s, t));
   if (isFree(s)) {
     const men = s.players.filter((p) => p.team === foe && !p.gk && !seen.has(p.id)).slice(0, 4);
     const near = (Math.sign(b.z) || 1) * (PITCH.goalW / 2 - 1), ux = GOAL - b.x, uz = near - b.z, U = hyp(ux, uz);
@@ -202,6 +214,7 @@ export function chanceNow(s) {
 
 /**
  * Move on by one tick. inputs[i] belongs to s.humans[i]:
+ *   Online, s.hold keeps a kick from starting while someone is away.
  *   kick: { z, y, power, curl, spin } to shoot, dive: { z, y } to dive to that point. Both are ignored when it is not the time.
  */
 export function stepShootout(s, inputs = []) {
@@ -210,7 +223,8 @@ export function stepShootout(s, inputs = []) {
   for (const p of s.players) if (p !== g && p.act && (p.act.t += DT) >= p.act.dur) p.act = null;
 
   if (s.phase === 'set') {
-    if (human(s, s.turn)) { const kick = of(s.turn).kick; if (kick) startRun(s, kick); else if (s.phaseT > 45 && !s.practice) startRun(s, { z: rndN(s) * 2, y: 0.8, power: 0.3, curl: 0 }); }
+    if (s.hold) { s.phaseT = 0; return s; }
+    if (human(s, s.turn)) { const kick = of(s.turn).kick; if (kick) startRun(s, kick); else if (s.phaseT > (s.people ? PATIENCE : 45) && !s.practice) startRun(s, { z: rndN(s) * 2, y: 0.8, power: 0.3, curl: 0 }); }
     else if (s.phaseT > 1.9) startRun(s, kickerIdea(s));
     return s;
   }

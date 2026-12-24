@@ -1,6 +1,6 @@
 // What the game and the online server (server/worker.js) must agree on. Raise VERSION when an older
 // copy of the game could no longer play with a newer one.
-export const VERSION = 1;
+export const VERSION = 2;
 export const MAX_PEOPLE = 8;
 export const MAX_SIDE = 4;
 

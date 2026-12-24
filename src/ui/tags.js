@@ -6,8 +6,8 @@ export class Tags {
   clear() { for (const t of this.tag.values()) t.remove(); this.tag.clear(); this.slow.classList.remove('on'); }
   draw({ match: m, view, friends: f, game }) {
     this.slow.classList.toggle('on', !!game.waiting || !f?.up); if (!f?.room) return;
-    const seen = new Set(), live = m.phase === 'play' || m.phase === 'set';
-    m.controllers.forEach((c, i) => {
+    const seen = new Set(), live = ['play', 'set', 'run'].includes(m.phase) && !(m.shootout && m.phase === 'set' && !m.hold && m.phaseT < 1.6); // not across the big words
+    (m.tagged ?? m.controllers).forEach((c, i) => {
       const who = i && live && c.player >= 0 ? f.room.people.find((p) => 'p' + p.id === c.name) : null; if (!who) return;
       const p = m.players[c.player], v = view.ball.position.clone().set(p.x, p.height / 100 + 0.35, p.z).project(view.cam); if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return;
       let t = this.tag.get(c.name); if (!t) { t = h('b.nametag'); this.layer.append(t); this.tag.set(c.name, t); }

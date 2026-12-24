@@ -4,6 +4,7 @@
 //   HostGame   this device runs the real match and tells the others about it
 //   GuestGame  another device runs it. We play ahead with our own copy so the controls feel instant,
 //              and slide into line each time the host's version arrives
+// Penalties and free kicks with friends build on these: shootout-games.js
 import { step, saveMatch, loadMatch, setHumans, emptyInput, DT } from '../sim/index.js';
 import { Encoder, Decoder } from './codec.js';
 import { FRAME, MAX_PEOPLE } from './protocol.js';
@@ -77,6 +78,7 @@ export class HostGame {
     this.told = [];
   }
   onFrame(b) { if (b[0] === FRAME.INPUT) this.onInput(b); }
+  toGuest() { return new GuestGame(this.f, this.real); }
 }
 
 export class GuestGame {
