@@ -49,18 +49,19 @@ function startSmash(m, p, power) {
 }
 
 // Skill moves. The stick picks one: forward step-over, sideways cut (elastico at a sprint), back roulette.
+// from, pace: how they were running when it was asked for, as they have already begun to turn and slow down when the button is let go.
 // 'rainbow' flicks the ball over the defender, 'fake' is a dummy shot.
-export function startSkill(m, p, { x, z, kind = null, power = 0 }) {
+export function startSkill(m, p, { x, z, kind = null, power = 0, from = p.face, pace = 0 }) {
   const chain = kind === 'rainbow' && p.act?.type === 'skill' && p.act.kind !== 'rainbow' && p.act.t < 0.34;
   if ((p.act && !chain) || (p.skillCd > 0 && !chain) || m.ball.owner !== p.i || m.ball.held || m.phase !== 'play') return;
   const L = hyp(x, z), sp = hyp(p.vx, p.vz);
   let a = L > 0.3 ? Math.atan2(x, z) : p.face;
-  const rel = wrap(a - p.face), agile = 0.85 + p.r.dri / 500, fast = m.arcade ? 1.35 : 1;
-  kind ??= Math.abs(rel) < 0.7 ? 'stepover' : Math.abs(rel) < 2.1 ? (sp > 6 * fast ? 'elastico' : 'cut') : 'roulette';
+  const rel = wrap(a - from), agile = 0.85 + p.r.dri / 500, fast = m.arcade ? 1.35 : 1;
+  kind ??= Math.abs(rel) < 0.7 ? 'stepover' : Math.abs(rel) < 2.1 ? (Math.max(sp, pace) > 6 * fast ? 'elastico' : 'cut') : 'roulette';
   if (kind === 'fake') a = L > 0.3 && Math.abs(rel) > 0.4 ? a : p.face + (rnd(m) < 0.5 ? 1 : -1) * 1.1;
-  if (kind === 'elastico') a = p.face + Math.sign(rel) * 0.95;
+  if (kind === 'elastico') a = from + Math.sign(rel) * 0.95;
   const v = { stepover: Math.max(sp + 1.6, 6.6 * fast), cut: Math.max(sp * 0.9, 5.8 * fast), elastico: Math.max(sp, 6.8), roulette: 4.8 * fast, fake: 5.4 * fast, rainbow: Math.max(sp, 5.5) }[kind];
-  p.act = { type: 'skill', kind, t: 0, dur: { roulette: 0.5, rainbow: 0.5 }[kind] ?? 0.36, a, v: v * agile * (1 + power * HOLD.skill), from: p.face, side: Math.sign(wrap(a - p.face)) || (rnd(m) < 0.5 ? 1 : -1) };
+  p.act = { type: 'skill', kind, t: 0, dur: { roulette: 0.5, rainbow: 0.5 }[kind] ?? 0.36, a, v: v * agile * (1 + power * HOLD.skill), from: p.face, side: Math.sign(wrap(a - from)) || (rnd(m) < 0.5 ? 1 : -1) };
   p.guard = { roulette: 0.65, fake: 0.45, rainbow: 0.3 }[kind] ?? 0.5;
   p.skillCd = 1.1;
   if (!p.arcade) p.stamina = Math.max(0, p.stamina - 0.05);

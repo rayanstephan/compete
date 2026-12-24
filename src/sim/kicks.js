@@ -78,7 +78,7 @@ export function kickOffMate(m, p, aim, power) {
 
 export function doPass(m, p, { to, through = false, lob = false, aim = null, bend = 0, err = 1, lead = 1, setPiece = null, power = 0, sure = false }) {
   if (sure) { aim = null; err = 0; lead = 0; }
-  const b = m.ball, q = m.players[to];
+  const b = m.ball, q = m.players[to] ?? to; // in practice there is no teammate, only a spot
   const d = dirOf(m, p.team), P = m.pitch;
   let L = dist(b, q);
   const tEst = L / (m.arcade ? 18 : 13);

@@ -1,8 +1,9 @@
 import { ARCADE, DT, HELP, HOLD, SETKICK } from './constants.js';
-import { clamp, dist, hyp } from './util.js';
+import { clamp, dist, hyp, wrap } from './util.js';
 import { dirOf, kickOffMate, pickReceiver } from './kicks.js';
 import { orderKick, startTackle } from './actions.js';
 import { aimed } from './rules.js';
+import { ahead } from './practice.js';
 import { SPINS } from './spins.js';
 
 // What one person's device sends each tick. Directions are pitch directions: +x is screen right,
@@ -11,6 +12,7 @@ export const emptyInput = () => ({ x: 0, z: 0, sprint: false, pass: false, throu
 
 export const newController = (team, name = '') => ({
   team, name, player: -1, prev: emptyInput(), charge: -1, key: null, style: null, tapT: 9, buffer: null, switchT: 0,
+  head: 0, run: 0, from: 0, pace: 0, // heading and speed over the last tenth of a second, and the same at the moment Skill was pressed
 });
 
 export const chargeTime = (m) => (m.arcade ? ARCADE.charge : HOLD.full);
@@ -60,7 +62,8 @@ export function readController(m, c, inp) {
   if (!p || (m.phase !== 'play' && m.phase !== 'set')) { c.charge = -1; c.key = null; return; }
   if (m.phase === 'set' && m.restart.taker === p.i && aimed(m.restart)) return lineUp(m, c, p, inp, down);
   const has = b.owner === p.i;
-  const attacking = has || (b.owner < 0 && b.lastTeam === c.team) || (b.owner >= 0 && m.players[b.owner].team === c.team);
+  c.head = wrap(c.head + wrap(p.face - c.head) * 0.12); c.run += (hyp(p.vx, p.vz) - c.run) * 0.12;
+  const attacking = m.practice || has || (b.owner < 0 && b.lastTeam === c.team) || (b.owner >= 0 && m.players[b.owner].team === c.team);
   const L = hyp(inp.x, inp.z), aim = L > 0.25 ? { x: inp.x / L, z: inp.z / L } : null;
   const face = { x: Math.sin(p.face), z: Math.cos(p.face) };
   const send = (o) => { if (has) orderKick(m, p, o); else c.buffer = { ...o, life: 0.9 }; };
@@ -88,7 +91,7 @@ export function readController(m, c, inp) {
         if (!has) continue;
         if (twice) { stop(); orderKick(m, p, { type: 'skill', kind: 'rainbow', x: inp.x, z: inp.z }); return; }
       }
-      c.charge = 0; c.key = k; c.style = null;
+      c.charge = 0; c.key = k; c.style = null; c.from = c.head; c.pace = Math.max(c.run, hyp(p.vx, p.vz));
     }
   }
   if (c.charge < 0) return;
@@ -97,7 +100,7 @@ export function readController(m, c, inp) {
   const key = c.key, power = powerOf(m, c);
   stop();
   if (!attacking) return startTackle(m, p, key !== 'shoot' || (m.arcade && inp.sprint), power);
-  if (key === 'skill') return has ? orderKick(m, p, { type: 'skill', x: inp.x, z: inp.z, power }) : undefined;
+  if (key === 'skill') return has ? orderKick(m, p, { type: 'skill', x: inp.x, z: inp.z, power, from: c.from, pace: c.pace }) : undefined;
   if (key === 'shoot' && !(m.phase === 'set' && b.held)) {
     // From your own half a "shot" is a long clearance. A keeper kicks long too.
     const far = !m.arcade && hyp((dirOf(m, c.team) * m.pitch.length) / 2 - p.x, p.z) > m.pitch.length * 0.55;
@@ -105,6 +108,7 @@ export function readController(m, c, inp) {
   }
   // From a kick-off a pass always finds a teammate, wherever the stick points.
   if (m.phase === 'set' && m.restart.type === 'kickoff') return send({ type: 'pass', to: kickOffMate(m, p, aim, power).i, power: power * 0.5, sure: true });
+  if (m.practice) return send({ type: 'pass', to: ahead(p, aim ?? face, key === 'through', power), power, lob: key === 'through', aim: has ? aim ?? face : null, bend: 0, err: 0.7 });
   // A pass or a throw. Shoot at a throw-in throws it too.
   const through = key === 'through', q = pickReceiver(m, p, aim ?? (has ? face : null), through, power);
   if (q) send({ type: 'pass', to: q.i, power, ...(!through ? {} : m.arcade ? { lob: true } : { through: true }), aim: has ? aim : null, bend: help.aim, err: 0.7 });
