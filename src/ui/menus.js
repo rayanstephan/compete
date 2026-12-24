@@ -23,6 +23,7 @@ export function home(app, el) {
   const s = app.star;
   wipe(el, h('div.homebox', logo(), me(app, () => app.go('star')),
     h('button.big', { onclick: () => app.go('setup') }, 'Play'),
+    h('button.mid', { onclick: () => app.go('shootout') }, 'Penalties and free kicks'),
     app.canPlayOnline() && h('button.mid', { onclick: () => app.go('online') }, 'Play with friends'),
     h('button.mid', { onclick: () => app.go('star') }, 'My player'),
     h('div.row', h('button.small', { onclick: () => app.go('help') }, 'Controls'), h('button.small', { onclick: () => app.toggleSound() }, app.sound.on ? 'Sound on' : 'Sound off'), musicButton(app), h('button.small', { onclick: () => app.go('credits') }, 'Credits'))));
@@ -58,6 +59,8 @@ export function help(app, el, to = 'home') {
       row('Tackle', 'K, X or Space', 'Tackle', 'Get close first'), row('Slide', 'L, C, I or V', 'Slide', 'Reaches further, slow to get up'), row('Switch player', 'J or Z', 'Switch', 'Picks someone near the ball'))),
     h('table', h('thead', h('tr', h('th', 'Arcade mode'), h('th', 'Keyboard'), h('th', 'Touch'), h('th', 'Tip'))), h('tbody',
       row('Turbo', 'Shift', 'Push the thumb further', 'Runs out in three seconds, then refills'), row('Overhead kick', 'L, then K as it arrives', 'Lob, then Shoot', 'Lob it to a teammate near goal'), row('Super shot', 'Hold K to the top', 'Hold Shoot to the top', 'Knocks people over'), row('Smash', 'L or I', 'Smash', 'Sends them flying. No fouls here'))),
+    h('table', h('thead', h('tr', h('th', 'Shootout'), h('th', 'Keyboard'), h('th', 'Touch'), h('th', 'Tip'))), h('tbody',
+      row('Shoot', 'Arrows, then hold Space', 'Draw from the ball to the goal', 'A quick stroke is a hard kick. Too hard and it flies over'), row('Bend it', 'Left or right while holding Space', 'Draw a curved line', 'Round the wall at free kicks'), row('Save', 'Left or right, plus up or down', 'Tap where the ball is going', 'You get one dive. On hard you must time it too'))),
     h('p.note', 'Press Shoot or Pass just before the ball arrives to hit it first time. Escape pauses. In the pause menu, Free camera lets you fly round the frozen match. A game controller works too.')), ));
 }
 

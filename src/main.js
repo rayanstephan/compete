@@ -19,10 +19,12 @@ import * as cameraScreen from './ui/freecam.js';
 import { Tags } from './ui/tags.js';
 import { SoloGame } from './net/games.js';
 import { withFriends } from './net/play.js';
+import * as shootoutScreens from './ui/shootout.js';
+import { withShootout } from './shootout.js';
 
 const $ = (id) => document.getElementById(id);
-const screens = { ...menus, ...pick, ...onlineScreens, ...cameraScreen };
-const COVERS = new Set(['setup', 'teams', 'lineup']); // these hide the 3D view, so it is not drawn behind them
+const screens = { ...menus, ...pick, ...onlineScreens, ...cameraScreen, ...shootoutScreens };
+const COVERS = new Set(['setup', 'teams', 'lineup', 'shootout']); // these hide the 3D view, so it is not drawn behind them
 const SAVE = 'compete.match.v1';
 const DEFAULTS = { mode: 'real', difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid' };
 
@@ -85,8 +87,8 @@ class App {
   pause() { if (this.mode !== 'match' || this.match.phase === 'full') return; if (this.game.online) { this.input.setActive(false); return this.go('pause'); } this.mode = 'paused'; this.input.setActive(false); this.sound.quiet(); this.talk.stop(); this.go('pause'); }
   resume() { this.mode = 'match'; $('menu').className = ''; this.input.setActive(true); this.prev = performance.now(); }
   endMatch() { this.mode = 'result'; this.tags.clear(); this.matchOver?.(); this.input.setActive(false); this.hud.hide(); this.go('result'); }
-  quit() { this.leave(); if (this.friends) this.leaveRoom(); else this.go('setup'); }
-  leave() { this.mode = 'menu'; this.tags.clear(); this.view?.dispose(); this.view = null; this.hud.hide(); this.input.setActive(false); this.sound.quiet(); this.talk.end(); }
+  quit() { this.leave(); if (this.friends) this.leaveRoom(); else this.go(this.match?.shootout ? 'shootout' : 'setup'); }
+  leave() { if (this.match?.shootout && this.mode !== 'menu') this.endShootout(); this.mode = 'menu'; this.tags.clear(); this.view?.dispose(); this.view = null; this.hud.hide(); this.input.setActive(false); this.sound.quiet(); this.talk.end(); }
 
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.room.resize(w, h); this.view?.resize(w, h); }
 
@@ -99,6 +101,7 @@ class App {
 
   // --- every frame
   tick(dt) { // advance the match by dt seconds and draw it
+    if (this.match.shootout) return this.tickShootout(dt);
     const m = this.match, evs = [];
     if (this.mode === 'match') {
       const slow = m.arcade && !this.game.online; if (slow) dt *= this.pace(dt);
@@ -117,7 +120,7 @@ class App {
   frame(t) {
     requestAnimationFrame((q) => this.frame(q));
     const raw = Math.max(0, (t - this.prev) / 1000), dt = Math.min(0.1, raw); this.prev = t;
-    if (this.view && ['menu'].includes(this.mode) === false && !(this.mode === 'result' && this.screen !== 'result')) this.tick(dt); else { this.portraits.work(); if (!COVERS.has(this.screen)) this.room.draw(dt); }
+    if (this.view && ['menu'].includes(this.mode) === false && !(this.mode === 'result' && !this.screen.toLowerCase().endsWith('result'))) this.tick(dt); else { this.portraits.work(); if (!COVERS.has(this.screen)) this.room.draw(dt); }
     this.adapt(raw);
   }
   // Trade sharpness for smoothness when a device struggles.
@@ -130,6 +133,6 @@ class App {
   }
 }
 
-withFriends(App.prototype);
+withFriends(App.prototype); withShootout(App.prototype);
 const app = new App(); globalThis.compete = app;
 app.init().catch((e) => { console.error(e); const l = $('loading'); if (l) l.textContent = 'ComPete could not start. Check the internet connection, then reload the page.'; });

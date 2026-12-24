@@ -148,7 +148,7 @@ function feedFire(m, team, by) {
 export const clockMinute = (m) => Math.min(90 + 5, Math.floor(((m.period - 1) + m.time / m.half) * 45) + 1);
 
 // Goal frame: posts, bar and net.
-function hitFrame(m, prev) {
+export function hitFrame(m, prev) {
   const b = m.ball, P = m.pitch, X = P.length / 2, W = P.goalW / 2, H = P.goalH, R = BALL_R + 0.06;
   if (Math.abs(b.x) < X - 1.2) return;
   const s = Math.sign(b.x), gx = s * X;

@@ -1,6 +1,6 @@
 /* The match-up, clubs and players screens. A .dressed part wears a club's shirt: ui/kit.js sets
    --c1 (shirt), --c2 (second colour), --on (readable ink), --deep (shade) and --wall (stripes, hoops...). */
-#menu.setup, #menu.teams, #menu.lineup { padding: 0; background: var(--night); align-items: stretch; }
+#menu.setup, #menu.shootout, #menu.teams, #menu.lineup { padding: 0; background: var(--night); align-items: stretch; }
 .dressed { color: var(--on); }
 .topbar { display: flex; align-items: center; gap: 12px; padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); }
 .topbar h2 { font: 900 34px/1 var(--narrow); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-top: 3px; }
