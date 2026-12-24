@@ -45,6 +45,10 @@ def clip(job):
     # smoothing flattens the ends of a run: carry the speed on instead
     for c, q in ((0, 0), (2, 1)):
         ext = 15; r = root[:, c]; w = min(8, len(r) - 1); lo = r[0] - (r[w] - r[0]) / w * np.arange(ext, 0, -1); hi = r[-1] + (r[-1] - r[-1 - w]) / w * np.arange(1, ext + 1); xz[:, q] = gaussian_filter1d(np.concatenate([lo, r, hi]), .16 * FPS)[ext:-ext]
+    # some recordings open with the arms held straight out for the cameras: start after that
+    hl, hr, sl_, sr = (P[:, i(n_)] for n_ in ('LeftHand', 'RightHand', 'LeftArm', 'RightArm')); tp = (np.abs(hl[:, 1] - sl_[:, 1]) < .2) & (np.abs(hr[:, 1] - sr[:, 1]) < .2) & (np.linalg.norm(hl - hr, axis=1) > 1.2); tp[4 * FPS:] = False
+    if tp.any() and kind != 'kick': t0 = max(t0, (np.nonzero(tp)[0].max() + 1) / FPS + .6)
+    if kind in ACTS: j = int(t0 * FPS); e_ = min(len(a) - 1, int(t1 * FPS)); d_ = xz[e_] - xz[j]; a[:] = np.arctan2(d_[0], d_[1]) if np.linalg.norm(d_) > 1 else a[j]; xz[:] = xz[j]  # a tumble or a jump is kept whole, as seen from where it starts
     U = yaw(-a); W = np.einsum('tij,tbjk->tbik', U, W)
     # feet: flat when they stand
     foot = {s: P[:, i(s + 'Foot')] for s in ('Left', 'Right')}; toe = {s: P[:, i(s + 'ToeBase')] for s in ('Left', 'Right')}; con = np.zeros((len(R), 2), bool)
@@ -55,11 +59,12 @@ def clip(job):
         fw = W[:, b][:, :, 2]; pit = np.arcsin(np.clip(-fw[:, 1], -1, 1)); m = np.median(pit[flat]) if flat.sum() > 3 else np.nan
         lat = np.median(np.arcsin(np.clip(W[flat, b][:, 1, 0], -1, 1))) if flat.sum() > 3 else 0
         yield_ = m, lat; foot[s + 'cal'] = yield_
-    return name, kind, W, a, xz, root, foot, con, (t0, t1)
+    low = (P[:, :, 1] - min(np.percentile(toe['Left'][:, 1], 8), np.percentile(toe['Right'][:, 1], 8))).min(1)  # the lowest joint above the floor
+    return name, kind, W, a, xz, root, foot, con, (t0, t1), low
 
 
 def finish(c, cal):
-    name, kind, W, a, xz, root, foot, con, (t0, t1) = c; T = len(W)
+    name, kind, W, a, xz, root, foot, con, (t0, t1), lowest = c; T = len(W)
     for s, b in (('Left', 15), ('Right', 18)): m, lat = cal[s]; W[:, b] = W[:, b] @ x(-m) @ z(-lat)
     # arms rest a little nearer the body than the recording suit allowed; shoulders move half as far
     chest = W[:, 2]
@@ -71,6 +76,7 @@ def finish(c, cal):
     low = np.stack(low, 1); up = root[:, 1] - np.where(con.any(1), root[:, 1], np.nan)  # recorded rise is kept in the air
     want = -np.where(con, low, np.inf).min(1); ok = con.any(1); idx = np.arange(T); rec = root[:, 1]; diff = np.interp(idx, idx[ok], (want - rec)[ok]) if ok.any() else np.full(T, -low.min() - rec.min()); hip = rec + gaussian_filter1d(diff, 1.2, mode='nearest')
     hip = np.maximum(hip, -low.min(1))
+    if kind == 'roll': fix = np.median((hip - rec)[ok]) if ok.any() else 0; on = gaussian_filter1d((lowest + fix < .22).astype(float), 2.5, mode='nearest'); hip = hip * (1 - on) + on * (rec + fix + np.maximum(0, .1 - (lowest + fix)))  # on the ground it is the back or a hand that rests on the grass, not a boot
     U = yaw(-a); ox = np.stack([root[:, 0] - xz[:, 0], np.zeros(T), root[:, 2] - xz[:, 1]], 1); ox = np.einsum('tij,tj->ti', U, ox); ox[:, 1] = hip
     v = np.gradient(xz, axis=0) * FPS; v3 = np.einsum('tij,tj->ti', U, np.stack([v[:, 0], v[:, 0] * 0, v[:, 1]], 1)); w = np.gradient(a) * FPS
     L = W.copy()
@@ -89,13 +95,16 @@ LIST = """02_01 07_01 08_01 16_11 16_12 16_13 16_14 16_21 16_22 16_23 16_25 16_2
 78_06 78_07 78_08 78_09 78_10 78_12 127_06 127_07 127_08 127_09 127_10 127_11 127_12 127_13 127_14 127_15 127_16 104_37 104_48 38_03
 104_06 104_08 104_09 104_10 104_53 104_54 104_55 104_56 104_57 16_08 16_57 127_03 127_04 127_05 127_17 127_18 127_19 127_20 127_21 127_22 128_02 128_03 128_04 128_05 128_06 128_07 128_08
 78_24 78_25 78_26 78_27 78_28 78_29 78_30 78_31 78_32""".split()
-JOBS = [(n, 0, 0, 'move') for n in LIST] + [('69_34', 2, 14, 'move'), ('69_36', 2, 14, 'move'), ('69_38', 2, 12, 'move'), ('41_02', 3, 14, 'move'), ('40_10', 1, 12, 'stand')] + [(n, 0, 0, 'kick') for n in ('10_01', '10_02', '10_03', '10_05', '10_06', '11_01')]
+MORE = '141_01 141_02 141_03 141_34 143_01 143_02 143_03 143_04 143_42 139_10 139_12 139_13 102_22 102_23 102_24 102_25 102_26 102_27 102_28'.split()  # more runs, starts, stops and defending steps
+ACTS = ('roll', 'jump')  # whole movements played from start to end: a tumble after a foul, a jump for a header
+JOBS = [(n, 0, 0, 'move') for n in LIST + MORE] + [('139_02', 0, 0, 'stand'), ('141_20', 0, 0, 'stand'), ('140_06', 1.5, 28, 'ready'), ('140_07', 1.5, 9.5, 'ready'), ('127_23', .25, 2.75, 'roll'), ('16_04', 1.0, 2.7, 'jump')] + [('69_34', 2, 14, 'move'), ('69_36', 2, 14, 'move'), ('69_38', 2, 12, 'move'), ('41_02', 3, 14, 'move'), ('40_10', 1, 12, 'stand')] + [(n, 0, 0, 'kick') for n in ('10_01', '10_02', '10_03', '10_05', '10_06', '11_01')]
 
 
 def main():
     dims(); print('leg', THIGH, SHIN, ANKLE, HALF, DROP)
     with ProcessPoolExecutor(4) as e: C = list(e.map(clip, JOBS))
     subj = {}
+    C = [c for c in C if c is not None]
     for c in C: subj.setdefault(c[0].split('_')[0], []).append(c[6])
     cal = {s: {f: tuple(np.nanmedian([[g[f + 'cal'][0], g[f + 'cal'][1]] for g in v], axis=0)) for f in ('Left', 'Right')} for s, v in subj.items()}
     print({s: [round(float(np.degrees(v[f][0]))) for f in v] for s, v in cal.items()})
