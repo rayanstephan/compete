@@ -70,7 +70,7 @@ export function help(app, el, to = 'home') {
 export function settings(app, el, to = 'home') {
   wipe(el, h('div.panel.slim', h('header', back(app, to), h('h2', 'Settings')),
     seg('Commentator', Object.entries(VOICES), app.talk.voice.who, (v) => { app.set({ voice: v }); app.talk.use(v); }), h('p.note', 'Pick one to hear him.'),
-    seg('Camera', [['field', 'Down the field'], ['side', 'From the side']], app.opts.camera === 'side' ? 'side' : 'field', (v) => app.setView(v)), h('p.note', 'You can also switch with the camera button during a match.'),
+    seg('Camera', [['side', 'From the side'], ['field', 'Down the field']], app.opts.camera === 'field' ? 'field' : 'side', (v) => app.setView(v)), h('p.note', 'You can also switch with the camera button during a match.'),
     h('button.big', { onclick: () => app.go(to) }, 'Done')));
 }
 

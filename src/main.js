@@ -30,7 +30,7 @@ const $ = (id) => document.getElementById(id);
 const screens = { ...menus, ...pick, ...onlineScreens, camera: cameraScreen.camera, ...replayScreen, ...shootoutScreens };
 const COVERS = new Set(['setup', 'teams', 'lineup', 'shootout']); // these hide the 3D view, so it is not drawn behind them
 const SAVE = 'compete.match.v1';
-const DEFAULTS = { mode: 'real', difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid', voice: 'british', camera: 'field' }; // camera: 'field' looks down it, 'side' is from the stand
+const DEFAULTS = { mode: 'real', difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid', voice: 'british', camera: 'side' }; // camera: 'side' is from the stand, 'field' looks down the pitch
 
 class App {
   constructor() {
@@ -90,9 +90,9 @@ class App {
   }
   pause() { if (this.mode !== 'match' || this.match.phase === 'full') return; if (this.game.online) { this.input.setActive(false); return this.go('pause'); } this.mode = 'paused'; this.input.setActive(false); this.sound.quiet(); this.talk.stop(); this.go('pause'); }
   // The camera down the field or from the side. Each device keeps its own choice.
-  look() { this.view.look(this.opts.camera !== 'side', Math.max(0, this.game.team ?? 0)); }
+  look() { this.view.look(this.opts.camera === 'field', Math.max(0, this.game.team ?? 0)); }
   setView(camera) { this.set({ camera }); if (this.view && !this.match.shootout) this.look(); }
-  changeView() { if (this.mode !== 'match') return; const down = this.opts.camera === 'side'; this.setView(down ? 'field' : 'side'); this.input.clear(); (this.match.practice ? this.trainHud : this.hud).yell(down ? 'Down the field' : 'Side view'); } // a held thumb starts afresh: its direction means something else now
+  changeView() { if (this.mode !== 'match') return; const down = this.opts.camera !== 'field'; this.setView(down ? 'field' : 'side'); this.input.clear(); (this.match.practice ? this.trainHud : this.hud).yell(down ? 'Down the field' : 'Side view'); } // a held thumb starts afresh: its direction means something else now
   steer() { return turned(this.input.read(), this.view.heading); }
   resume() { this.mode = 'match'; $('menu').className = ''; this.input.setActive(true); this.prev = performance.now(); }
   endMatch() { if (this.match.shootout) return this.finishShootout(); this.endKicks(); this.mode = 'result'; this.tags.clear(); this.matchOver?.(); this.input.setActive(false); this.hud.hide(); this.go('result'); }
