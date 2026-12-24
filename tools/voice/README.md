@@ -9,7 +9,7 @@ The game plays recordings and never makes speech itself. These scripts make them
 | A squad | `data/leagues/*.json` | `record.py <team-id>` |
 | The crowd, kicks and whistle | `sounds.py` | `sounds.py <folder of recordings>` |
 
-`npm test` says which club is missing a recording. When a line's kind is new, call it from `src/audio/commentary.js`.
+A club without a recording still gets commentary, only without the names of the club and its players. `npm test` says which club is missing a recording. When a line's kind is new, call it from `src/audio/commentary.js`.
 
 ## The voice
 

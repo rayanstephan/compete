@@ -19,7 +19,7 @@ export class ShootoutTalk {
       const p = info(e.p), k = info(e.k);
       if (e.type === 'so_turn') {
         this.next = null; const big = e.sudden && this.has('so_sudden') ? 'so_sudden' : e.chance && this.pick(e.chance === 'win' ? 'so_win' : 'so_must');
-        const who = isPeter(p) ? [this.pick('star_step', 'star_ball')] : [t.name(p, false), this.pick('so_step')];
+        const who = isPeter(p) ? [this.pick('star_step', 'star_ball')] : t.name(p, false) ? [t.name(p, false), this.pick('so_step')] : [];
         if (!e.first) t.call(big ? [big] : who, 3);
       } else if (e.type === 'post') t.call(['post'], 7);
       else if (e.type === 'so_result') this.result(e, p, k);
