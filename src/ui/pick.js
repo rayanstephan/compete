@@ -20,6 +20,9 @@ const power = (team) => {
   return [['Attack', mean('FW')], ['Midfield', mean('MF')], ['Defence', mean('DF', 'GK')]];
 };
 
+// Your own player on the team, or the club's real squad only. The choice holds for matches, arcade, the shootout and online rooms.
+export const starChoice = (app, name, then) => seg(name, [[true, 'Plays'], [false, 'Sits out']], app.opts.star, (v) => { app.set({ star: v }); then(); });
+
 // Two clubs facing each other, with choices underneath. here: the screen to come back to after picking a club.
 export function duel(app, el, here, title, choices) {
   app.duel = here; const side = (t, who, i, stars) => dress(h('button.club-side' + (i ? '.right' : '.left'), { onclick: () => app.go('teams', i), 'aria-label': `${who}: ${t.name}. Change team` },
@@ -34,22 +37,23 @@ export function duel(app, el, here, title, choices) {
 export function setup(app, el) {
   const o = app.opts;
   duel(app, el, 'setup', 'New match', [
+      starChoice(app, app.star.name, () => setup(app, el)),
       seg('Style', [['real', 'Realistic'], ['arcade', 'Arcade']], o.mode, (v) => { app.set({ mode: v }); setup(app, el); }),
       o.mode === 'arcade' ? h('div.field.wide', h('label', 'Arcade rules'), h('p.note', 'Three a side plus keepers, inside walls. No fouls. Three goals in a row sets the ball on fire.')) : seg('Players a side', [[5, '5'], [7, '7'], [11, '11']], o.format, (v) => { app.set({ format: v }); setup(app, el); }),
-      seg('Difficulty', Object.entries(LEVEL_NAMES), o.difficulty, (v) => app.set({ difficulty: v })),
       seg('Match length', [[60, '2 min'], [120, '4 min'], [240, '8 min']], o.half, (v) => app.set({ half: v })),
+      seg('Difficulty', Object.entries(LEVEL_NAMES), o.difficulty, (v) => app.set({ difficulty: v })),
       h('div.go', h('button.mid', { onclick: () => app.go('lineup') }, 'Players'), h('button.big', { onclick: () => app.play() }, 'Kick off'))]);
 }
 
 export async function teams(app, el, side) {
   const ix = await loadIndex(), room = app.friends?.room, to = room ? 'room' : app.duel ?? 'setup', now = room ? app.roomSettings().clubs[side] : app.teams[side].id;
-  const grid = h('div.clubs', { role: 'group', 'aria-label': 'Clubs' }), tabs = h('div.leagues', { role: 'group', 'aria-label': 'League' }), show = h('section.preview'); let seen = null;
+  const grid = h('div.clubs', { role: 'group', 'aria-label': 'Clubs' }), tabs = h('div.leagues', { role: 'group', 'aria-label': 'League' }), show = h('section.preview'); let seen = null; const own = !room && !side;
   const choose = (t) => { if (room) app.setRoom({ club: [side, t.id] }); else app.setTeam(side, t); app.go(to); };
   const preview = (t) => {
     seen = t; app.dir = null; const league = ix.leagues.find((l) => l.id === t.league)?.name ?? '';
     for (const b of grid.querySelectorAll('.club')) { const on = b.dataset.id === t.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
-    wipe(dress(show, t.kits.home), h('div.club-head', badge(t, 64), h('span', h('small', league), h('strong', t.name))), trio(app, best(outfield(t.squad)), t.kits.home),
-      h('dl.ratings', power(t).map(([k, v]) => h('div', h('dt', k), h('dd', String(v))))),
+    wipe(dress(show, t.kits.home), h('div.club-head', badge(t, 64), h('span', h('small', league), h('strong', t.name))), trio(app, [...(own && app.opts.star ? [app.starInfo()] : []), ...best(outfield(t.squad))], t.kits.home),
+      h('dl.ratings' + (own ? '.with-star' : ''), power(t).map(([k, v]) => h('div', h('dt', k), h('dd', String(v))))), own && h('div.starpick', starChoice(app, app.star.name, () => preview(t))),
       h('button.big', { onclick: () => choose(t) }, room ? 'Pick this team' : side ? 'Play against them' : 'Play as this team'));
     show.classList.remove('swap'); void show.offsetWidth; show.classList.add('swap');
   };
