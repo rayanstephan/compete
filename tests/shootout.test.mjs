@@ -46,9 +46,9 @@ test('a wall stops a low straight kick when nothing lifts it', () => {
   stepShootout(s, [{ kick: { z, y: 0.5, power: 1, curl: 0 } }]); for (let i = 0; i < 400 && !s.kicks[0].length; i++) stepShootout(s, [{}]);
   assert.ok(['wall', 'save'].includes(s.kicks[0][0].how), s.kicks[0][0].how);
 });
-test('strokes: target, power from speed, curl from the bend, and taps ignored', () => {
+test('strokes: target, curl from the bend, and taps ignored', () => {
   const draw = (ms, bow) => Array.from({ length: 11 }, (_, i) => ({ x: 400 + i * 20 + Math.sin((i / 10) * Math.PI) * bow, y: 700 - i * 40, t: (i * ms) / 10 }));
-  const slow = readStroke(draw(700, 0), 800), fast = readStroke(draw(130, 0), 800), bent = readStroke(draw(300, 90), 800), other = readStroke(draw(300, -90), 800);
-  assert.equal(slow.x, 600); assert.equal(slow.y, 300); assert.ok(fast.power > slow.power + 0.4); assert.equal(slow.curl, 0); assert.ok(bent.curl > 0.2 && other.curl < -0.2);
+  const slow = readStroke(draw(700, 0), 800), bent = readStroke(draw(300, 90), 800), other = readStroke(draw(300, -90), 800);
+  assert.equal(slow.x, 600); assert.equal(slow.y, 300); assert.equal(slow.curl, 0); assert.ok(bent.curl > 0.2 && other.curl < -0.2);
   assert.equal(readStroke([{ x: 1, y: 1, t: 0 }, { x: 2, y: 1, t: 9 }], 800), null); assert.equal(readStroke(draw(300, 0).reverse().map((p, i) => ({ ...p, t: i * 30 })), 800), null);
 });

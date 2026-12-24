@@ -7,4 +7,5 @@ export { FORMATS, DIFFICULTY, ARCADE, DT, BALL_R } from './constants.js';
 export { FORMATIONS } from './formations.js';
 export { aimedKick, pickReceiver, dirOf } from './kicks.js';
 export { flyBall } from './ball.js';
+export { SPINS, STRENGTHS, bendOf, launch, spinOf } from './spins.js';
 export { createShootout, stepShootout, tellOf, path as kickPath, LEVELS as SHOOTOUT_LEVELS, SQUAD, BEST_OF } from './shootout.js';

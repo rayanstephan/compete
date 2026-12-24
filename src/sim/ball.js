@@ -4,6 +4,7 @@ import { hyp } from './util.js';
 export const newBall = () => ({
   x: 0, y: BALL_R, z: 0, vx: 0, vy: 0, vz: 0,
   sx: 0, sy: 0, sz: 0,        // spin, rad/s
+  kn: 0, kp: 0,               // a knuckleball: how strongly it wobbles, m/s^2, and where in the wobble it is
   owner: -1,                  // player index, or -1 when loose
   held: false,                // in the goalkeeper's hands
   last: -1, lastTeam: 0,      // who touched it last
@@ -34,6 +35,10 @@ export function flyBall(b, dt) {
       ay += g * (b.sz * b.vx - b.sx * b.vz);
       az += g * (b.sx * b.vy - b.sy * b.vx);
     }
+    if (b.kn) { // without spin the air pushes a fast ball about, now one way and now the other
+      const g = v > 10 ? b.kn : 0, h = hyp(b.vx, b.vz) || 1, q = Math.sin(b.kp);
+      ax -= (g * q * b.vz) / h; az += (g * q * b.vx) / h; ay += g * 0.8 * Math.sin(b.kp * 1.37 + 1); b.kp += BALL.wobble * dt;
+    }
   }
   b.vx += ax * dt; b.vy += ay * dt; b.vz += az * dt;
   b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
@@ -41,7 +46,7 @@ export function flyBall(b, dt) {
   b.sx *= decay; b.sy *= decay; b.sz *= decay;
   let bounced = 0;
   if (b.y < BALL_R) {
-    b.y = BALL_R;
+    b.y = BALL_R; b.kn = 0;
     if (b.vy < -0.9) {
       bounced = -b.vy;
       b.vy *= -BALL.bounce;
@@ -61,6 +66,9 @@ export function flyBall(b, dt) {
   }
   return bounced;
 }
+
+// Sideways and upward speed a knuckleball needs at the start to weave round its line instead of drifting off it.
+export const steady = (kn, kp) => ({ side: (-kn / BALL.wobble) * Math.cos(kp), up: ((-kn * 0.8) / BALL.wobble / 1.37) * Math.cos(kp * 1.37 + 1) });
 
 // Launch velocity that carries the ball from b to target {x,y,z} in time T with the given spin.
 // Solves by flying the ball and correcting the miss, so curl and drag are allowed for.
