@@ -14,7 +14,7 @@ async function load() {
   const r = await fetch(asset('players.bin')); if (!r.ok) throw new Error('players.bin: ' + r.status);
   const buf = await r.arrayBuffer(), n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), at = 4 + n;
   const open = (o) => { for (const k in o) if (Array.isArray(o[k]) && TYPES[o[k][0]]) o[k] = new TYPES[o[k][0]](buf, at + o[k][1], o[k][2]); return o; };
-  h.levels.forEach(open); open(h.scalp); return h;
+  h.levels.forEach(open); open(h.scalp); open(h.own); return h;
 }
 const [D] = await Promise.all([load(), loadPaint()]);
 export const BONES = D.bones;
@@ -105,7 +105,7 @@ export function makePlayerMesh(info, kit, { keeper = false, detail = 512, shadow
   const level = (i) => {
     mesh.geometry = geo[i] ??= geometry(i, look, mix);
     if (hair[i] === undefined && look.style !== 'bald') {
-      const S = D.scalp, p = shape(S, look, mix), nor = smoothNormals(p, S.index), o = R.at.head; for (let k = 0; k < p.length; k += 3) { p[k] -= o.x; p[k + 1] -= o.y; p[k + 2] -= o.z; }
+      const S = look.young ? D.own : D.scalp, p = shape(S, look, mix), nor = smoothNormals(p, S.index), o = R.at.head; for (let k = 0; k < p.length; k += 3) { p[k] -= o.x; p[k + 1] -= o.y; p[k + 2] -= o.z; }
       hair[i] = makeHair(look.style, { pos: p, nor, grow: Array.from(S.grow, (v) => v / 255), index: S.index }, look.hair, { seed: 1 + hash(info.id ?? info.name, 5) * 1e6, near: i === 0, scale: HEAD_SIZE[who] });
       if (hair[i]) { hair[i].castShadow = shadow; hair[i].receiveShadow = shadow && i === 0; bones.head.add(hair[i]); }
     }

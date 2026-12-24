@@ -112,7 +112,14 @@ def marks():
     r = np.full((M, M), 215, np.uint8); box = lambda n, val: r.__setitem__((slice(int(G.UV[n][1] * M), int((G.UV[n][1] + G.UV[n][3]) * M)), slice(int(G.UV[n][0] * M), int((G.UV[n][0] + G.UV[n][2]) * M))), val)
     for n, val in (('head', 140), ('hand', 145), ('arm', 145), ('knee', 150), ('boot', 95), ('eye', 12), ('hair', 130), ('shorts', 200), ('sock', 230)): box(n, val)
     lips = np.hypot((X - .5) / .055, (Y - .76) / .045); h = r[:512, :512].astype(np.float32); h -= 45 * np.clip(1.3 - lips, 0, 1) + 22 * np.clip(1.2 - np.hypot((X - .5) / .09, (Y - .45) / .28), 0, 1); r[:512, :512] = h
-    sh = np.array(Image.open(f'{REPO}/assets/shade.jpg').convert('L').resize((M, M))); Image.fromarray(np.stack([sh, r, np.zeros_like(r)], -1)).resize((512, 512), Image.LANCZOS).save(f'{REPO}/assets/shade.png'); os.remove(f'{REPO}/assets/shade.jpg')
+    sh = np.array(Image.open(f'{REPO}/assets/shade.jpg').convert('L').resize((M, M))); Image.fromarray(np.stack([sh, r, np.zeros_like(r)], -1)).resize((512, 512), Image.LANCZOS).save(f'{REPO}/assets/shade.png'); os.remove(f'{REPO}/assets/shade.jpg'); neck()
 
 
-if __name__ == '__main__': {'skins': skins, 'relief': relief, 'marks': marks}[sys.argv[1]]()
+
+def neck():
+    """The back of the neck is in the head's tile and its front in the arm's: give both sides of that edge the same open sky."""
+    p = f'{REPO}/assets/shade.png'; im = np.array(Image.open(p)).astype(np.float32); n = im.shape[0]; T, _ = raster(Z['head_uv'], n, 0, 0, .5, .5); m = T >= 0; v = np.mgrid[0:m.shape[0], 0:m.shape[1]][0] / m.shape[0]
+    want = im[int(n * .59):int(n * .63), int(n * .77):int(n * .81)].mean((0, 1)); k = (1 - np.clip(nd.distance_transform_edt(m) / (n * .06), 0, 1)) * np.clip((v - .68) / .08, 0, 1); h = im[:m.shape[0], :m.shape[1]]; h += (want - h) * k[..., None]; Image.fromarray(im.clip(0, 255).astype(np.uint8)).save(p)
+
+
+if __name__ == '__main__': {'skins': skins, 'relief': relief, 'marks': marks, 'neck': neck}[sys.argv[1]]()
