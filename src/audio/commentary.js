@@ -55,7 +55,7 @@ export class Commentary {
     if (e.own) return this.call(['own'], 9);
     const n = this.goals.push(p) && this.goals.filter((q) => q?.id === p?.id).length, how = e.over ? 'goal_over' : far ? 'goal_long' : null, helper = e.assist >= 0 ? this.info(e.assist) : null;
     if (isPeter(p)) return this.call(['goal', n === 2 ? 'star_two' : n === 3 ? 'star_hat' : 'star_goal', how], 9);
-    const why = n === 3 ? 'goal_hat' : how ?? (isPeter(helper) ? 'star_assist' : n === 2 ? 'goal_two' : clockMinute(m) >= LATE && Math.abs(lead) <= 1 ? 'goal_late' : lead > 3 ? 'goal_many' : total === 1 && chance(0.4) ? 'goal_first' : 'goal_after');
+    const why = n === 3 ? 'goal_hat' : how ?? (isPeter(helper) ? 'star_assist' : n === 2 ? 'goal_two' : clockMinute(m) >= LATE && Math.abs(lead) <= 1 ? 'goal_late' : lead > 3 ? 'goal_many' : total === 1 && clockMinute(m) >= 30 && chance(0.6) ? 'goal_first' : 'goal_after');
     this.call(['goal', this.name(p, true), why], 9);
   }
 
