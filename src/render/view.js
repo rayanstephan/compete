@@ -137,6 +137,7 @@ export class MatchView {
         diveSide: act?.type === 'dive' ? Math.sign(-sn * act.dir) || 1 : 0,
         lookAt: wrap(Math.atan2(bx - x, bz - z) - face), idle: m.phase !== 'play' && !act && Math.hypot(p.vx, p.vz) < 0.3, reset: far,
         ready: m.phase !== 'play' ? 0 : p.gk ? 2 : Math.hypot(bx - x, bz - z) < 16 ? 1 : 0,
+        ball: b.owner === i && !b.held ? [((bx - x) * cs - (bz - z) * sn) / v.mesh.size, by / v.mesh.size, ((bx - x) * sn + (bz - z) * cs) / v.mesh.size] : null,
       });
       if (holding && act?.type !== 'throw') { const h = v.mesh.bones; h.handL.getWorldPosition(_a); h.handR.getWorldPosition(_b); this.ball.position.copy(_a.add(_b).multiplyScalar(0.5)); this.ball.position.y += act?.type === 'ready' ? 0.06 : 0.02; this.ball.position.x += sn * 0.06; this.ball.position.z += cs * 0.06; }
     });
