@@ -17,3 +17,14 @@
   .kp-bar { left: 8px; right: 8px; width: auto; height: 46px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 71px); flex-direction: row; gap: 9px; padding: 0 16px 0 10px; } .kp-bar b { margin: 0; min-width: 58px; } .kp-bar span { font-size: 13px; }
   .kp-track { width: auto; height: 24px; } .kp-track i { inset: 0 auto 0 0; height: auto; width: calc(var(--p) * 100%); } .kp-marks { flex-direction: row; } .kp-marks s + s { border-bottom: 0; border-left: 2px solid rgba(9, 15, 33, .75); } .kp-track u { inset: -6px auto -6px calc(var(--p) * 100% - 6px); width: 12px; height: auto; }
 }
+
+/* In a match on a touch screen the stick and buttons fill the bottom corners: spins go to the top left, strength to the middle. */
+.lining .who, .lining .caption { display: none; } .lining .hint { max-width: 94vw; }
+.kickpanel.corners .kp-spins { bottom: auto; top: max(62px, calc(env(safe-area-inset-top) + 54px)); grid-template-columns: repeat(3, 80px); gap: 5px; } .kickpanel.corners .kp-spins button { height: 56px; font-size: 13px; } .kickpanel.corners .kp-spins svg { width: 27px; height: 27px; }
+.kickpanel.corners .kp-hint { bottom: auto; top: calc(max(62px, calc(env(safe-area-inset-top) + 54px)) + 122px); width: 250px; font-size: 14px; padding: 4px 9px; }
+.kickpanel.corners .kp-bar { right: auto; left: 50%; transform: translateX(-54%); width: min(300px, calc(100vw - 480px)); height: 46px; flex-direction: row; gap: 9px; padding: 0 14px 0 10px; } .kickpanel.corners .kp-bar span { display: none; } .kickpanel.corners .kp-bar b { margin: 0; min-width: 66px; }
+.kickpanel.corners .kp-track { width: auto; height: 24px; } .kickpanel.corners .kp-track i { inset: 0 auto 0 0; height: auto; width: calc(var(--p) * 100%); } .kickpanel.corners .kp-marks { flex-direction: row; } .kickpanel.corners .kp-marks s + s { border-bottom: 0; border-left: 2px solid rgba(9, 15, 33, .75); }
+@media (max-width: 620px) {
+  .kickpanel.corners .kp-spins { top: 104px; left: 8px; grid-template-columns: repeat(6, 1fr); } .kickpanel.corners .kp-spins button { height: 62px; font-size: 12px; } .kickpanel.corners .kp-hint { top: 172px; left: 8px; right: 8px; width: auto; }
+  .kickpanel.corners .kp-bar { left: 8px; right: 8px; width: auto; transform: none; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 214px); }
+}

@@ -3,6 +3,7 @@ import { clamp, dist, hyp } from './util.js';
 import { dirOf, pickReceiver } from './kicks.js';
 import { orderKick, startTackle } from './actions.js';
 import { aimed } from './rules.js';
+import { SPINS } from './spins.js';
 
 // What one person's device sends each tick. Directions are pitch directions: +x is screen right,
 // +z is towards the camera. This small object is also all that online play needs to send.
@@ -99,8 +100,11 @@ export function readController(m, c, inp) {
   }
 }
 
+// How hard a lined-up kick would be if Shoot were let go now.
+export const strengthOf = (c) => (c.charge < 0 ? 0 : clamp(c.charge / SETKICK.charge, 0.05, 1));
+
 // A free kick at goal or a penalty, seen from behind the ball: right on the stick is right along the goal,
-// up is higher. Holding Shoot sets the power, and the stick then sets the curl.
+// up is higher. Skill steps through the spins. Holding Shoot sets the strength, and the stick then bends it more.
 function lineUp(m, c, p, inp, down) {
   const r = m.restart, a = r.aim, d = dirOf(m, p.team);
   if (r.go || r.ran) { c.charge = -1; return; }
@@ -108,6 +112,7 @@ function lineUp(m, c, p, inp, down) {
     a.side = clamp(a.side + inp.x * d * SETKICK.aim * DT, -1, 1);
     a.up = clamp(a.up - inp.z * SETKICK.aim * DT, 0, 1);
     a.bend = 0;
+    if (down('skill')) a.spin = SPINS[(SPINS.findIndex((s) => s.id === a.spin) + 1) % SPINS.length].id;
     if (down('shoot')) c.charge = 0;
     else if ((down('pass') || down('through')) && r.type !== 'penalty') {
       const q = pickReceiver(m, p, null, false);
@@ -115,10 +120,9 @@ function lineUp(m, c, p, inp, down) {
     }
     return;
   }
-  const full = chargeTime(m);
   c.charge += DT;
   a.bend += (inp.x * d - a.bend) * 0.14;
-  if (inp.shoot && c.charge <= full * 1.3) return;
-  orderKick(m, p, { type: 'shot', power: clamp(c.charge / full, 0.12, 1), aim: { ...a } });
+  if (inp.shoot && c.charge <= SETKICK.charge * 1.3) return;
+  orderKick(m, p, { type: 'shot', power: strengthOf(c), aim: { ...a } });
   c.charge = -1;
 }

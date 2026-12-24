@@ -82,7 +82,7 @@ function kickOff(m, team) {
 
 function setPiece(m, r) {
   m.phase = 'set'; m.phaseT = 0; m.restart = r; m.once = -1;
-  if (aimed(r)) r.aim = { side: -(Math.sign(r.z) || 1) * 0.6, up: 0.55, bend: 0 };
+  if (aimed(r)) r.aim = { side: -(Math.sign(r.z) || 1) * 0.6, up: 0.55, bend: 0, spin: 'straight' };
   const b = m.ball, t = m.players[r.taker];
   Object.assign(b, newBall(), { x: r.x, z: r.z, owner: r.taker, last: r.taker, lastTeam: r.team });
   if (r.type === 'throw') { b.held = true; b.y = 2; }
