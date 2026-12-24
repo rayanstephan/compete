@@ -1,13 +1,14 @@
 // Peter, the star. His choices stay on this device.
 import { makeRatings } from './teams.js';
-const KEY = 'compete.star.v1';
+const KEY = 'compete.star.v1', OLD_SKIN = '#cf9a72'; // OLD_SKIN: the first default, too dark; devices that saved it move to the new one
 export const DEFAULT_STAR = {
   name: 'Peter', number: 7, height: 160, foot: 'R', boots: '#f2c230',
-  look: { skin: '#cf9a72', hair: '#2b1c13', style: 'curlytop', beard: 0, eyes: '#4a2b17', face: 0.5, smile: 1, young: 1 },
+  look: { skin: '#e6bc92', hair: '#2b1c13', style: 'curlytop', beard: 0, eyes: '#4a2b17', face: 0.5, smile: 1, young: 1 },
 };
 export function loadStar() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
+    if (s?.look?.skin === OLD_SKIN) s.look.skin = DEFAULT_STAR.look.skin;
     if (s?.look) return { ...DEFAULT_STAR, ...s, look: { ...DEFAULT_STAR.look, ...s.look } };
   } catch { /* first visit, or storage is off */ }
   return structuredClone(DEFAULT_STAR);

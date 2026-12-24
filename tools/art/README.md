@@ -1,0 +1,17 @@
+# How the models and textures are made
+
+Nothing here runs in the game. These Python scripts write the files in `assets/`.
+
+You need `pip install bpy numpy scipy pillow` and the MakeHuman data packs (CC0) from the npm package `ara3d-data`. Set `MH_ASSETS` to its `assets` folder, and `ART_WORK` to a folder for files in between.
+
+Run in this order:
+
+1. `python3 garments.py shirt` and `python3 garments.py shorts`: cloth hung on the body.
+2. `python3 assemble.py`: body, kit, socks and boots with one texture layout.
+3. `python3 finish.py`: face shapes, the ten-year-old, two detail levels. Writes `players.bin`.
+4. `python3 textures.py skins`, then `relief`, then `marks`: skin, folds, eyes, hairline. Then `finish.py` again.
+5. `python3 scene.py grass`: a tile of modelled grass blades.
+6. `python3 scene.py crowd 0 24`, then `python3 scene.py sheet`: the spectators.
+7. `python3 backdrop.py picture.png`: the blurred stadium behind the menus, from a picture of `tools/dev/match.html`.
+
+Peter's face is a mix of MakeHuman sliders (`PETER` in `finish.py`). No photo of anyone is used in any file.

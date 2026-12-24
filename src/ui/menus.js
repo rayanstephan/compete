@@ -3,6 +3,7 @@ import { h, wipe } from './dom.js';
 import { badge } from './badge.js';
 import { commons, photoList, photoTeams } from './faces.js';
 import { loadIndex, loadLeague, SKINS } from '../data/teams.js';
+import { DEFAULT_STAR } from '../data/peter.js';
 import { requestSub, subsLeft } from '../sim/index.js';
 
 export const back = (app, to) => h('button.back', { onclick: () => app.go(to), 'aria-label': 'Back' }, '‹');
@@ -28,7 +29,7 @@ export function star(app, el) {
   const s = app.star, upd = (o, look) => app.setStar(o, look);
   const swatch = (label, list, cur, set) => { const row = h('div.swatches', { role: 'group', 'aria-label': label }); const draw = (v) => wipe(row, list.map(([c, n]) => h('button' + (c === v ? '.on' : ''), { style: { background: c }, 'aria-label': n, 'aria-pressed': String(c === v), onclick: () => { set(c); draw(c); } }))); draw(cur); return h('div.field', h('label', label), row); };
   const range = (label, min, max, val, unit, set) => { const out = h('output', unit(val)); return h('div.field', h('label', label, ' ', out), h('input', { type: 'range', min, max, value: val, 'aria-label': label, oninput: (e) => { out.textContent = unit(+e.target.value); set(+e.target.value); } })); };
-  const skins = [...SKINS.slice(0, 3), '#cf9a72', ...SKINS.slice(3)].map((c, i) => [c, `Skin tone ${i + 1}`]);
+  const skins = [...SKINS.slice(0, 2), DEFAULT_STAR.look.skin, ...SKINS.slice(2)].map((c, i) => [c, `Skin tone ${i + 1}`]);
   const body = h('div.scroll',
     range('Shirt number', 1, 99, s.number, String, (v) => upd({ number: v })),
     range('Height', 130, 200, s.height, (v) => (v / 100).toFixed(2) + ' m', (v) => upd({ height: v })),
@@ -62,7 +63,7 @@ export function credits(app, el) {
   wipe(el, h('div.panel.wide', h('header', back(app, 'home'), h('h2', 'Credits')), h('div.scroll.prose',
     h('p', 'ComPete is a free family game. It is not connected to any club, league or player. Faces and badges are made up, and player ratings are our own.'),
     h('p', 'Squads, heights and most kit colours come from Wikipedia contributors, shared under ', a('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'), '. We reformatted them and measured colours from kit drawings. The data files are shared under the same licence.'),
-    h('p', '3D drawing uses ', a('https://threejs.org', 'three.js'), ' (MIT licence). Lettering is ', a('https://github.com/lettersoup/Sofia-Sans', 'Sofia Sans'), ' (SIL Open Font Licence). The menu music, “Seven Up Front”, was written for ComPete.'),
+    h('p', '3D drawing uses ', a('https://threejs.org', 'three.js'), ' (MIT licence). Lettering is ', a('https://github.com/lettersoup/Sofia-Sans', 'Sofia Sans'), ' (SIL Open Font Licence). Player bodies and skin start from ', a('https://static.makehumancommunity.org/', 'MakeHuman'), ' (CC0), then get our own faces, hair, kits and movement. The evening sky is a photograph from ', a('https://polyhaven.com/a/qwantani_moonrise_puresky', 'Poly Haven'), ' (CC0). The menu music, “Seven Up Front”, was written for ComPete.'),
     h('p', 'The commentator is an AI voice, ', a('https://github.com/hexgrad/kokoro', 'Kokoro'), ' (Apache 2.0), not a copy of a real person. Stadium sounds are recordings from Freesound, shortened and mixed: by Quistard and Pablo-F (', a('https://creativecommons.org/licenses/by/3.0/', 'CC BY 3.0'), '), paulw2k, Dan_AudioFile and Zabuhailo (', a('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), '), and D.jones, Sandermotions, musita182 and bittermelonheart (CC0). The post uses "Oculus Audio Pack 01" by Oculus VR, LLC (CC BY 4.0). ', a('data/sounds/CREDITS.md', 'Full list'), '.'),
     h('p', 'Your player and settings are saved only on this device. The game collects nothing. When you play with friends, the game sends your player’s look and your moves through our server to the others in the room. Nothing is kept once the room closes.'),
     h('p', 'Player photos come from Wikimedia Commons, each under the licence shown. We cut out the background and cropped them, and the CC BY-SA ones stay under the same licence. The players and photographers have no part in this game.'), photoCredits(a))));

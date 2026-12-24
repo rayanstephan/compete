@@ -84,3 +84,9 @@ test('a substitution happens at the next break and uses up one change', () => {
   while (!ev && m.phase !== 'full') { step(m); ev = m.events.find((e) => e.type === 'sub'); }
   assert.equal(ev.in, 'new'); assert.equal(m.players[4].id, 'new'); assert.equal(m.bench[0].length, 0); assert.equal(m.subsUsed[0], 1);
 });
+
+test('a device that saved Peter with the first skin tone moves to the new one, and other choices stay', async () => {
+  const { loadStar, DEFAULT_STAR } = await import('../src/data/peter.js'), save = (look) => { globalThis.localStorage = { getItem: () => JSON.stringify({ number: 9, look }) }; };
+  save({ skin: '#cf9a72', style: 'afro' }); assert.equal(loadStar().look.skin, DEFAULT_STAR.look.skin); assert.equal(loadStar().look.style, 'afro'); assert.equal(loadStar().number, 9);
+  save({ skin: '#a87250' }); assert.equal(loadStar().look.skin, '#a87250'); delete globalThis.localStorage;
+});
