@@ -28,13 +28,13 @@ export class MatchView {
     const area = 17; Object.assign(sun.shadow.camera, { left: -area * 1.25, right: area * 1.25, top: area, bottom: -area, near: 5, far: 80 });
     sun.shadow.mapSize.setScalar(quality === 'low' ? 1024 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; s.add(sun, sun.target);
     const rim = new T.DirectionalLight('#bcd4ff', 1.1); rim.position.set(-20, 24, -30); s.add(rim);
-    this.stadium = makeStadium(P, teams[0], teams[1], quality); s.add(this.stadium.group); this.kits = kits;
+    this.stadium = makeStadium(P, teams[0], teams[1], quality); s.add(this.stadium.group); this.kits = kits; this.keeperKits = KEEPER_KITS.map((k, i) => ({ ...k, club: kits[i].club }));
     if (match.arcade) { this.arcade = new Arcade(s, P); this.sign = new GoalSign(s, teams); }
     this.blast = new Blast(s, P, { low: quality === 'low', arcade: match.arcade, seats: this.stadium.seats }); this.colours = kits.map((k) => [k.shirt, k.shirt2, k.number]);
 
     this.players = match.players.map((p, i) => {
       const info = lineups[p.team][i % match.format];
-      const mesh = makePlayerMesh(info, p.gk ? KEEPER_KITS[p.team] : kits[p.team], { keeper: p.gk, detail: info.star ? 1024 : 512 });
+      const mesh = makePlayerMesh(info, p.gk ? this.keeperKits[p.team] : kits[p.team], { keeper: p.gk, detail: info.star ? 1024 : 512 });
       s.add(mesh.group);
       return { mesh, anim: new Animator(mesh, (i * 0.37) % 1), prev: { x: p.x, z: p.z, face: p.face }, info };
     });
@@ -54,7 +54,7 @@ export class MatchView {
   // A substitute comes on: give player i a new body.
   swap(i, info) {
     const v = this.players[i], p = this.m.players[i]; v.mesh.dispose();
-    v.mesh = makePlayerMesh(info, p.gk ? KEEPER_KITS[p.team] : this.kits[p.team], { keeper: p.gk, detail: info.star ? 1024 : 512 }); v.anim = new Animator(v.mesh, (i * 0.37) % 1); v.info = info; this.scene.add(v.mesh.group);
+    v.mesh = makePlayerMesh(info, p.gk ? this.keeperKits[p.team] : this.kits[p.team], { keeper: p.gk, detail: info.star ? 1024 : 512 }); v.anim = new Animator(v.mesh, (i * 0.37) % 1); v.info = info; this.scene.add(v.mesh.group);
   }
 
   resize(w, h) {

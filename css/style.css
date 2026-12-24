@@ -49,6 +49,9 @@ table { border-collapse: collapse; width: 100%; font-size: 14.5px; } th, td { te
 .goals { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; font-size: 14px; color: #d5def4; } .goals ul { list-style: none; margin: 0; padding: 0; } .goals ul:first-child { text-align: right; } .goals ul:last-child { text-align: left; }
 .stats { max-width: 430px; margin: 0 auto; } .stats th { text-align: center; color: var(--dim); } .stats td { font-weight: 800; width: 25%; text-align: center; }
 
+/* Club logos are square pictures: never stretched, never dragged. */
+img.badge { object-fit: contain; flex: none; } #hud .side { white-space: nowrap; } @media (max-width: 620px) { #hud .board .side { padding: 0 7px; gap: 5px; } }
+
 /* Match display */
 #hud { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 3; } #hud.show { display: block; }
 .board { position: absolute; top: max(10px, env(safe-area-inset-top)); left: var(--pad); display: flex; align-items: center; background: rgba(9, 15, 33, .84); border-radius: 10px; overflow: hidden; font-weight: 800; height: 38px; }
@@ -96,7 +99,7 @@ table { border-collapse: collapse; width: 100%; font-size: 14.5px; } th, td { te
 .slow { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); background: rgba(9, 15, 33, .85); border-radius: 9px; padding: 7px 14px; font-weight: 700; opacity: 0; transition: opacity .3s .3s; } .slow.on { opacity: 1; }
 @media (max-width: 620px) { .lobby .sides > i { display: none; } .sides { grid-template-columns: 1fr 1fr; } .lobbyside { padding: 9px 7px; } .lobbyside li { padding: 0 8px; gap: 5px; font-size: 14.5px; } .roomcode { font-size: 20px; } .lobby .seg { flex-wrap: nowrap; } .lobby .seg button { padding: 0 5px; min-width: 0; } }
 @media (min-width: 700px) { .fields { grid-template-columns: 1fr 1fr; column-gap: 20px; } .fields .field { grid-template-columns: 104px 1fr; } }
-@media (max-height: 480px) { .lobbyside { display: grid; grid-template-columns: 1fr auto; align-content: start; padding: 8px; gap: 6px; } .lobbyside > svg { display: none; } .lobbyside strong { text-align: left; align-self: center; } .lobbyside ul, .lobbyside .note, .hop { grid-column: 1 / -1; } .lobbyside li { min-height: 34px; } .lobbyside .note { display: none; } .kick { height: 34px; } .lobby .fields { gap: 6px 20px; } }
+@media (max-height: 480px) { .lobbyside { display: grid; grid-template-columns: 1fr auto; align-content: start; padding: 8px; gap: 6px; } .lobbyside > .badge { display: none; } .lobbyside strong { text-align: left; align-self: center; } .lobbyside ul, .lobbyside .note, .hop { grid-column: 1 / -1; } .lobbyside li { min-height: 34px; } .lobbyside .note { display: none; } .kick { height: 34px; } .lobby .fields { gap: 6px 20px; } }
 /* His card on the menus */
 .me { display: flex; align-items: stretch; gap: 14px; width: 100%; padding: 0; border-radius: 12px; overflow: hidden; background: linear-gradient(100deg, #f7cf2e, #e8b70f 46%, rgba(20, 29, 52, .82) 46.4%); color: #fff; text-align: left; }
 .me .face { flex: none; width: 41%; aspect-ratio: 1 / 1.04; overflow: hidden; } .me .face img, .me .face canvas { height: auto; }

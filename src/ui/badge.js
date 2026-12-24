@@ -1,15 +1,19 @@
-// Original team badges, drawn from the team's colours and initials. To use a different badge for a
-// team, add "badge": "path/or/url.svg" to it in data/leagues/*.json.
+// Club badges: the club's logo from logos/, or a made-up badge drawn from its colours and initials when there is no
+// logo. To use another picture for a team, add "badge": "path.svg" to it in data/leagues/*.json.
 import { hash } from '../data/teams.js';
+import { loadLogo, logoSource } from '../data/logos.js';
 const NS = 'http://www.w3.org/2000/svg';
 const SHAPES = ['M50 4 L92 16 V52 C92 76 72 90 50 97 C28 90 8 76 8 52 V16 Z', 'M50 3 A47 47 0 1 1 49.9 3 Z', 'M8 8 H92 V56 C92 80 66 92 50 97 C34 92 8 80 8 56 Z', 'M50 3 L93 27 V73 L50 97 L7 73 V27 Z', 'M50 3 C64 12 80 12 92 9 C96 50 84 82 50 97 C16 82 4 50 8 9 C20 12 36 12 50 3 Z'];
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; };
 let uid = 0;
 export function badge(team, size = 48) {
-  if (team.badge) { const i = new Image(size, size); i.src = team.badge; i.alt = ''; return i; }
+  const i = new Image(size, size); i.className = 'badge'; i.alt = ''; i.draggable = false;
+  i.onerror = () => i.replaceWith(drawnBadge(team, size)); i.src = logoSource(team); return i;
+}
+function drawnBadge(team, size) {
   const k = team.kits.home, a = team.kits.away, id = 'b' + ++uid, r = hash(team.id), shape = SHAPES[(r * SHAPES.length) | 0], style = ((r * 977) | 0) % 4;
   const c1 = k.shirt, c2 = [k.shirt2, k.shorts, k.number, a.shirt, '#14213d'].find((c) => Math.abs(lum(c) - lum(c1)) > 0.28) ?? '#ffffff', ink = lum(c1) > 0.55 ? '#10182c' : '#ffffff';
-  const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('aria-hidden', 'true');
+  const s = document.createElementNS(NS, 'svg'); s.setAttribute('class', 'badge'); s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('aria-hidden', 'true');
   const el = (n, o, p = s) => { const e = document.createElementNS(NS, n); for (const q in o) e.setAttribute(q, o[q]); p.append(e); return e; };
   const cp = el('clipPath', { id }); el('path', { d: shape }, cp); const g = el('g', { 'clip-path': `url(#${id})` });
   el('rect', { width: 100, height: 100, fill: c1 }, g);
@@ -27,9 +31,9 @@ export function badge(team, size = 48) {
 
 // The same badge as a loaded picture, for painting on a canvas or a 3D sign. Never fails: null if there is nothing to paint.
 export async function badgeImage(team) {
+  const logo = await loadLogo(team); if (logo) return logo;
   try {
-    const b = badge(team, 512); let i = b;
-    if (!(b instanceof HTMLImageElement)) { b.setAttribute('xmlns', NS); i = new Image(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(b)); }
-    if (!i.complete || !i.naturalWidth) await new Promise((ok, no) => { i.onload = ok; i.onerror = no; }); return i;
+    const b = drawnBadge(team, 512), i = new Image(); b.setAttribute('xmlns', NS);
+    await new Promise((ok, no) => { i.onload = ok; i.onerror = no; i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(b)); }); return i;
   } catch { console.warn('No badge for', team.name); return null; }
 }

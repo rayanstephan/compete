@@ -4,6 +4,7 @@
 // makePlayerMesh returns { group, root, bones, mesh, scale, dims, setKit(kit), closeUp(on), dispose() }.
 // anim.js turns the bones; at zero turn a player stands straight with arms hanging.
 import * as T from '../../vendor/three.js';
+import { loadLogo, logoNow } from '../data/logos.js';
 import { paintAtlas, loadPaint, relief, shade } from './atlas.js';
 import { makeHair } from './hair.js';
 
@@ -115,8 +116,12 @@ export function makePlayerMesh(info, kit, { keeper = false, detail = 512, shadow
   mesh.bind(new T.Skeleton(list, R.inv), new T.Matrix4());
   mesh.castShadow = shadow; mesh.receiveShadow = shadow; mesh.frustumCulled = false;
   const k = info.height / (look.young ? 160 : 180); root.scale.setScalar(k);
-  const setKit = (kk) => { paintAtlas(canvas, info, kk, look); map.needsUpdate = true; };
+  let worn, gone = false;
+  const setKit = (kk) => {
+    worn = kk; paintAtlas(canvas, info, kk, look); map.needsUpdate = true;
+    if (kk.club && !logoNow(kk.club)) loadLogo(kk.club).then((l) => { if (l && worn === kk && !gone) { paintAtlas(canvas, info, kk, look); map.needsUpdate = true; } }); // the logo arrived late
+  };
   setKit(kit);
   return { group, root, mesh, bones, scale: info.height / 180, size: k, dims: R.dims, setKit, closeUp(on) { level(on ? 0 : home); },
-    dispose() { map.dispose(); mat.dispose(); mesh.skeleton.dispose(); geo.forEach((g) => g?.dispose()); hair.forEach((h) => { h?.geometry.dispose(); h?.material.dispose(); }); group.removeFromParent(); } };
+    dispose() { gone = true; map.dispose(); mat.dispose(); mesh.skeleton.dispose(); geo.forEach((g) => g?.dispose()); hair.forEach((h) => { h?.geometry.dispose(); h?.material.dispose(); }); group.removeFromParent(); } };
 }
