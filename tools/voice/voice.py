@@ -10,12 +10,14 @@ from misaki import en
 HERE = Path(__file__).parent
 MODEL = Path(os.environ.get('KOKORO', HERE / 'model'))
 CACHE = Path(os.environ.get('VOICE_CACHE', HERE / 'cache'))
-SR, VOICE = 24000, 'bm_george'
+SR, VOICE, TOP = 24000, 'bm_george', 370
+# The voice is always VOICE. Its melody (how high, how wide, how urgent) is borrowed from livelier voices, in these parts.
+LIVELY, WILD = {'am_santa': .4, 'am_eric': .4, 'bm_george': .2}, {'am_santa': .5, 'bf_isabella': .5}
 STYLES = {
-    'calm': dict(speed=1.02),
-    'mid': dict(speed=1.1, semis=1.5, spread=1.2, warp=1.01, press=.7),
-    'up': dict(speed=1.12, semis=4, spread=1.3, warp=1.03, press=1.5),
-    'goal': dict(speed=.85, semis=7, spread=1.1, hold=1.1, warp=1.05, press=2.5, arc=2.5, drive=1.3),
+    'calm': dict(speed=1.1, mood={'am_eric': .5, 'bm_george': .5}, semis=1),
+    'mid': dict(speed=1.2, mood=LIVELY, semis=1.5, spread=1.1, warp=1.01, press=1),
+    'up': dict(speed=1.2, mood=WILD, semis=3, spread=1.15, warp=1.03, press=2, arc=1.5, drive=1.2),
+    'goal': dict(speed=.9, mood=WILD, semis=5, spread=1.05, hold=1.6, warp=1.05, press=3, arc=3, drive=1.4),
 }
 SCRIPT, NAMES = (json.loads((HERE / f).read_text()) for f in ('script.json', 'names.json'))
 
@@ -100,7 +102,7 @@ def kokoro():
 def lift(x, semis=0, spread=1.0, hold=0, warp=1.0, press=0.0, arc=0.0):
     """semis raises the pitch, spread widens the melody, hold stretches the longest vowel (seconds), warp and press make the voice brighter, arc adds a swell."""
     if not (semis or hold or spread != 1): return x
-    x = np.asarray(x, np.float64); f0, t = pw.harvest(x, SR, f0_floor=60, f0_ceil=500, frame_period=5)
+    x = np.asarray(x, np.float64); f0, t = pw.harvest(x, SR, f0_floor=60, f0_ceil=600, frame_period=5)
     if not (f0 > 0).any(): return x
     sp = pw.cheaptrick(x, f0, t, SR); ap = pw.d4c(x, f0, t, SR); v = f0 > 0; at = np.arange(len(f0), dtype=float)
     if hold:
@@ -112,6 +114,7 @@ def lift(x, semis=0, spread=1.0, hold=0, warp=1.0, press=0.0, arc=0.0):
     m = np.log(f0[v]).mean(); l = np.zeros(n); l[v] = m + (np.log(f0[v]) - m) * spread + semis * np.log(2) / 12
     drift = np.convolve(np.random.default_rng(3).normal(size=n + 40), np.hanning(41) / 20.5, 'valid')[:n] * .012
     f0 = np.where(v, np.exp(l + arc * np.log(2) / 12 * np.sin(np.pi * np.linspace(0, 1, n) ** .8) + drift), 0)
+    f0 = np.where(f0 > TOP, TOP * (f0 / np.maximum(TOP, 1)) ** .35, f0)  # as high as a grown man shouts
     hz = np.arange(sp.shape[1]) * SR / 2 / (sp.shape[1] - 1)
     if warp != 1: sp = np.stack([np.interp(hz / warp, hz, s) for s in sp])
     if press: sp = sp * (10 ** (press * np.clip(np.log2(np.maximum(hz, 1) / 700), 0, 2.3) / 10))[None]
@@ -127,10 +130,13 @@ def hush(x):
     """Fades the breath the voice leaves after a word, which otherwise sounds like an extra s."""
     e = np.sqrt(np.convolve(x ** 2, np.ones(720) / 720, 'same')); top = np.quantile(e, .9); last = np.where(e > .32 * top)[0][-1]
     g = np.ones(len(x)); g[last:] = np.minimum(1, e[last:] / (.32 * top)) ** 2 * np.exp(-np.arange(len(x) - last) / SR / .05); x = (x * g).astype(np.float32); return x[:last + int(.16 * SR)]
+def feeling(mood):
+    """VOICE with its melody taken from a mix of others. The first half of a voice is its sound, the second half how it speaks."""
+    k = kokoro(); v = np.array(k.get_voice_style(VOICE)); v[..., 128:] = sum(w * k.get_voice_style(n)[..., 128:] for n, w in mood.items()); return v
 def record(sounds, style, **more):
     """Sound symbols to samples. Kept in a cache, so a second run only records what changed."""
     o = {**STYLES[style], **more}; key = hashlib.sha1(json.dumps([sounds, VOICE, o, 1], sort_keys=True).encode()).hexdigest(); f = CACHE / f'{key}.npy'
     if f.exists(): return hush(np.load(f).astype(np.float32) / 32767)
-    up = dict(o); speed = up.pop('speed'); drive = up.pop('drive', 1.0)
-    x, _ = kokoro().create(sounds, VOICE, speed=speed, lang='en-gb', is_phonemes=True, trim=False); x = polish(lift(x, **up), drive)
+    up = dict(o); speed = up.pop('speed'); drive, voice = up.pop('drive', 1.0), feeling(up.pop('mood'))
+    x, _ = kokoro().create(sounds, voice, speed=speed, lang='en-gb', is_phonemes=True, trim=False); x = polish(lift(x, **up), drive)
     CACHE.mkdir(exist_ok=True, parents=True); t = f.with_suffix(f'.{os.getpid()}.tmp.npy'); np.save(t, (x * 32767).astype(np.int16)); t.rename(f); return hush(x)

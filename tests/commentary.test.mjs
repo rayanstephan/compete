@@ -12,7 +12,7 @@ async function booth(star) {
   const said = [], c = new Commentary((x) => said.push(x.text), {}), line = [squad('al-nassr'), squad('real-madrid')]; if (star) line[0][4] = star;
   c.voice = { lines, teams: { 'al-nassr': read('voice/teams/al-nassr.json'), 'real-madrid': read('voice/teams/real-madrid.json') }, load: async () => {}, stop() {}, play: (k) => k.reduce((a, x) => a + x.d, 0) };
   await c.start([{ id: 'al-nassr' }, { id: 'real-madrid' }], line);
-  const m = { score: [0, 0], phase: 'play', period: 1, time: 10, half: 120, ball: { x: 0 }, pitch: { length: 40 } }, info = (i) => (i >= 0 ? line[(i / 5) | 0][i % 5] : null);
+  const m = { score: [0, 0], phase: 'play', period: 1, time: 10, half: 120, ball: { x: 0 }, pitch: { length: 40 }, ends: 1, players: line.flat().map((_, i) => ({ team: (i / 5) | 0 })) }, info = (i) => (i >= 0 ? line[(i / 5) | 0][i % 5] : null);
   return { said, c, m, line, send: (...ev) => c.onEvents(ev, info, 0.016, m), wait: (s) => { for (let t = 0; t < s; t += 0.1) c.onEvents([], info, 0.1, m); } };
 }
 const PETER = { id: 'star', star: true, name: 'Peter', n: 7 };
@@ -38,6 +38,11 @@ test('a third goal by the same player is a hat-trick', async () => {
 test('a goal cuts off small talk, and small talk never cuts off a goal', async () => {
   const b = await booth(PETER); b.send({ type: 'goal', team: 1, p: 6, own: false, assist: -1, score: [0, 1] }); const n = b.said.length;
   b.send({ type: 'tackle', p: 1 }, { type: 'shot', p: 4, power: 1 }, { type: 'control', p: 2 }); assert.equal(b.said.length, n);
+});
+test('names are shouted near the goal and spoken in midfield', async () => {
+  const loud = async (x) => { const b = await booth(PETER), heard = []; b.wait(12); b.c.voice.play = (k) => { heard.push(k[0].text); return 1; }; b.c.busy = b.c.wait = 0; b.m.ball.x = x; b.send({ type: 'control', p: 1 }); return heard[0].endsWith('!'); };
+  const { dirOf } = await import('../src/sim/index.js'), goal = 18 * dirOf({ ends: 1, period: 1 }, 0);
+  assert.equal(await loud(goal), true); assert.equal(await loud(0), false); assert.equal(await loud(-goal), false);
 });
 test('every kind of event has a line', async () => {
   const kinds = ['save', 'post', 'miss', 'shot', 'super', 'overhead', 'smash', 'fire', 'fireout', 'foul', 'card', 'offside', 'penalty', 'sub', 'half', 'full'];
