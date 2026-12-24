@@ -5,6 +5,7 @@ import { createMatch, subsLeft, DT } from './sim/index.js';
 import { findTeam, pickKits, pickLineup } from './data/teams.js';
 import { loadStar, saveStar, starPlayer } from './data/peter.js';
 import { MatchView } from './render/view.js';
+import { Tape } from './render/tape.js';
 import { Showroom } from './render/showroom.js';
 import { Input, stopZoom } from './input/input.js';
 import { Sound } from './audio/sound.js';
@@ -16,6 +17,7 @@ import { Portraits } from './ui/portraits.js';
 import { Music } from './audio/music.js';
 import * as onlineScreens from './ui/online.js';
 import * as cameraScreen from './ui/freecam.js';
+import * as replayScreen from './ui/replay.js';
 import { Tags } from './ui/tags.js';
 import { SoloGame } from './net/games.js';
 import { withFriends } from './net/play.js';
@@ -23,7 +25,7 @@ import * as shootoutScreens from './ui/shootout.js';
 import { withShootout } from './shootout.js';
 
 const $ = (id) => document.getElementById(id);
-const screens = { ...menus, ...pick, ...onlineScreens, ...cameraScreen, ...shootoutScreens };
+const screens = { ...menus, ...pick, ...onlineScreens, camera: cameraScreen.camera, ...replayScreen, ...shootoutScreens };
 const COVERS = new Set(['setup', 'teams', 'lineup', 'shootout']); // these hide the 3D view, so it is not drawn behind them
 const SAVE = 'compete.match.v1';
 const DEFAULTS = { mode: 'real', difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid' };
@@ -80,7 +82,7 @@ class App {
   begin({ game, lineups, benches = [], teams, kits }) { // any match, alone or with friends
     this.view?.dispose(); this.game = game; this.match = game.match; this.lineups = lineups; this.sides = [...teams]; this.slowT = 0;
     this.roster = new Map([...lineups, ...benches].flat().map((p) => [p.id, p])); // everyone who could appear, by id
-    this.view = new MatchView(this.r, { match: this.match, lineups, kits, teams, quality: this.quality });
+    this.view = new MatchView(this.r, { match: this.match, lineups, kits, teams, quality: this.quality }); if (!game.online) this.view.tape = new Tape(this.view);
     this.hud.start(teams, kits, (i) => this.infoOf(i)); this.mode = 'match'; this.music.stop(); this.acc = 0; this.resize();
     $('menu').className = ''; this.input.setActive(true); document.activeElement?.blur(); this.sound.whistle(1); this.talk.start(teams, lineups);
   }
