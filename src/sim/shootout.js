@@ -3,7 +3,8 @@
 // Every kick goes towards +x. A target is a point { z, y } on the goal line, in metres; z = 0 is the middle.
 import { BALL_R, DT, FORMATS } from './constants.js';
 import { clamp, hyp, lerp, rnd, rndN } from './util.js';
-import { flyBall, newBall, solveKick } from './ball.js';
+import { flyBall, newBall } from './ball.js';
+import { SPINS, bendOf, launch, spinOf } from './spins.js';
 import { newPlayer, turnTo } from './players.js';
 import { hitFrame } from './match.js';
 
@@ -19,12 +20,12 @@ const SPOTS = [[19, 3], [21, -7], [23, 5], [20, 10], [25, -4], [18.5, -3], [22, 
 //  Your kicks:   aim: how far a kick strays    lift: tries at clearing the wall for you   guide: how much of the flight is shown
 //  Their keeper: read: chance of going the right way at a penalty    slow: seconds before moving    dive: m/s
 //                reach: how close is close enough, m                 err: misjudging where it will cross, m   swerve: fooled by curl
-//  Their kicks:  power, wide: from and to      stray: how wild       mess: chance of a poor free kick
+//  Their kicks:  power, wide: from and to      stray: how wild       mess: chance of a poor free kick     tricks: chance of a dip, float or knuckleball
 //  Your keeper:  tell: seconds before the strike that the target shows (null: never)   hands: how close is close enough, m    spring: your dive at a free kick, m/s
 export const LEVELS = {
-  easy: { aim: 0.3, lift: 12, guide: 1, read: 0.42, slow: 0.12, dive: 6.6, reach: 0.36, err: 0.8, swerve: 1, power: [0.35, 0.62], wide: [1.5, 3], stray: 0.35, mess: 0.15, tell: 0.28, spring: 7.6, hands: 0.55 },
-  medium: { aim: 0.5, lift: 5, guide: 0.5, read: 0.5, slow: 0.08, dive: 7.2, reach: 0.38, err: 0.6, swerve: 0.8, power: [0.45, 0.75], wide: [1.6, 3], stray: 0.4, mess: 0.08, tell: 0.24, spring: 7.4, hands: 0.52 },
-  hard: { aim: 0.7, lift: 3, guide: 0, read: 0.54, slow: 0.07, dive: 7.9, reach: 0.4, err: 0.58, swerve: 0.75, power: [0.55, 0.85], wide: [1.9, 3.1], stray: 0.42, mess: 0.03, tell: null, spring: 6, hands: 0.56 },
+  easy: { aim: 0.3, lift: 12, guide: 1, read: 0.42, slow: 0.12, dive: 6.6, reach: 0.36, err: 0.8, swerve: 1, power: [0.35, 0.62], wide: [1.5, 3], stray: 0.35, mess: 0.15, tricks: 0.1, tell: 0.28, spring: 7.6, hands: 0.55 },
+  medium: { aim: 0.5, lift: 5, guide: 0.5, read: 0.5, slow: 0.08, dive: 7.2, reach: 0.38, err: 0.6, swerve: 0.8, power: [0.45, 0.75], wide: [1.6, 3], stray: 0.4, mess: 0.08, tricks: 0.25, tell: 0.24, spring: 7.4, hands: 0.52 },
+  hard: { aim: 0.7, lift: 3, guide: 0, read: 0.54, slow: 0.07, dive: 7.9, reach: 0.4, err: 0.58, swerve: 0.75, power: [0.55, 0.85], wide: [1.9, 3.1], stray: 0.42, mess: 0.03, tricks: 0.4, tell: null, spring: 6, hands: 0.56 },
 };
 const SIGHT = 0.3, HEAVY = 0.6; // free kicks: seconds the wall hides the ball from their goalkeeper, and how much slower a dive from a standing start is
 
@@ -81,15 +82,12 @@ function setUp(s) {
 }
 
 // --- The kick --------------------------------------------------------------------------------------
-// Works out the whole flight of a kick. kick: { z, y, power 0..1, curl -1..1 }. Curl bends the ball out to that
-// side (+1 is towards +z) and back to the target.
-export function flightOf(s, kick, lift = 0) {
-  const b = { ...newBall(), x: s.spot.x, z: s.spot.z }, L = hyp(GOAL - b.x, kick.z - b.z), free = isFree(s);
-  const speed = lerp(free ? 18 : 15, free ? 31 : 31, clamp(kick.power, 0, 1));
-  const spin = { sx: 0, sy: (kick.curl ?? 0) * 82, sz: -4 }, target = { x: GOAL, y: Math.max(BALL_R, kick.y), z: kick.z };
-  let T = (L / speed) * 1.06, v = solveKick(b, target, T, spin);
-  for (let i = 0; i < lift && blocked(s, { ...b, ...v, ...spin }); i++) { T *= 1.07; v = solveKick(b, target, T, spin); }
-  return { v, spin, T };
+// Works out the whole flight of a kick. kick: { z, y, power 0..1, curl -1..1, spin }. Curl bends the ball out to that
+// side (+1 is towards +z) and back to the target. spin: an id from spins.js. luck: which way a knuckleball wobbles.
+export function flightOf(s, kick, lift = 0, luck = null) {
+  const b = { ...newBall(), x: s.spot.x, z: s.spot.z }, to = { x: GOAL, y: Math.max(BALL_R, kick.y), z: kick.z }, o = { ...kick, slow: isFree(s) ? 18 : 15, fast: 31, bend: 82, ease: 1 };
+  let f = launch(b, to, o); for (let i = 0; i < lift && blocked(s, { ...b, ...f.v, ...f.spin }); i++) { o.ease *= 1.07; f = launch(b, to, o); }
+  return luck == null ? f : launch(b, to, { ...o, luck });
 }
 
 const jump = (p) => p.height / 100 + 0.22;
@@ -109,36 +107,38 @@ export function path(s, kick, share = 1) {
 function startRun(s, kick) {
   const lv = LEVELS[s.difficulty], mine = human(s, s.turn), p = s.players[s.kicker], L = hyp(GOAL - s.spot.x, s.spot.z) / 11;
   const power = clamp(kick.power, 0, 1), past = Math.max(0, power - 0.9) / 0.1, skill = lerp(1.25, 0.8, clamp((p.r.sho - 55) / 40, 0, 1));
-  const stray = (mine ? lv.aim : lv.stray) * (0.45 + 0.75 * power + past * 0.9) * (0.6 + 0.4 * L) * skill;
-  const k = { power, curl: clamp(kick.curl ?? 0, -1, 1), z: clamp(kick.z, -7, 7) + rndN(s) * stray * 0.8, y: Math.max(BALL_R, clamp(kick.y, 0, 5) + rndN(s) * stray * 0.55 + past * 0.35 * lv.aim) };
-  const f = flightOf(s, k, mine ? lv.lift : kick.mess ? 0 : 12);
-  s.shot = { ...k, ...f, t: -RUN };
+  const stray = (mine ? lv.aim : lv.stray) * (0.45 + 0.75 * power + past * 0.9) * (0.6 + 0.4 * L) * skill * spinOf(kick.spin).wild;
+  const k = { power, spin: spinOf(kick.spin).id, curl: clamp(kick.curl ?? 0, -1, 1), z: clamp(kick.z, -7, 7) + rndN(s) * stray * 0.8, y: Math.max(BALL_R, clamp(kick.y, 0, 5) + rndN(s) * stray * 0.55 + past * 0.35 * lv.aim) };
+  const lift = mine ? lv.lift : kick.mess ? 0 : 12, f = flightOf(s, k, lift, k.spin === 'knuckle' ? rnd(s) : null);
+  s.shot = { ...k, ...f, spun: f.spin, spin: k.spin, bend: bendOf(k.spin, k.curl), t: -RUN };
   s.phase = 'run'; s.phaseT = 0;
-  // Where and when it reaches the goalkeeper.
-  const g = s.players[s.keeper], b = { ...newBall(), x: s.spot.x, z: s.spot.z, ...f.v, ...f.spin }; let t = 0;
-  while (b.x < g.x && t < 4) { flyBall(b, DT); t += DT; }
-  s.shot.at = { t, z: b.z, y: b.y };
+  // Where and when it reaches the goalkeeper, and where a goalkeeper would expect a knuckleball.
+  const reach = ({ v, spin }) => { const b = { ...newBall(), x: s.spot.x, z: s.spot.z, ...v, ...spin }; let t = 0; while (b.x < s.players[s.keeper].x && t < 4) { flyBall(b, DT); t += DT; } return { t, z: b.z, y: b.y }; };
+  s.shot.at = reach(f); s.shot.looks = k.spin === 'knuckle' ? reach(flightOf(s, k, lift)) : s.shot.at;
   if (!human(s, 1 - s.turn)) keeperPlan(s);
 }
 
+const TRICKS = SPINS.filter((k) => !k.turn && k.id !== 'straight').map((k) => k.id);
 function kickerIdea(s) { // the computer picks its kick
   const lv = LEVELS[s.difficulty], side = rnd(s) < 0.5 ? -1 : 1, power = lerp(...lv.power, rnd(s));
   if (!isFree(s) && rnd(s) < 0.07) return { z: rndN(s) * 0.2, y: 1.2, power: 0.1, curl: 0 }; // the cheeky one down the middle
   const z = side * lerp(...lv.wide, rnd(s)), y = rnd(s) < 0.55 ? lerp(0.15, 0.7, rnd(s)) : lerp(0.9, 2.05, rnd(s));
-  if (!isFree(s)) return { z, y, power, curl: rndN(s) * 0.2 };
+  const spin = rnd(s) < lv.tricks ? TRICKS[Math.floor(rnd(s) * TRICKS.length)] : 'straight';
+  if (!isFree(s)) return { z, y, power, curl: rndN(s) * 0.2, spin };
+  if (spin !== 'straight') return { z, y: Math.max(0.6, y), power, curl: 0, spin, mess: rnd(s) < lv.mess };
   return { z, y: Math.max(0.6, y), power, curl: Math.sign(z - s.spot.z * 0.4) * lerp(0.2, 0.9, rnd(s)), mess: rnd(s) < lv.mess };
 }
 
 function keeperPlan(s) { // the computer decides where and when to dive
-  const lv = LEVELS[s.difficulty], { at, z } = s.shot, g = s.players[s.keeper], skill = clamp((g.r.gk - 60) / 35, 0, 1);
+  const lv = LEVELS[s.difficulty], { looks: at, z, bend } = s.shot, rise = spinOf(s.shot.spin).rise * lv.swerve * Math.min(1, at.t), g = s.players[s.keeper], skill = clamp((g.r.gk - 60) / 35, 0, 1);
   if (isFree(s)) {
     // Sees it coming, but curl and a crowded view fool the eye.
-    const off = rndN(s) * lv.err * 1.5 * lerp(1.2, 0.85, skill) + s.shot.curl * lv.swerve, tz = clamp(at.z + off, -3.5, 3.5), ty = clamp(at.y + rndN(s) * lv.err * 0.4, 0.15, 2.3);
+    const off = rndN(s) * lv.err * 1.5 * lerp(1.2, 0.85, skill) + bend * lv.swerve, tz = clamp(at.z + off, -3.5, 3.5), ty = clamp(at.y + rise + rndN(s) * lv.err * 0.4, 0.15, 2.3);
     return void (s.plan = { t: Math.max(lv.slow + SIGHT, at.t - diveTime(lv, Math.abs(tz - g.z), true) - 0.02), z: tz, y: ty });
   }
   // Penalties: read it, or guess. Always shooting the same way gets noticed.
   const habit = Math.sign(z) === Math.sign(s.sides[s.turn]) ? Math.min(0.2, Math.abs(s.sides[s.turn]) * 0.07) : 0;
-  if (rnd(s) < lv.read + habit + (skill - 0.5) * 0.1) s.plan = { t: lv.slow, z: clamp(at.z + rndN(s) * lv.err * 0.7, -3.5, 3.5), y: clamp(at.y + rndN(s) * lv.err * 0.4, 0.15, 2.3) };
+  if (rnd(s) < lv.read + habit + (skill - 0.5) * 0.1) s.plan = { t: lv.slow, z: clamp(at.z + rndN(s) * lv.err * 0.7, -3.5, 3.5), y: clamp(at.y + rise + rndN(s) * lv.err * 0.4, 0.15, 2.3) };
   else { const w = rnd(s); s.plan = { t: -0.06 + rnd(s) * 0.12, z: w < 0.12 ? 0 : (w < 0.56 ? -1 : 1) * lerp(1.5, 3, rnd(s)), y: lerp(0.3, 1.9, rnd(s)) }; }
 }
 
@@ -200,7 +200,7 @@ export function chanceNow(s) {
 
 /**
  * Move on by one tick. inputs[i] belongs to s.humans[i]:
- *   kick: { z, y, power, curl } to shoot, dive: { z, y } to dive to that point. Both are ignored when it is not the time.
+ *   kick: { z, y, power, curl, spin } to shoot, dive: { z, y } to dive to that point. Both are ignored when it is not the time.
  */
 export function stepShootout(s, inputs = []) {
   s.events.length = 0; s.tick++; s.phaseT += DT;
@@ -223,9 +223,9 @@ export function stepShootout(s, inputs = []) {
     turnTo(k, u < 0.7 ? Math.atan2(b.x - f.x, b.z - f.z) : Math.atan2(GOAL - b.x, s.shot.z * 1.3 - b.z), 9);
     if (!k.act && s.phaseT >= RUN - HIT) k.act = { type: 'shot', t: 0, dur: HIT + 0.42, hit: HIT, power: 0.4 + s.shot.power * 0.6 };
     if (u >= 1) {
-      Object.assign(b, s.shot.v, s.shot.spin); s.phase = 'play'; s.phaseT = 0; b.shot = { by: k.i, team: k.team, t: 0 };
+      Object.assign(b, s.shot.v, s.shot.spun); s.phase = 'play'; s.phaseT = 0; b.shot = { by: k.i, team: k.team, t: 0 };
       for (const i of s.wall) s.players[i].act = { type: 'header', t: 0, dur: 0.62 };
-      s.events.push({ type: 'shot', p: k.i, power: s.shot.power, header: false, dist: GOAL - b.x, style: Math.abs(s.shot.curl) > 0.4 ? 'curl' : null });
+      s.events.push({ type: 'shot', p: k.i, power: s.shot.power, header: false, dist: GOAL - b.x, style: Math.abs(s.shot.bend) > 0.4 ? 'curl' : null, spin: s.shot.spin });
     }
   } else { k.vx *= 0.9; k.vz *= 0.9; k.x += k.vx * DT; k.z += k.vz * DT; }
 
@@ -244,13 +244,13 @@ export function stepShootout(s, inputs = []) {
   }
   if (s.phase === 'play') {
     const w = meetsWall(s, b), lv = LEVELS[s.difficulty];
-    if (w) { b.vx *= -0.28; b.vz = b.vz * 0.4 + rndN(s) * 3; b.vy = 1 + rnd(s) * 2; b.sy = 0; s.events.push({ type: 'block', p: w.i }); return settle(s, 'wall'), s; }
+    if (w) { b.kn = 0; b.vx *= -0.28; b.vz = b.vz * 0.4 + rndN(s) * 3; b.vy = 1 + rnd(s) * 2; b.sy = 0; s.events.push({ type: 'block', p: w.i }); return settle(s, 'wall'), s; }
     if (prev.x < g.x && b.x >= g.x) {
       const u = (g.x - prev.x) / (b.x - prev.x), z = lerp(prev.z, b.z, u), y = lerp(prev.y, b.y, u), mine = human(s, 1 - s.turn), gap = gapTo(z, y, bodyLine(s)), near = s.dive ? (mine ? lv.hands : lv.reach) : 0.3;
       if (gap < near) {
         const pace = hyp(b.vx, b.vz), hold = gap < near * 0.55 && pace < 25 && rnd(s) < 0.75;
         s.events.push({ type: 'save', p: g.i, held: hold, shot: true, power: pace });
-        if (hold) { b.held = true; b.owner = g.i; b.x = g.x - 0.2; } else { const out = s.dive?.dir ?? (z < g.z ? -1 : 1); Object.assign(b, { x: g.x - 0.05, y, z, vx: -(1.5 + rnd(s) * 3), vz: out * (4.5 + rnd(s) * 4), vy: 1.5 + rnd(s) * 2.5, sx: 0, sy: 0, sz: 0 }); }
+        if (hold) { b.held = true; b.owner = g.i; b.x = g.x - 0.2; } else { const out = s.dive?.dir ?? (z < g.z ? -1 : 1); Object.assign(b, { x: g.x - 0.05, y, z, vx: -(1.5 + rnd(s) * 3), vz: out * (4.5 + rnd(s) * 4), vy: 1.5 + rnd(s) * 2.5, sx: 0, sy: 0, sz: 0, kn: 0 }); }
         s.shot.post = false; return settle(s, 'save'), s;
       }
     }

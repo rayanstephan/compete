@@ -9,5 +9,9 @@ body.shooting #touch { display: none !important; }
 .shout.good b { color: #7df0a6; } .shout.bad b { color: #ff8d80; }
 .so-rows { display: grid; gap: 8px; justify-content: center; } .so-long { display: flex; gap: 12px; align-items: center; } .so-long b { font: 800 21px/1 var(--narrow); min-width: 50px; text-align: right; } .so-long .dots { flex-wrap: wrap; }
 @media (max-width: 620px) { #hud.so .who { bottom: max(14px, env(safe-area-inset-bottom)); } #hud.so .hint { bottom: 74px; white-space: normal; width: 92vw; text-align: center; } #hud.so .caption { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 86px); max-width: 80vw; } }
+/* While you line up a kick the choices take the bottom corners, so the commentary moves up under the score. */
+#hud.so:has(.kickpanel.on) .caption { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 86px); } #hud.so:has(.kickpanel.on) .hint { bottom: max(14px, env(safe-area-inset-bottom)); max-width: calc(100vw - 420px); white-space: normal; text-align: center; } #hud.so:has(.kickpanel.on) .who { display: none; }
+@media (max-height: 480px) { #hud.so:has(.kickpanel.on) .hint { font-size: 14px; padding: 4px 10px; } }
+@media (max-width: 620px) { #hud.so:has(.kickpanel.on) .hint { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 150px); max-width: 94vw; } }
 /* A phone on its side: two buttons to a row on the home screen. The card at the top opens My player too. */
 @media (max-height: 480px) { .homebox { display: grid; grid-template-columns: 1fr 1fr; width: min(390px, 88vw); } .homebox > .logo, .homebox > .me, .homebox > .big, .homebox > .row { grid-column: 1 / -1; } .homebox > .mid { padding: 2px 8px 0; font-size: 20px; } .homebox > .mid:last-of-type:not(:nth-of-type(3)) { display: none; } }

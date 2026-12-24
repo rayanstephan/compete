@@ -14,7 +14,7 @@ export function nearestOpp(m, p, except = -1) {
 export function release(m, p, v, spin, target = -1) {
   const b = m.ball;
   noteOffside(m, p);
-  Object.assign(b, v, spin);
+  b.kn = 0; Object.assign(b, v, spin);
   b.owner = -1; b.held = false; b.freeT = 0;
   b.last = p.i; b.lastTeam = p.team; b.block = p.i; b.blockT = 0.35;
   b.target = target; b.shot = null; b.over = false; b.hot = 0; b.foot = false;

@@ -14,6 +14,7 @@ export const BALL = {
   bounce: 0.65,        // share of vertical speed kept on a bounce
   bounceGrip: 0.76,    // share of forward speed kept on a bounce
   spinDecay: 0.55,     // per second
+  wobble: 9,           // how fast a knuckleball changes its mind, rad/s
   wall: 0.78,          // arcade: share of speed kept off a wall
 };
 

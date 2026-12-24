@@ -1,0 +1,19 @@
+/* Strength and spin for free kicks and penalties. Spins in two columns on the left, strength upright on the right;
+   on a phone held upright, both along the bottom. */
+.kickpanel { display: none; --p: 0; } .kickpanel.on { display: block; }
+.kp-spins { position: absolute; left: var(--pad); bottom: max(14px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(2, 92px); gap: 7px; pointer-events: auto; }
+.kp-spins button { height: 66px; border-radius: 10px; background: rgba(9, 15, 33, .8); display: grid; place-items: center; align-content: center; gap: 1px; padding: 3px; font: 700 14px/1.1 "Sofia Sans", Arial, sans-serif; touch-action: none; white-space: nowrap; }
+.kp-spins svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .kp-spins button.on { background: var(--gold); color: #1e1600; }
+.kp-hint { position: absolute; left: var(--pad); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 222px); width: 191px; background: rgba(9, 15, 33, .8); border-radius: 9px; padding: 6px 10px; font-weight: 700; font-size: 15px; line-height: 1.2; }
+.kp-bar { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); width: 84px; height: 268px; border-radius: 12px; background: rgba(9, 15, 33, .8); padding: 9px 8px 13px; display: flex; flex-direction: column; align-items: center; } .kp-bar.set { pointer-events: auto; cursor: pointer; touch-action: none; }
+.kp-bar span { font-size: 14px; font-weight: 700; color: var(--dim); } .kp-bar b { font: 800 21px/1.1 var(--narrow); margin-bottom: 11px; } .kp-bar.hot b { color: #ff9478; }
+.kp-track { position: relative; flex: 1; width: 26px; border-radius: 8px; background: rgba(255, 255, 255, .17); } .kp-track i { position: absolute; inset: auto 0 0; height: calc(var(--p) * 100%); border-radius: 8px; background: var(--gold); } .kp-bar.hot i { background: #ff5a36; }
+.kp-marks { position: absolute; inset: 0; display: flex; flex-direction: column-reverse; } .kp-marks s { flex-basis: 0; } .kp-marks s + s { border-bottom: 2px solid rgba(9, 15, 33, .75); }
+.kp-track u { display: none; position: absolute; left: -7px; right: -7px; height: 12px; bottom: calc(var(--p) * 100% - 6px); border-radius: 6px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .6); } .kp-bar.set u { display: block; }
+@media (max-height: 480px) { .kp-spins { grid-template-columns: repeat(2, 80px); gap: 5px; } .kp-spins button { height: 52px; font-size: 13px; } .kp-spins svg { width: 25px; height: 25px; } .kp-hint { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 171px); width: 165px; font-size: 13px; padding: 4px 8px; } .kp-bar { height: 218px; width: 78px; } }
+@media (max-width: 620px) {
+  .kp-spins { left: 8px; right: 8px; grid-template-columns: repeat(6, 1fr); gap: 4px; } .kp-spins button { height: 64px; font-size: 12px; white-space: normal; padding: 3px 1px; align-content: start; } .kp-spins svg { width: 28px; height: 28px; }
+  .kp-hint { left: 8px; right: 8px; width: auto; text-align: center; background: none; padding: 0; text-shadow: 0 1px 4px #000; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 124px); }
+  .kp-bar { left: 8px; right: 8px; width: auto; height: 46px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 71px); flex-direction: row; gap: 9px; padding: 0 16px 0 10px; } .kp-bar b { margin: 0; min-width: 58px; } .kp-bar span { font-size: 13px; }
+  .kp-track { width: auto; height: 24px; } .kp-track i { inset: 0 auto 0 0; height: auto; width: calc(var(--p) * 100%); } .kp-marks { flex-direction: row; } .kp-marks s + s { border-bottom: 0; border-left: 2px solid rgba(9, 15, 33, .75); } .kp-track u { inset: -6px auto -6px calc(var(--p) * 100% - 6px); width: 12px; height: auto; }
+}
