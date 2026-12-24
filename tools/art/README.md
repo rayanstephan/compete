@@ -14,4 +14,4 @@ Run in this order:
 6. `python3 scene.py crowd 0 24`, then `python3 scene.py sheet`: the spectators.
 7. `python3 backdrop.py picture.png`: the blurred stadium behind the menus, from a picture of `tools/dev/match.html`.
 
-Peter's face is a mix of MakeHuman sliders (`PETER` in `finish.py`). No photo of anyone is used in any file.
+Peter's face shape (`peter-face.npz`), hairline and face picture were measured from a photo, with his parent's permission. The photo itself is not in this repository. Delete `peter-face.npz` to go back to the sliders in `PETER`.

@@ -1,6 +1,7 @@
 """Step 4: face shapes, the ten-year-old, two detail levels, baked folds. Writes assets/players.bin + .json."""
 import json, os, sys
 import numpy as np
+from PIL import Image
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -29,6 +30,8 @@ FACES = {  # face sliders the game mixes for made-up faces, each about "one step
 PETER = {'head/head-round': .55, 'head/head-fat-incr': .75, **both('cheek/l-cheek-volume-incr', .7), 'nose/nose-scale-horiz-incr': .45, 'nose/nose-flaring-incr': .2, 'nose/nose-scale-depth-decr': .1,
          'mouth/mouth-scale-horiz-incr': .3, 'mouth/mouth-lowerlip-volume-incr': .25, 'chin/chin-width-incr': .3, **both('eyes/l-eye-height2-decr', .15),
          EX + 'mouth-corner-puller': .8, EX + 'mouth-upward-retraction': .1, EX + 'eye-left-slit': .15, EX + 'eye-right-slit': .15}
+
+PETER_FIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'peter-face.npz')  # his measured face shape, as moves of the child's vertices
 
 
 def raw_delta(t):
@@ -87,6 +90,11 @@ def reduce(p, ratio):
         g = o.vertex_groups.new(name='g'); v = s['v']
         for i in range(len(v)): g.add([i], .02 if v[i, 1] < 1.56 else .05 if abs(v[i, 0]) > .066 and 1.55 < v[i, 1] < 1.73 else float(np.clip(1 - .85 * np.clip((v[i, 2] - .06) / .05, 0, 1) * np.clip((v[i, 1] - 1.55) / .03, 0, 1), .05, 1)), 'REPLACE')
         m.vertex_group = 'g'
+    if p in ('head', 'arms'): # the two meet round the neck: keep every point of that edge, or a crack opens there
+        e = np.sort(np.concatenate([s['f'][:, [0, 1]], s['f'][:, [1, 2]], s['f'][:, [2, 0]]]), 1); q, n = np.unique(e, axis=0, return_counts=True); rim = np.unique(q[n == 1]); rim = rim[(s['v'][rim, 1] > 1.42) & (np.abs(s['v'][rim, 0]) < .1)]
+        g = o.vertex_groups.get('g') or o.vertex_groups.new(name='g')
+        if p == 'arms': g.add(list(range(len(s['v']))), 1.0, 'REPLACE'); m.vertex_group = 'g'
+        g.add([int(i) for i in rim], 0.0, 'REPLACE')
     e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); e.calc_loop_triangles()
     v = np.array([x.co for x in e.vertices]); f = np.array([t.vertices for t in e.loop_triangles]); lp = np.array([t.loops for t in e.loop_triangles]); u = np.empty(len(e.uv_layers[0].data) * 2); e.uv_layers[0].data.foreach_get('uv', u)
     return v, f, u.reshape(-1, 2)[lp]
@@ -110,7 +118,9 @@ def main():
     for k, w in PETER.items():
         if k in S.KNOWN: ct[k] = ct.get(k, 0) + w
         else: print('!! no target', k)
-    face = mh.morph(S.RAW, ct) - mh.morph(S.RAW, S.CHILD); child = child + face * kc * (hw[:, None] > .02) * np.clip((child[:, 1] - 1.33) / .1, 0, 1)[:, None]
+    face = mh.morph(S.RAW, ct) - mh.morph(S.RAW, S.CHILD)
+    if os.path.exists(PETER_FIT): face = np.load(PETER_FIT)['delta'].astype(float) + mh.morph(S.RAW, {EX + 'mouth-corner-puller': .4, 'nose/nose-scale-depth-decr': .4, 'nose/nose-point-width-incr': .3}) - S.RAW  # measured, in place of the sliders; the smile a touch bigger, to read from further off
+    child = child + face * kc * np.clip((child[:, 1] - 1.33) / .1, 0, 1)[:, None]
     JC = S.bones(child / kc, kc)
     dchild = child - A; names = list(FACES); dfaces = [face_delta(n) for n in names]
     blob, head = [], {'bones': S.ORDER, 'parts': G.PARTS, 'faces': names, 'lift': G.LIFT, 'levels': []}
@@ -137,10 +147,12 @@ def main():
              'faceIds': put(hid, 'uint16'), 'face': put(np.round(np.clip(fdv[hid].transpose(1, 0, 2) * 6000, -127, 127)), 'int8')}
         head['levels'].append(L); print('level', li, len(f), 'triangles', len(pid), 'vertices', {p: int((part == i).sum()) for i, p in enumerate(G.PARTS)})
     # scalp: the part of the head that grows hair, for the hair maker
-    m = np.load(OUT + '/hairmask.npy'); s = SRC['head']; uvc = np.zeros((len(s['v']), 2)); uvc[s['f'].reshape(-1)] = s['uv'].reshape(-1, 2)
-    grow = m[np.clip((uvc[:, 1] * 2 * len(m)).astype(int), 0, len(m) - 1), np.clip((uvc[:, 0] * 2 * len(m)).astype(int), 0, len(m) - 1)]
-    f = s['f'][(grow[s['f']].max(1) > .05)]; use = np.unique(f); r = -np.ones(len(grow), int); r[use] = np.arange(len(use)); w, c, fd = per['head']
-    head['scalp'] = {'points': len(use), 'pos': put(np.round(s['v'][use] * 18000), 'int16'), 'child': put(np.round((s['v'] + c)[use] * 18000), 'int16'), 'grow': put(np.round(grow[use] * 255), 'uint8'), 'index': put(r[f], 'uint16'), 'face': put(np.round(np.clip(fd[use].transpose(1, 0, 2) * 6000, -127, 127)), 'int8')}
+    s = SRC['head']; uvc = np.zeros((len(s['v']), 2)); uvc[s['f'].reshape(-1)] = s['uv'].reshape(-1, 2); w, c, fd = per['head']
+    own = os.path.join(os.path.dirname(PETER_FIT), 'peter-hairline.png')  # his hairline, measured
+    for key, m in (('scalp', np.load(OUT + '/hairmask.npy')), ('own', np.asarray(Image.open(own)).astype(float) / 255)):
+        grow = m[np.clip((uvc[:, 1] * 2 * len(m)).astype(int), 0, len(m) - 1), np.clip((uvc[:, 0] * 2 * len(m)).astype(int), 0, len(m) - 1)]
+        f = s['f'][(grow[s['f']].max(1) > .05)]; use = np.unique(f); r = -np.ones(len(grow), int); r[use] = np.arange(len(use))
+        head[key] = {'points': len(use), 'pos': put(np.round(s['v'][use] * 18000), 'int16'), 'child': put(np.round((s['v'] + c)[use] * 18000), 'int16'), 'grow': put(np.round(grow[use] * 255), 'uint8'), 'index': put(r[f], 'uint16'), 'face': put(np.round(np.clip(fd[use].transpose(1, 0, 2) * 6000, -127, 127)), 'int8')}
     print('scalp', len(use), len(f), s['v'][use].min(0), s['v'][use].max(0))
     os.makedirs(REPO + '/assets', exist_ok=True); j = json.dumps(head, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
     open(REPO + '/assets/players.bin', 'wb').write(len(j).to_bytes(4, 'little') + j + b''.join(blob)); print('size', sum(map(len, blob)))

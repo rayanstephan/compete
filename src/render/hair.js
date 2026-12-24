@@ -12,7 +12,7 @@ const STYLES = {
   fade: { layers: 6, top: 0.012, side: 0.0025, dense: 1 },
   short: { layers: 6, top: 0.02, side: 0.008, dense: 1, locks: 1150, len: [0.052, 0.024], comb: 1, wide: 0.0062 },
   curly: { layers: 7, top: 0.026, side: 0.018, dense: 0.7, locks: 850, len: [0.046, 0.036], curl: 0.0068, turns: 1.5, wide: 0.0075 },
-  curlytop: { layers: 8, top: 0.032, side: 0.006, dense: 0.7, locks: 1050, len: [0.066, 0.012], curl: 0.0088, turns: 1.45, wide: 0.0095, fringe: 1 },
+  curlytop: { layers: 8, top: 0.026, side: 0.005, dense: 1, waves: 260, locks: 4600, len: 0.09, lift: 0.05, wide: 0.0044, warm: 1 },
   afro: { layers: 15, top: 0.05, side: 0.042, dense: 0.8, puff: 1 },
   braids: { layers: 6, top: 0.011, side: 0.009, dense: 1, rows: 1 },
   long: { layers: 3, top: 0.01, side: 0.008, dense: 1, locks: 560, len: [0.2, 0.15], comb: 2, wide: 0.012 },
@@ -33,8 +33,8 @@ function noise() { // red: single hairs seen end on; green: strands seen from th
   return NOISE;
 }
 
-function material(color) {
-  const m = new T.MeshStandardMaterial({ color, roughness: 0.8, side: T.DoubleSide, envMapIntensity: 0.3 });
+function material(color, warm) { // warm: browner where the light catches it
+  const m = new T.MeshStandardMaterial({ color, roughness: warm ? 0.95 : 0.8, side: T.DoubleSide, envMapIntensity: warm ? 0.1 : 0.3 });
   m.onBeforeCompile = (s) => {
     s.uniforms.fuzz = { value: noise() };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 strand; varying vec4 vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = strand;');
@@ -43,10 +43,10 @@ function material(color) {
       float shade;
       if (vS.x >= 0.0) { float h = texture2D(fuzz, vS.yz).r; if (vS.x > 0.02 && h < vS.x * 0.92) discard; shade = 0.38 + 0.75 * vS.x; }
       else { float along = -1.0 - vS.x, e = 1.0 - abs(vS.z * 2.0 - 1.0), g = texture2D(fuzz, vec2(vS.z * 0.16 + vS.y, along * 0.35 + vS.y)).g;
-        if (e * 1.5 + g * 0.9 - 0.45 < along * along * 1.1) discard; shade = (0.42 + 0.75 * min(1.0, along * 1.6)) * (0.55 + 0.85 * g); }
-      diffuseColor.rgb *= shade * vS.w;`);
+        if (e * 1.5 + g * 0.9 - 0.45 < along * along * 0.95) discard; shade = (0.42 + 0.75 * min(1.0, along * 1.6)) * (0.55 + 0.85 * g); }
+      ${warm ? 'if (vS.x < 0.0) shade = pow(shade, 1.6) * 1.7; diffuseColor.rgb *= vec3(1.1, 0.94, 0.76);' : ''} diffuseColor.rgb *= shade * vS.w;`);
   };
-  m.customProgramCacheKey = () => 'hair';
+  m.customProgramCacheKey = () => (warm ? 'hair-warm' : 'hair');
   return m;
 }
 
@@ -72,7 +72,8 @@ export function makeHair(style, scalp, color, { seed = 1, near = true, scale = 1
     for (const j of index) I.push(at + j);
   }
 
-  if (S.locks) {
+  if (S.waves) waves();
+  else if (S.locks) {
     const F = index.length / 3, area = [], A = (i, k) => pos[i * 3 + k]; let sum = 0;
     for (let f = 0; f < F; f++) { const [a, b, c] = [index[f * 3], index[f * 3 + 1], index[f * 3 + 2]], e = [0, 1, 2].map((k) => A(b, k) - A(a, k)), g = [0, 1, 2].map((k) => A(c, k) - A(a, k)); sum += hypot(e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]); area.push(sum); }
     const count = Math.round(S.locks * (near ? 1 : 0.34)), seg = near ? (S.curl ? 12 : 7) : S.curl ? 6 : 4, wide = S.wide * scale * (near ? 1 : 1.55);
@@ -109,8 +110,41 @@ export function makeHair(style, scalp, color, { seed = 1, near = true, scale = 1
         for (let j = 0; j <= sg; j++) { const t = a + (j / sg) * 2.2, v = [sin(b) * cos(t), cos(b), sin(b) * sin(t)], e = (s) => push(c0[0] + v[0] * R0, c0[1] + v[1] * R0 + w * s, c0[2] + v[2] * R0, ...v, -1.2 - 0.2 * (j / sg), ru, s + 0.5, tone), le = e(-0.5), ri = e(0.5); if (j) I.push(pl, pr, le, pr, ri, le); pl = le; pr = ri; } }
     }
   }
+  // Loose waves: hairs gather into curls that share one swing, stand up off the head, and fall over to one side. Cropped sides.
+  function waves() {
+    const V = (i) => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], F = index.length / 3, area = []; let sum = 0;
+    for (let f = 0; f < F; f++) { const [a, b, c] = [0, 1, 2].map((k) => V(index[f * 3 + k])), e = b.map((v, k) => v - a[k]), g = c.map((v, k) => v - a[k]); sum += hypot(e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]); area.push(sum); }
+    const root = (at) => {
+      let f = area.findIndex((v) => v >= at * sum); if (f < 0) f = F - 1; let a = r(), b = r(); if (a + b > 1) { a = 1 - a; b = 1 - b; }
+      const w = [1 - a - b, a, b], id = [0, 1, 2].map((k) => index[f * 3 + k]), mix = (arr, k, m = 3) => w.reduce((q, v, j) => q + v * arr[id[j] * m + k], 0);
+      return { o: [0, 1, 2].map((k) => mix(pos, k)), g: mix(grow, 0, 1) };
+    };
+    const M = [], out = (o) => { const d = [o[0] / HA, max(-0.2, (o[1] - cy) / HB), (o[2] - zc) / HC], l = hypot(...d) || 1; return d.map((v) => v / l); }, stand = (o) => { const n = out(o), s = 1 - ss(0.5, 0.95, up(o[1])); n[1] += 2.1 * s; if (o[2] - zc > 0) { const f = ss(0.03, 0.085, (o[2] - zc) / scale); n[2] *= 1 - 0.65 * f; n[1] += 0.5 * f; } const l = hypot(...n); return n.map((v) => v / l); };
+    for (let k = 0; k < S.waves; k++) { const q = root((k + r()) / S.waves); if (up(q.o[1]) < 0.12 || q.g < 0.3) continue; const n = stand(q.o), front = ss(0.02, 0.085, (q.o[2] - zc) / scale);
+      // On top it sweeps across to his left; at the edges it falls outwards.
+      const wayL = ss(0.02, 0.07, q.o[0] / scale); let d = [0.75 - front * 0.15 - wayL * 0.7 + (r() - 0.5) * 1.5, 0, -0.25 + front * 0.6 + (r() - 0.5) * 1.3]; const dn = d[0] * n[0] + d[1] * n[1] + d[2] * n[2]; d = d.map((v, j) => v - n[j] * dn); const l = hypot(...d); d = d.map((v) => v / l);
+      M.push({ o: q.o, n, d, front, s: [n[1] * d[2] - n[2] * d[1], n[2] * d[0] - n[0] * d[2], n[0] * d[1] - n[1] * d[0]], ph: r() * 6.28, amp: (0.0085 + 0.0075 * r()) * scale, turns: 1.05 + 0.8 * r(), hand: r() < 0.5 ? -1 : 1, tall: 0.85 + 0.3 * r(), tone: 0.78 + 0.5 * r(), len: 0.75 + 0.45 * r() }); }
+    const count = Math.round(S.locks * (near ? 1 : 0.24)), seg = near ? 15 : 6, wide = S.wide * scale * (near ? 1 : 2.1);
+    for (let q = 0; q < count; q++) {
+      const { o, g } = root((q + r()) / count), u = up(o[1]); if (g < 0.3) continue;
+      let m = M[0], best = 9; for (const c of M) { const e = hypot(c.o[0] - o[0], c.o[1] - o[1], c.o[2] - o[2]); if (e < best) { best = e; m = c; } }
+      const full = ss(0.05, 0.6, u); if (full < 0.12 || best > 0.03 * scale) continue;
+      const n = stand(o), len = S.len * scale * m.len * (0.35 + 0.65 * full) * (0.85 + 0.3 * r()), tall = S.lift * scale * m.tall * (0.25 + 0.75 * full), ru = r(), tone = m.tone * (0.88 + 0.24 * r()), ph = m.ph + (r() - 0.5) * 0.7, off = 0.75 + 0.35 * r(), fr = m.front * ss(0.01, 0.045, o[0] / scale + 0.012); let pl = -1, pr = -1;
+      for (let j = 0; j <= seg; j++) {
+        const t = j / seg, a = ph + m.hand * t * m.turns * 2 * PI, amp = m.amp * min(1, t * 2.2) * off, along = len * (t * 0.3 + t * t * 0.16), rise = tall * sin(min(1, t * 1.25) * 1.75) * (1 - 0.3 * t);
+        const x = [0, 1, 2].map((k) => o[k] + (m.o[k] - o[k]) * 0.35 * t + n[k] * (rise + amp * sin(a)) + m.d[k] * (along + amp * 0.5 * cos(a)) + m.s[k] * amp * cos(a));
+        if (m.front > 0.5) x[1] -= fr * t * t * 0.014 * scale; // the front comes down over his forehead on one side
+        // never inside the head
+        const e = hypot(x[0] / HA, max(0, x[1] - cy) / HB, (x[2] - zc) / HC), e0 = hypot(o[0] / HA, max(0, o[1] - cy) / HB, (o[2] - zc) / HC), want = e0 + 0.05 * min(1, t * 4); if (e < want) { const z = want / e; x[0] *= z; x[2] = zc + (x[2] - zc) * z; if (x[1] > cy) x[1] = cy + (x[1] - cy) * z; }
+        const wall = HA * 1.17, over = abs(x[0]) - wall; if (over > 0) x[0] = Math.sign(x[0]) * (wall + over * 0.22); // the sides are cut in line with the head
+        const wd = wide * (1 - 0.6 * t * t), c = [0, 1, 2].map((k) => m.s[k] * sin(a) * 0.8 - n[k] * cos(a) * 0.55 + m.d[k] * 0.2), cl = hypot(...c), N0 = [0, 1, 2].map((k) => n[k] * 0.8 + (n[k] * sin(a) + m.s[k] * cos(a)) * 0.6), nl = hypot(...N0);
+        const v = (s) => push(x[0] + c[0] / cl * wd * s, x[1] + c[1] / cl * wd * s, x[2] + c[2] / cl * wd * s, N0[0] / nl, N0[1] / nl, N0[2] / nl, -1.0001 - t, ru, s + 0.5, tone), le = v(-0.5), ri = v(0.5); if (j) I.push(pl, pr, le, pr, ri, le); pl = le; pr = ri;
+      }
+    }
+  }
+
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('strand', new T.Float32BufferAttribute(U, 4)); g.setIndex(I);
-  const mesh = new T.Mesh(g, material(color)); mesh.frustumCulled = false;
+  const mesh = new T.Mesh(g, material(color, S.warm)); mesh.frustumCulled = false;
   return mesh;
 }
