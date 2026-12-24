@@ -99,6 +99,7 @@ export const TEAMMATE = { ...DIFFICULTY.medium, speed: 1, err: 0.9, tackle: 0.8,
 // Help for the person playing. aim: how far a pass may bend towards a teammate, in radians.
 // shot: error multiplier. touch: first touch error. loose: how far the ball runs on when dribbling.
 export const HELP = {
+  meet: 0.8, // how much a player going for a pass keeps to the ball when the stick points elsewhere, 0..1
   easy: { aim: 0.6, shot: 0.8, touch: 0.45, loose: 0.75 },
   medium: { aim: 0.35, shot: 1.4, touch: 0.7, loose: 0.9 },
   hard: { aim: 0.16, shot: 2.1, touch: 1, loose: 1 },
