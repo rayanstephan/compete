@@ -3,6 +3,7 @@ import { h, wipe } from './dom.js';
 import { badge } from './badge.js';
 import { commons, photoList, photoTeams } from './faces.js';
 import { loadIndex, loadLeague, SKINS } from '../data/teams.js';
+import { DEFAULT_STAR } from '../data/peter.js';
 import { requestSub, subsLeft } from '../sim/index.js';
 
 export const back = (app, to) => h('button.back', { onclick: () => app.go(to), 'aria-label': 'Back' }, '‹');
@@ -28,7 +29,7 @@ export function star(app, el) {
   const s = app.star, upd = (o, look) => app.setStar(o, look);
   const swatch = (label, list, cur, set) => { const row = h('div.swatches', { role: 'group', 'aria-label': label }); const draw = (v) => wipe(row, list.map(([c, n]) => h('button' + (c === v ? '.on' : ''), { style: { background: c }, 'aria-label': n, 'aria-pressed': String(c === v), onclick: () => { set(c); draw(c); } }))); draw(cur); return h('div.field', h('label', label), row); };
   const range = (label, min, max, val, unit, set) => { const out = h('output', unit(val)); return h('div.field', h('label', label, ' ', out), h('input', { type: 'range', min, max, value: val, 'aria-label': label, oninput: (e) => { out.textContent = unit(+e.target.value); set(+e.target.value); } })); };
-  const skins = [...SKINS.slice(0, 3), '#cf9a72', ...SKINS.slice(3)].map((c, i) => [c, `Skin tone ${i + 1}`]);
+  const skins = [...SKINS.slice(0, 2), DEFAULT_STAR.look.skin, ...SKINS.slice(2)].map((c, i) => [c, `Skin tone ${i + 1}`]);
   const body = h('div.scroll',
     range('Shirt number', 1, 99, s.number, String, (v) => upd({ number: v })),
     range('Height', 130, 200, s.height, (v) => (v / 100).toFixed(2) + ' m', (v) => upd({ height: v })),
