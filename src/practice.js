@@ -54,7 +54,7 @@ const extra = {
       while (this.acc >= DT) { this.acc -= DT; v.beforeStep(); stepPractice(m, [this.input.read()]); if (m.events.length) { evs.push(...m.events); v.onEvents(m.events); } }
       const c = m.controllers[0]; this.input.power(c.charge >= 0 ? c.key : null, powerOf(m, c)); this.input.label(true, true); // you always attack here, and a through ball becomes a lob
       this.quietSounds(evs);
-      this.trainHud.onEvents(evs, m); this.trainHud.update(m, dt);
+      this.trainHud.onEvents(evs, m); this.trainHud.update(m, dt, this.input.usedTouch);
     }
     v.draw(this.mode === 'paused' ? 0 : dt, this.acc / DT);
   },

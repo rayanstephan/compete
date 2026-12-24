@@ -39,7 +39,7 @@ export class PracticeHud extends Hud {
     }
   }
   update(m, dt, touch) {
-    super.update(m, dt, touch);
+    super.update(m, dt);
     this.put('keeper', m.players[1].off, (off) => { this.keeperText.textContent = off ? 'Add keeper' : 'Remove keeper'; });
     const w = m.practice; this.put('tally', w.tries ? `Goals ${w.goals} of ${w.tries}` : '', (t) => { this.tally.textContent = t; });
     this.put('cue', feedCue(m), (on) => { this.cue.classList.toggle('on', on); });
