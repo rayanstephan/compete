@@ -53,7 +53,7 @@ export async function teams(app, el, side) {
       h('button.big', { onclick: () => choose(t) }, room ? 'Pick this team' : side ? 'Play against them' : 'Play as this team'));
     show.classList.remove('swap'); void show.offsetWidth; show.classList.add('swap');
   };
-  const tile = (t) => dress(h('button.club' + (seen?.id === t.id ? '.on' : ''), { onclick: () => preview(t), ondblclick: () => choose(t), 'aria-pressed': String(seen?.id === t.id) }, badge(t, 54), h('span', t.name)), t.kits.home);
+  const tile = (t) => dress(h('button.club' + (seen?.id === t.id ? '.on' : ''), { onclick: () => preview(t), ondblclick: () => choose(t), 'aria-pressed': String(seen?.id === t.id) }, badge(t, 62), h('span', t.name)), t.kits.home);
   const open = async (id, first) => {
     app.tab = id;
     wipe(tabs, [['fav', 'Favourites'], ...ix.leagues.map((l) => [l.id, l.name])].map(([k, n]) => h('button' + (k === id ? '.on' : ''), { onclick: () => open(k), 'aria-pressed': String(k === id) }, n)));

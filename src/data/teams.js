@@ -13,6 +13,7 @@ export async function loadLeague(id) {
   if (!league.ready) {
     for (const t of league.teams) {
       t.league = league.id;
+      for (const k of Object.values(t.kits)) k.club = { id: t.id, badge: t.badge }; // whose logo goes on the shirt
       t.strength = ratings.teams[t.id] ?? ratings.leagueBase[league.id] ?? 72;
       t.squad = t.squad.map((p) => ({ ...finish(p, t, ratings, looks), team: t.id }));
     }
