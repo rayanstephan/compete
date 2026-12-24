@@ -103,3 +103,22 @@ test('stopping a clear chance is a red card outside the box, a yellow and a pena
   };
   assert.deepEqual(at(30), ['freekick', 'red']); const [type, colour] = at(42); assert.equal(type, 'penalty'); assert.ok(colour === 'yellow');
 });
+test('nobody goes near a keeper who has the ball in their hands', () => {
+  for (const format of [4, 5, 7, 11]) for (const humans of [[], [{ team: 1 }]]) {
+    const m = game(format, { humans }), P = m.pitch, d = dirOf(m, 0), need = format === 11 ? 5 : 3.5; m.phase = 'play'; m.restart = null; m.once = -1;
+    const k = m.players[0]; Object.assign(k, { x: -d * (P.length / 2 - 2), z: 0, holdT: humans.length ? -9 : 0 });
+    m.players.filter((q) => q.team === 1 && !q.gk).forEach((q, i) => { q.x = k.x + d * (1 + i * 0.7); q.z = i % 2 ? 1 : -1; });
+    Object.assign(m.ball, { owner: 0, held: true, last: 0, lastTeam: 0, x: k.x, z: 0, vx: 0, vz: 0 }); let t = 0;
+    for (; t < 200 && m.ball.held; t++) {
+      const p = m.players[m.controllers[0]?.player] ?? k, g = Math.hypot(k.x - p.x, k.z - p.z) || 1;
+      step(m, humans.map(() => ({ ...emptyInput(), x: (k.x - p.x) / g, z: (k.z - p.z) / g, sprint: true, shoot: t % 30 < 3, through: t % 45 < 3 })));
+      if (m.ball.held && t > 50) for (const q of m.players) if (q.team === 1) assert.ok(Math.hypot(q.x - k.x, q.z - k.z) > need - 0.4, `${format}: ${q.i} is ${Math.hypot(q.x - k.x, q.z - k.z).toFixed(2)} away`);
+      assert.ok(m.ball.owner !== 0 || m.ball.held); assert.ok(!m.ball.held || m.ball.owner === 0);
+    }
+    assert.ok(t > 55, 'held for a while');
+  }
+});
+test('a keeper someone steers cannot hold the ball for ever', () => {
+  const m = game(5, { humans: [{ team: 0 }] }), k = m.players[0]; m.phase = 'play'; m.restart = null; m.once = -1; Object.assign(k, { x: -dirOf(m, 0) * 24, z: 0, holdT: 0 });
+  Object.assign(m.ball, { owner: 0, held: true, last: 0, lastTeam: 0, x: k.x, z: 0 }); let t = 0; while (m.ball.held) { step(m, [emptyInput()]); assert.ok(++t < 480, 'eight seconds at most'); } assert.ok(t > 300);
+});

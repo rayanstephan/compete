@@ -9,7 +9,7 @@ import { FORMATIONS } from './formations.js';
 import { levelOf, readBall, runBrains, shapeSpot, steer } from './ai.js';
 import { runKeeper, tryStop } from './keeper.js';
 import { meetBall, orderKick, runAction, startTackle, takeBall } from './actions.js';
-import { aimed, keepLegal, legalSpot, makeSubs, penaltySpot, placeFreeKick, sendOff, stopPlay } from './rules.js';
+import { aimed, clearKeeper, keepLegal, legalSpot, makeSubs, penaltySpot, placeFreeKick, sendOff, stopPlay } from './rules.js';
 import { attach } from './state.js';
 import { autoSwitch, newController, readController } from './control.js';
 
@@ -159,7 +159,7 @@ function feedFire(m, team, by) {
 export const clockMinute = (m) => Math.min(90 + 5, Math.floor(((m.period - 1) + m.time / m.half) * 45) + 1);
 
 // Goal frame: posts, bar and net.
-function hitFrame(m, prev) {
+export function hitFrame(m, prev) {
   const b = m.ball, P = m.pitch, X = P.length / 2, W = P.goalW / 2, H = P.goalH, R = BALL_R + 0.06;
   if (Math.abs(b.x) < X - 1.2) return;
   const s = Math.sign(b.x), gx = s * X;
@@ -379,6 +379,8 @@ export function step(m, inputs = []) {
   if ((m.phase === 'play' || m.phase === 'set') && !wait) {
     runBrains(m, (p, o) => { if (m.phase === 'play') orderKick(m, p, o); }, (p, s) => { if (m.phase === 'play') startTackle(m, p, s); });
     const k = m.players[b.owner];
+    // A keeper lets it go in good time, also one who is steered and holding it.
+    if (m.phase === 'play' && k?.gk && (b.held || !m.steered[k.i])) k.holdT = (k.holdT ?? 0) + DT;
     if (m.phase === 'play' && k?.gk && !k.act && k.holdT > (m.steered[k.i] ? 6 : 1.3)) {
       const q = pickReceiver(m, k, null, false);
       orderKick(m, k, q && laneClear(m, k.team, k, q) > 0.8 ? { type: 'pass', to: q.i, err: 0.8 } : { type: 'clear' });
@@ -451,7 +453,7 @@ export function step(m, inputs = []) {
     if (m.arcade) keepIn(p, P); else { p.x = clamp(p.x, -X, X); p.z = clamp(p.z, -Z, Z); }
   }
   separate(m.players);
-  if (m.phase === 'set') keepLegal(m, m.restart);
+  if (m.phase === 'set') keepLegal(m, m.restart); else clearKeeper(m);
 
   // The ball.
   const prev = { x: b.x, y: b.y, z: b.z };
