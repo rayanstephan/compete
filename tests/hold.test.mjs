@@ -59,7 +59,7 @@ test('the ball goes back in with a throw at every size, from the hands and no fu
   }
 });
 test('from a kick-off Pass and Through always reach a teammate, wherever the stick points and however long they are held', () => {
-  for (const format of [4, 5, 7, 11]) for (const difficulty of ['easy', 'hard']) for (const key of ['pass', 'through']) for (const n of [4, 40]) for (let way = 0; way < 9; way++) {
+  for (const format of [4, 5, 7, 11]) for (const difficulty of ['easy', 'hard', 'extreme']) for (const key of ['pass', 'through']) for (const n of [4, 40]) for (let way = 0; way < 9; way++) {
     const m = createMatch({ format, difficulty, seed: way * 17 + n, half: 60, humans: [{ team: 0 }], lineups: [side('a', format), side('b', format)] });
     for (let i = 0; i < 9000 && !(m.phase === 'set' && m.restart.type === 'kickoff' && m.restart.team === 0); i++) step(m, [emptyInput()]);
     const by = m.restart.taker, a = way * Math.PI / 4, push = way === 8 ? {} : { x: Math.cos(a), z: Math.sin(a) }; let to = null;
