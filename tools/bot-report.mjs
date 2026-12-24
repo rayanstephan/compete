@@ -5,6 +5,7 @@ const [difficulty = 'easy', n = 12, format = 5, tweak = '{}'] = process.argv.sli
 Object.assign(DIFFICULTY[difficulty], JSON.parse(tweak)); // try out numbers, e.g. '{"press":1}'
 const mk = (k) => Array.from({ length: +format }, (_, i) => ({ id: k + i, height: 180, foot: 'R', ratings: { pac: 84, sho: 82, pas: 80, dri: 82, def: 70, phy: 75, gk: i ? 10 : 83 } }));
 let w = 0, d = 0, l = 0, gf = 0, ga = 0, sh = [0, 0], on = [0, 0];
+const ref = { 'fouls by you': 0, 'fouls by them': 0, yellow: 0, red: 0, 'free kicks in range': 0, penalties: 0 };
 for (let s = 0; s < n; s++) {
   const m = createMatch({ format: +format, difficulty, seed: s * 101 + 7, half: 120, humans: [{ team: 0 }], lineups: [mk('a'), mk('b')] });
   let inp = emptyInput(), hold = 0, aim = 1, wait = 0, r = 1;
@@ -14,14 +15,18 @@ for (let s = 0; s < n; s++) {
       const D = dirOf(m, 0), gx = D * m.pitch.length / 2; inp = emptyInput();
       const near = m.players.filter((q) => q.team === 1).sort((x, y) => Math.hypot(x.x - p.x, x.z - p.z) - Math.hypot(y.x - p.x, y.z - p.z))[0];
       const nd = Math.hypot(near.x - p.x, near.z - p.z), L = Math.hypot(gx - p.x, p.z);
-      if (m.phase === 'set') { inp.x = -D * 0.5; inp.z = -Math.sign(p.z || 1) * 0.6; inp.pass = m.tick % 24 === 0; }
+      if (m.phase === 'set' && (m.restart.shot || m.restart.type === 'penalty')) { inp.x = m.phaseT < 0.8 ? (r % 2 ? 1 : -1) : 0; inp.z = m.phaseT < 0.8 ? -0.5 : 0; inp.shoot = m.phaseT > 1 && m.phaseT < 1.6; }
+      else if (m.phase === 'set') { inp.x = -D * 0.5; inp.z = -Math.sign(p.z || 1) * 0.6; inp.pass = m.tick % 24 === 0; }
       else if (b.owner === p.i) {
         if (hold > 0 || L < 13) { if (hold === 0) { hold = 2 + (r % 3); aim = r % 2 ? 1 : -1; } inp.x = D * 0.5; inp.z = aim * 0.8; inp.shoot = --hold > 0; }
         else { inp.x = D; inp.z = -Math.sign(p.z) * 0.3 + (nd < 3 && (near.x - p.x) * D > 0 ? -Math.sign(near.z - p.z || 1) * 1.2 : 0); inp.sprint = nd > 2.5; inp.pass = nd < 1.8 && r % 3 === 0; inp.skill = nd < 2 && r % 5 === 0; }
       } else { hold = 0; const q = m.players[b.owner] ?? b, dx = q.x + (q.vx ?? 0) * 0.3 - p.x, dz = q.z + (q.vz ?? 0) * 0.3 - p.z, k = Math.hypot(dx, dz) || 1; inp.x = dx / k; inp.z = dz / k; inp.sprint = k > 3; inp.shoot = b.owner >= 0 && m.players[b.owner].team === 1 && k < 1.3 && r % 2 === 0; }
     }
-    step(m, [inp]);
+    const was = m.phase; step(m, [inp]);
+    for (const e of m.events) if (e.type === 'foul') ref[m.players[e.p].team ? 'fouls by them' : 'fouls by you']++; else if (e.type === 'card') ref[e.colour]++; else if (e.type === 'penalty') ref.penalties++;
+    if (was !== 'set' && m.phase === 'set' && m.restart.shot) ref['free kicks in range']++;
   }
   const [a, c] = m.score; gf += a; ga += c; a > c ? w++ : a < c ? l++ : d++; for (const t of [0, 1]) { sh[t] += m.stats[t].shots; on[t] += m.stats[t].onTarget; }
 }
 console.log(difficulty, format, tweak === '{}' ? '' : tweak, `won ${w} drew ${d} lost ${l}  goals ${(gf / n).toFixed(1)}-${(ga / n).toFixed(1)}  shots ${(sh[0] / n).toFixed(1)}(${(on[0] / n).toFixed(1)})-${(sh[1] / n).toFixed(1)}(${(on[1] / n).toFixed(1)})`);
+console.log('  a match:', Object.entries(ref).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join(', '));

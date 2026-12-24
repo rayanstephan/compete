@@ -84,7 +84,7 @@ test('offside: a pass to someone beyond the last defender is stopped, but not fr
 });
 test('a foul in the box is a penalty, two yellows are a red, and the player leaves', () => {
   const m = game({ format: 11 }); m.phase = 'play'; m.restart = null; const on = m.players[10], p = m.players[14];
-  Object.assign(on, { x: 45, z: 2 }); Object.assign(p, { x: 44, z: 2, yellow: 1 }); m.players.filter((q) => q.team === 1 && q !== p && !q.gk).forEach((q) => { q.x = 0; });
+  Object.assign(on, { x: 45, z: 2, vx: 6, vz: 0 }); Object.assign(p, { x: 44, z: 2, yellow: 1 }); m.players.filter((q) => q.team === 1 && q !== p && !q.gk).forEach((q) => { q.x = 0; });
   foul(m, p, on, { slide: false, behind: false }); assert.equal(m.restart.type, 'penalty'); assert.ok(m.events.some((e) => e.type === 'card' && e.colour === 'red'));
   m.events.length = 0; for (let i = 0; i < 1200; i++) step(m); assert.ok(p.off); assert.notEqual(m.phase, 'out');
 });

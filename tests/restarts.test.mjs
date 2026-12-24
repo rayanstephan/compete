@@ -98,7 +98,7 @@ test('a pass back to the keeper is played with the feet, whatever its height', (
 test('stopping a clear chance is a red card outside the box, a yellow and a penalty inside it', () => {
   const at = (x) => {
     const m = game(11); m.phase = 'play'; m.players.forEach((q) => { if (!q.gk) { q.x = -20; } });
-    const p = m.players[13], on = m.players[9]; p.x = x - 1; on.x = x; p.z = on.z = 0; foul(m, p, on, { slide: true, behind: true });
+    const p = m.players[13], on = m.players[9]; p.x = x - 1; on.x = x; p.z = on.z = 0; on.vx = 6; on.vz = 0; foul(m, p, on, { slide: true, behind: true });
     return [m.restart.type, m.events.find((e) => e.type === 'card')?.colour];
   };
   assert.deepEqual(at(30), ['freekick', 'red']); const [type, colour] = at(42); assert.equal(type, 'penalty'); assert.ok(colour === 'yellow');

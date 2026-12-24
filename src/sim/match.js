@@ -1,6 +1,6 @@
 // The match itself: one plain-data state object and a step function that moves it on by 1/60 s.
 // No drawing, sound or page code in here, so it can run in tests, or on a host for online play.
-import { ARCADE, BALL_R, DRIBBLE, DT, FORMATS, HELP } from './constants.js';
+import { ARCADE, BALL_R, DRIBBLE, DT, FORMATS, HELP, SETKICK } from './constants.js';
 import { clamp, dist, hyp, lerp, rnd } from './util.js';
 import { flyBall, hitWalls, newBall } from './ball.js';
 import { integrate, movePlayer, newPlayer, separate, turnTo } from './players.js';
@@ -9,7 +9,7 @@ import { FORMATIONS } from './formations.js';
 import { levelOf, readBall, runBrains, shapeSpot, steer } from './ai.js';
 import { runKeeper, tryStop } from './keeper.js';
 import { meetBall, orderKick, runAction, startTackle, takeBall } from './actions.js';
-import { keepLegal, legalSpot, makeSubs, penaltySpot, placeFreeKick, sendOff, stopPlay } from './rules.js';
+import { aimed, keepLegal, legalSpot, makeSubs, penaltySpot, placeFreeKick, sendOff, stopPlay } from './rules.js';
 import { attach } from './state.js';
 import { autoSwitch, newController, readController } from './control.js';
 
@@ -82,6 +82,7 @@ function kickOff(m, team) {
 
 function setPiece(m, r) {
   m.phase = 'set'; m.phaseT = 0; m.restart = r; m.once = -1;
+  if (aimed(r)) r.aim = { side: -(Math.sign(r.z) || 1) * 0.6, up: 0.55, bend: 0 };
   const b = m.ball, t = m.players[r.taker];
   Object.assign(b, newBall(), { x: r.x, z: r.z, owner: r.taker, last: r.taker, lastTeam: r.team });
   if (r.type === 'throw') { b.held = true; b.y = 2; }
@@ -297,7 +298,8 @@ function takeRestart(m) {
     if (r.type === 'goalkick') t.face = Math.atan2(d, 0);
     if (r.type === 'freekick' || r.type === 'penalty') {
       const gx = (d * P.length) / 2 - r.x, a = r.shot || r.type === 'penalty' ? Math.atan2(gx, -r.z) : Math.atan2(d, 0);
-      t.x = r.x - Math.sin(a) * 0.55; t.z = r.z - Math.cos(a) * 0.55; t.face = a;
+      const back = aimed(r) ? SETKICK.back : 0.55;
+      t.x = r.x - Math.sin(a) * back; t.z = r.z - Math.cos(a) * back; t.face = a;
     }
   };
   Object.assign(b, newBall(), { x: r.x, z: r.z });
@@ -323,8 +325,8 @@ function takeRestart(m) {
 
 function autoRestart(m, lv) {
   const r = m.restart, t = m.players[r.taker];
-  if (t.act) return;
-  if (r.type === 'penalty' || r.shot) {
+  if (t.act || r.go || r.ran) return;
+  if (aimed(r)) {
     const s = rnd(m) < 0.5 ? -1 : 1;
     return orderKick(m, t, { type: 'shot', power: r.shot ? 0.45 + rnd(m) * 0.3 : 0.5 + rnd(m) * 0.35, aimZ: s * (0.6 + rnd(m) * 0.38), err: lv.err });
   }
@@ -368,7 +370,7 @@ export function step(m, inputs = []) {
 
   if (m.phase === 'set') {
     const r = m.restart, t = m.players[r.taker], human = m.steered[t.i];
-    if (m.phaseT > (human ? 8 : r.type === 'penalty' || r.shot ? 1.9 : 1.1)) autoRestart(m, levelOf(m, r.team));
+    if (m.phaseT > (human ? (aimed(r) ? SETKICK.time : 8) : aimed(r) ? 1.9 : 1.1)) autoRestart(m, levelOf(m, r.team));
   }
 
   // Decide.
@@ -391,8 +393,15 @@ export function step(m, inputs = []) {
     p.guard = Math.max(0, p.guard - DT); p.skillCd = Math.max(0, p.skillCd - DT); p.tackleCd = Math.max(0, p.tackleCd - DT);
     const ci = m.steered[p.i], inp = ci ? inputs[ci - 1] ?? m.controllers[ci - 1].prev : null;
     if (m.phase === 'set' && m.restart.taker === p.i) {
-      p.vx = p.vz = 0;
-      if (inp && hyp(inp.x, inp.z) > 0.3) turnTo(p, Math.atan2(inp.x, inp.z), 6);
+      const r = m.restart;
+      if (r.go) {
+        // The run-up. The kick itself starts when the ball is in reach.
+        const g = dist(p, b);
+        movePlayer(p, (b.x - p.x) / g, (b.z - p.z) / g, false); turnTo(p, Math.atan2(b.x - p.x, b.z - p.z));
+        if (g < 0.95) { const o = r.go; r.go = null; r.ran = true; orderKick(m, p, o); }
+      } else if (r.ran) { p.vx *= 0.9; p.vz *= 0.9; }
+      else p.vx = p.vz = 0;
+      if (inp && !aimed(r) && hyp(inp.x, inp.z) > 0.3) turnTo(p, Math.atan2(inp.x, inp.z), 6);
     } else if (wait) movePlayer(p, 0, 0, false);
     else if (p.act?.lock) { /* committed to a tackle, dive or fall */ }
     else if (m.phase === 'goal') {
