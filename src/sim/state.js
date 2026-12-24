@@ -12,7 +12,7 @@ export function loadMatch(saved, into = {}) {
   return attach(Object.assign(into, structuredClone(saved), { pred: [], predT: 0, events: [], steered: {} }));
 }
 export function attach(m) {
-  m.useBuffer = (p) => { const c = m.controllers[m.steered[p.i] - 1]; if (c) c.buffer = null; };
+  m.useBuffer = (p) => { const c = m.controllers[m.steered[p.i] - 1]; if (c) { if (!c.buffer) c.charge = -1; c.buffer = null; } };
   return m;
 }
 // people: [{ team, name }]. Anyone already playing carries on, the computer takes over from the rest.

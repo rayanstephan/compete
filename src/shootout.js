@@ -17,15 +17,15 @@ const extra = {
   shootOpts() { if (!this._shoot) { try { this._shoot = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { this._shoot = { ...DEFAULTS }; } } return this._shoot; },
   setShoot(o) { Object.assign(this.shootOpts(), o); try { localStorage.setItem(KEY, JSON.stringify(this._shoot)); } catch { /* fine without */ } },
 
-  playShootout() {
-    const o = this.shootOpts(), on = this.opts.star, star = this.starInfo(); // on: your own player is on the team
+  playShootout(drill) { // drill: 'pens' or 'free', to practise them on your own, see practice.js
+    const o = drill ? { kind: drill, kicker: 'star' } : this.shootOpts(), on = !!drill || this.opts.star, star = this.starInfo(); // on: your own player is on the team
     const squad = (t, i) => {
       const by = (f) => [...t.squad].sort((a, b) => f(b) - f(a)), keep = by((p) => (p.pos === 'GK' ? 1000 : 0) + p.ratings.gk)[0], kick = by((p) => (p.pos === 'GK' ? -1000 : 0) + p.ratings.sho).slice(0, 5);
       if (i || !on) return [keep, ...kick];
       return [o.keeper === 'star' ? star : keep, star, ...kick.slice(0, 4)];
     };
     const lineups = this.teams.map(squad), plain = (p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star });
-    const s = createShootout({ kind: o.kind, difficulty: this.opts.difficulty, seed: (Math.random() * 2 ** 31) | 0, humans: [0], takers: [on && o.kicker === 'star' ? 1 : 5, 5], lineups: lineups.map((l) => l.map(plain)) });
+    const s = createShootout({ practice: !!drill, kind: o.kind, difficulty: this.opts.difficulty, seed: (Math.random() * 2 ** 31) | 0, humans: [0], takers: [on && o.kicker === 'star' ? 1 : 5, 5], lineups: lineups.map((l) => l.map(plain)) });
     const kits = pickKits(this.teams[0], this.teams[1]);
     this.view?.dispose(); this.game = { match: s, team: 0, online: false }; this.match = s; this.lineups = lineups; this.sides = [...this.teams]; this.slowT = 0; this.roster = new Map(lineups.flat().map((p) => [p.id, p]));
     this.view = new ShootoutView(this.r, { match: s, lineups, kits, teams: this.teams, quality: this.quality, team: 0 }); this.view.tape = new Tape(this.view);
@@ -33,7 +33,7 @@ const extra = {
     this.shootHud.start(this.sides, kits, (i) => (i == null || i < 0 ? null : lineups[Math.floor(i / SQUAD)][i % SQUAD])); this.buildFinger();
     this.kicks = new KickPanel(document.getElementById('hud'), { onSpin: (id) => this.useSpin(id), onPower: (v) => { this.keyAim.on = false; this.setShoot({ power: Math.max(0.05, v) }); if (this.mark) this.mark.power = this._shoot.power; } });
     this.mode = 'match'; this.music.stop(); this.acc = 0; this.resize(); document.getElementById('menu').className = ''; document.body.classList.add('shooting');
-    this.input.setActive(true); document.activeElement?.blur(); this.newTurn(); this.shootHud.results([{ type: 'so_turn', p: s.kicker, k: s.keeper, team: s.turn }], s, 0); this.sound.whistle(1); this.shootTalk.start(this.sides, o.kind);
+    this.input.setActive(true); document.activeElement?.blur(); this.newTurn(); this.shootHud.results([{ type: 'so_turn', p: s.kicker, k: s.keeper, team: s.turn }], s, 0); if (drill) return; this.sound.whistle(1); this.shootTalk.start(this.sides, o.kind);
   },
   endShootout() { document.body.classList.remove('shooting'); this.talk.show = (c) => this.hud.caption(c); this.shootHud.hide(); this.finger?.remove(); this.finger = null; this.kicks?.el.remove(); this.kicks = null; },
 
@@ -91,7 +91,7 @@ const extra = {
       const p = s.players[mine ? s.kicker : s.keeper], q = hud.infoOf(p.i);
       hud.results(evs, s, 0); hud.show(s, { label: `${q.n}  ${q.name}`, power: 0, hint: !set && !(s.phase === 'run' && !mine) ? '' : mine ? (keys ? 'Arrows aim, V changes the spin. Hold Space for strength' : 'Pick strength and spin, then draw your shot from the ball') : keys ? 'Dive: left or right, plus up or down' : 'Tap where the ball is going' }, dt);
       if (mine && set) this.kicks.show({ spin: this.shootOpts().spin, power: keys ? Math.max(0, this.keyAim.charge) : this.shootOpts().power, curl: bendOf(this.shootOpts().spin, m?.curl ?? 0), spins: SPINS, strengths: STRENGTHS }); else this.kicks.hide();
-      this.sound.onEvents(evs); this.shootTalk.onEvents(evs, hud.infoOf, dt); this.sound.level(v.joy);
+      if (s.practice) this.quietKicks(evs); else { this.sound.onEvents(evs); this.shootTalk.onEvents(evs, hud.infoOf, dt); this.sound.level(v.joy); }
       if (s.phase === 'full' && s.phaseT > 2.2) return this.finishShootout();
     }
     v.draw(this.mode === 'paused' ? 0 : dt, this.acc / DT);

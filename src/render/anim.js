@@ -250,7 +250,8 @@ const euler = (o, k, [x, y, z]) => { const a = cos(x / 2), b = cos(y / 2), c = c
 
 // Whole recorded movements: how the seconds of the match's action map onto the seconds of the recording.
 const WHOLE = {
-  header: (a) => ({ kind: 'jump', t: 0.28 + (a.t / a.dur) * 0.74 }), // leaves the grass as the action starts, lands as it ends
+  // leaves the grass as the action starts, lands as it ends. If the match says when the head meets the ball (hit), he is at the top of the jump then.
+  header: (a) => ({ kind: 'jump', t: a.hit != null ? Math.max(0, 0.65 + (a.t - a.hit) * 1.3) : 0.28 + (a.t / a.dur) * 0.74 }),
   down: (a) => a.fall ? { kind: 'roll', t: (a.t / a.dur) * 1.62, travel: 0.35 } : null, // fouled at a run: over the shoulder and back onto the feet
 };
 const mulL = (q, j, x, y, z, tmp) => { euler(tmp, 0, [x, y, z]); qmul(q, j * 4, tmp, 0, q, j * 4); };
@@ -259,10 +260,11 @@ export class Animator {
   constructor(mesh, seed = 0) {
     this.m = mesh; const half = mesh.bones.legL.position.x, d = { ...mesh.dims, half }; this.leg = (d.thigh + d.shin) / LEGS.leg;
     this.hand = new Poser(mesh, seed); this.move = new Mover(seed % 1); this.blend = new Blend(); this.feet = new Feet(d); this.q = new Float32Array(76); this.h = [0, 0, 0]; this.look = 0; this.yaw = null; this.src = ''; this.tmp = new Float32Array(4); this.lean = this.wide = 0;
-    this.tilt = [0, 0]; this.acc = [0, 0]; this.wv = null; this.sit = 0; this.still = true; this.carry = [0, 0]; this.from = null; this.stag = 0; this.pump = 0;
+    this.tilt = [0, 0]; this.acc = [0, 0]; this.wv = null; this.sit = 0; this.still = true; this.carry = [0, 0]; this.from = null; this.stag = 0; this.pump = 0; this.aim = null; this.aimW = 0; this.push = [0, 0, 0];
   }
 
   // s: { speed, forward, side, lean, act, holding, stamina, lookAt, idle, ready, left, diveSide } all in the player's own frame.
+  // ball: where the ball is while he has it at his feet, [to his left, up, ahead] in the body's own units, or null.
   // idle: play has stopped. ready: play is on and the ball is near, or he keeps goal.
   update(dt, s) {
     const size = this.m.size, u = size * this.leg, yaw = this.m.group.rotation.y, d = yaw - (this.yaw ?? yaw), w = dt > 0 ? clamp((d - 2 * PI * Math.round(d / (2 * PI))) / dt, -14, 14) : 0; this.yaw = yaw;
@@ -316,6 +318,7 @@ export class Animator {
       this.hand.look = this.look;
     } else if (type === 'header') { const k = key(s.act.t / s.act.dur, [[0, -0.5], [0.22, 1], [0.6, 0.2], [1, 0]]); mulL(q, ORDER.indexOf('spine'), 0.2 * k, 0, 0, tmp); mulL(q, ORDER.indexOf('neck'), 0.25 * k, 0, 0, tmp); mulL(q, ORDER.indexOf('head'), 0.25 * k, 0, 0, tmp); } // the neck snaps the head through the ball
     this.blend.apply(dt, q, h, jump, half);
+    h[0] += this.push[0]; h[1] += this.push[1]; h[2] += this.push[2];
     // Knees: a little bent whenever play is on and he is waiting, more for a low tackle or a stagger.
     const sit = (this.still && s.ready === 1 ? 0.035 : 0) + (lunge ? 0.09 * key(s.act.t / s.act.dur, [[0, 0], [0.42, 1], [1, 0]]) : 0) + 0.13 * this.stag;
     this.sit += (sit - this.sit) * min(1, dt * (lunge ? 14 : 6));
@@ -323,6 +326,19 @@ export class Animator {
       const sp = s.speed || 1, air = (type === 'celebrate' && this.hand.off[1] > 0.01) || whole, lean = [this.tilt[0] * (kick ? 0.4 : 1) + (this.still && s.ready === 1 ? 0.05 : 0) + (lunge ? 0.16 * this.sit / 0.09 : 0) + 0.3 * this.stag, this.tilt[1] * (kick ? 0.4 : 1)];
       this.feet.fix(dt, q, h, air ? 0 : M.down, whole ? 1 : M.stride, s.speed > 0.3 ? s.side / sp : 0, s.speed > 0.3 ? s.forward / sp : 1, s.speed < 0.6, whole ? null : lean, whole ? 0 : this.sit * size);
     } else this.feet.s.L.on = this.feet.s.R.on = false;
+    // The boot meets the ball. Whatever the swing, in the last moments the striking foot goes to where the ball really is,
+    // and the body moves after it when the leg alone cannot get there. Once the ball has gone the foot swings on through that spot.
+    const touch = (kick && !lunge) || type === 'overhead';
+    if (touch) {
+      const a = s.act, up = type === 'overhead';
+      if (s.ball) { this.aim = up ? [s.ball[0], s.ball[1] - 0.07 / size, s.ball[2] + 0.07 / size] : [s.ball[0], max(0.05 / size, s.ball[1] - 0.03 / size), s.ball[2] - 0.09 / size]; this.aimW = ss(a.hit - (up ? 0.16 : 0.2), a.hit - 0.03, a.t); }
+      else this.aimW = max(0, this.aimW - dt / (up ? 0.07 : 0.1));
+      if (this.aim && this.aimW > 0.001) {
+        const out = this.feet.reach(q, h, s.left ? 'L' : 'R', this.aim, this.aimW), k = this.aimW * 0.7; if (!up) out[1] = 0;
+        for (let i = 0; i < 3; i++) this.push[i] = clamp(this.push[i] + out[i] * k, -0.5, 0.5);
+      }
+    } else { this.aim = null; this.aimW = 0; }
+    if (!touch || !s.ball) { const k = Math.exp(-dt * (touch ? 4 : 9)); for (let i = 0; i < 3; i++) this.push[i] = abs(this.push[i]) < 0.002 ? 0 : this.push[i] * k; }
     ORDER.forEach((j, i) => this.m.bones[j].quaternion.set(q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3]));
     this.m.bones.hips.position.set(h[0] + this.carry[0], h[1], h[2] + this.carry[1]);
   }

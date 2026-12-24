@@ -128,8 +128,9 @@ const E = new T.Euler(), X = new T.Vector3(1, 0, 0);
 const wrap = (t) => ((t % LENGTH) + LENGTH) % LENGTH;
 
 export class Tricks {
-  constructor(mesh, at = 0) {
-    this.m = mesh; this.K = routine(); this.t = at; this.ball = new T.Vector3(); this.spot = new T.Vector3(); this.turn = new T.Quaternion(); this.view = { around: 0, far: 0, look: 0 };
+  // left: a left-footed player does the whole routine the other way round.
+  constructor(mesh, at = 0, left = false) {
+    this.m = mesh; this.s = left ? -1 : 1; this.side = left ? { L: 'R', R: 'L' } : { L: 'L', R: 'R' }; this.K = routine(); this.t = at; this.ball = new T.Vector3(); this.spot = new T.Vector3(); this.turn = new T.Quaternion(); this.view = { around: 0, far: 0, look: 0 };
     this.q = Array.from({ length: 6 }, () => new T.Quaternion()); this.v = Array.from({ length: 8 }, () => new T.Vector3()); this.mat = new T.Matrix4();
     this.g = G / mesh.size; this.r = R / mesh.size; // real gravity and a real ball, in his own units
     // Pose him at every touch once, to learn where the ball has to be.
@@ -144,39 +145,39 @@ export class Tricks {
   ballAt(t, out) {
     const M = this.meet, first = M[0], last = M[M.length - 1]; this.seen = true;
     if (t < first.t || t > LENGTH - 0.55) { // the next ball drops in from the pitch
-      const n = first.t + 0.55, s = t < first.t ? t + 0.55 : t - LENGTH + 0.55; out.set(-1.1, 0.5, 6.4).lerp(first.p, s / n); out.y += 0.5 * this.g * s * (n - s); return out;
+      const n = first.t + 0.55, s = t < first.t ? t + 0.55 : t - LENGTH + 0.55; out.set(-1.1 * this.s, 0.5, 6.4).lerp(first.p, s / n); out.y += 0.5 * this.g * s * (n - s); return out;
     }
     if (t <= FLICK) return out.copy(this.held); // resting on the boot
-    if (t >= last.t) { const s = t - last.t; this.seen = s < 1.2; return out.copy(last.p).add(this.v[7].set(0.9 * s, 1.6 * s - 0.5 * this.g * s * s, -13 * s)); }
+    if (t >= last.t) { const s = t - last.t; this.seen = s < 1.2; return out.copy(last.p).add(this.v[7].set(0.9 * s * this.s, 1.6 * s - 0.5 * this.g * s * s, -13 * s)); }
     let i = 1; while (M[i + 1].t < t) i++; return this.fly(i, t, out);
   }
-  touch(part, Q, out) { const [j, x, y, z] = SPOT[part]; out.set(x, y + (part === 'thigh' ? 0 : 1) * (this.r - R), z + (part === 'thigh' ? 1 : 0) * (this.r - R)); return this.from(part === 'head' ? 'head' : j + Q, out); }
+  touch(part, Q, out) { const [j, x, y, z] = SPOT[part]; out.set(x, y + (part === 'thigh' ? 0 : 1) * (this.r - R), z + (part === 'thigh' ? 1 : 0) * (this.r - R)); return this.from(part === 'head' ? 'head' : j + this.side[Q], out); }
   from(name, out) { const list = []; let b = this.m.bones[name]; while (b?.isBone) { list.push(b); b = b.parent; } for (const o of list) out.applyQuaternion(o.quaternion).add(o.position); return out; }
 
   pose(t) {
-    const K = this.K, B = this.m.bones, [hq, inv, w, a, b, c] = this.q, [d, x, y, z] = this.v;
+    const K = this.K, B = this.m.bones, [hq, inv, w, a, b, c] = this.q, [d, x, y, z] = this.v, s = this.s, N = this.side;
     for (const n in B) B[n].quaternion.identity();
-    const rot = (n, [i, j, k]) => B[n].quaternion.setFromEuler(E.set(i, j, k));
-    B.hips.position.fromArray(K.hip.at(t)); rot('hips', K.tilt.at(t)); rot('spine', K.spine.at(t)); rot('chest', K.chest.at(t));
-    for (const Q of ['L', 'R']) { rot('arm' + Q, K['arm' + Q].at(t)); B['fore' + Q].quaternion.setFromAxisAngle(X, K['fore' + Q].at(t)[0]); B['hand' + Q].quaternion.setFromAxisAngle(X, -0.12); }
+    const rot = (n, [i, j, k]) => B[n].quaternion.setFromEuler(E.set(i, j * s, k * s));
+    B.hips.position.fromArray(K.hip.at(t)); B.hips.position.x *= s; rot('hips', K.tilt.at(t)); rot('spine', K.spine.at(t)); rot('chest', K.chest.at(t));
+    for (const Q of ['L', 'R']) { rot('arm' + N[Q], K['arm' + Q].at(t)); B['fore' + N[Q]].quaternion.setFromAxisAngle(X, K['fore' + Q].at(t)[0]); B['hand' + Q].quaternion.setFromAxisAngle(X, -0.12); }
     hq.copy(B.hips.quaternion); inv.copy(hq).invert();
     for (const Q of ['L', 'R']) {
       // Two bones and a knee that bends one way: find the angles that put the ankle where it should be.
-      this.footAt(Q, t, d); d.sub(B.hips.position).applyQuaternion(inv).sub(B['leg' + Q].position);
-      const A = B['shin' + Q].position.length(), C = B['foot' + Q].position.length(), l = clamp(d.length(), 0.2, (A + C) * 0.998), out = K['out' + Q].at(t)[0]; d.normalize();
+      const J = N[Q]; this.footAt(Q, t, d); d.sub(B.hips.position).applyQuaternion(inv).sub(B['leg' + J].position);
+      const A = B['shin' + J].position.length(), C = B['foot' + J].position.length(), l = clamp(d.length(), 0.2, (A + C) * 0.998), out = K['out' + Q].at(t)[0] * s; d.normalize();
       const knee = PI - acos(clamp((A * A + C * C - l * l) / (2 * A * C), -1, 1)), lift = acos(clamp((A * A + l * l - C * C) / (2 * A * l), -1, 1));
       y.copy(d).negate(); x.set(cos(out), 0, -sin(out)); x.addScaledVector(y, -x.dot(y)).normalize(); z.crossVectors(x, y); this.mat.makeBasis(x, y, z);
-      a.setFromRotationMatrix(this.mat).multiply(b.setFromAxisAngle(X, -lift)); B['leg' + Q].quaternion.copy(a); b.setFromAxisAngle(X, knee); B['shin' + Q].quaternion.copy(b);
-      const [p, yaw, roll] = K['turn' + Q].at(t); w.copy(hq).multiply(a).multiply(b).invert(); c.setFromEuler(E.set(p, yaw, roll, 'YXZ')); E.order = 'XYZ'; B['foot' + Q].quaternion.copy(w).multiply(c); // the boot keeps its own angle to the ground
+      a.setFromRotationMatrix(this.mat).multiply(b.setFromAxisAngle(X, -lift)); B['leg' + J].quaternion.copy(a); b.setFromAxisAngle(X, knee); B['shin' + J].quaternion.copy(b);
+      const [p, yaw, roll] = K['turn' + Q].at(t); w.copy(hq).multiply(a).multiply(b).invert(); c.setFromEuler(E.set(p, yaw * s, roll * s, 'YXZ')); E.order = 'XYZ'; B['foot' + J].quaternion.copy(w).multiply(c); // the boot keeps its own angle to the ground
     }
     rot('head', K.head.at(t));
   }
   // Around the world: the boot leaves outwards, passes over the ball and comes back under it from the inside.
   footAt(Q, t, out) {
-    out.fromArray(this.K['foot' + Q].at(t)); const go = Q === 'R' && this.meet && AROUND.find((a) => t > a[0] && t < a[1]); if (!go) return out;
+    out.fromArray(this.K['foot' + Q].at(t)); out.x *= this.s; const go = Q === 'R' && this.meet && AROUND.find((a) => t > a[0] && t < a[1]); if (!go) return out;
     const u = (t - go[0]) / (go[1] - go[0]), i = this.meet.findIndex((m) => m.t === go[0]), ball = this.fly(i, t, this.v[6]), k = 0.12 * u + 0.88 * ss(0.04, 0.96, u), an = 2 * PI * k, [, , sy, sz] = SPOT.foot;
     const over = 0.5 - 0.5 * cos(an), reach = 0.185 + (this.r - R); // over: 0 below the ball, 1 above it
-    return out.set(ball.x - sin(an) * reach * 1.12, ball.y - cos(an) * (sy + (reach + 0.02 - sy) * over), ball.z - sz + 0.045 * over);
+    return out.set(ball.x - this.s * sin(an) * reach * 1.12, ball.y - cos(an) * (sy + (reach + 0.02 - sy) * over), ball.z - sz + 0.045 * over);
   }
 
   seek(t) {
@@ -187,7 +188,7 @@ export class Tricks {
       const yaw = clamp(atan2(v.x, max(0.15, v.z)), -0.8, 0.8) * w, tip = clamp(-atan2(v.y, max(0.15, hypot(v.x, v.z))), -0.95, 0.62) * w;
       B.neck.quaternion.setFromEuler(E.set(tip * 0.4, yaw * 0.4, 0)); B.head.quaternion.multiply(q.setFromEuler(E.set(tip * 0.6, yaw * 0.6, 0)));
     }
-    const [around, far, look, back] = CAMERA.at(t); this.view.back = back; this.view.around = around; this.view.far = far; this.view.look = look;
+    const [around, far, look, back] = CAMERA.at(t); this.view.back = back; this.view.around = around * this.s; this.view.far = far; this.view.look = look;
     this.flash = t > STRIKE ? ss(0, 0.03, t - STRIKE) * Math.exp(-(t - STRIKE) * 9) : 0;
   }
   update(dt) {
