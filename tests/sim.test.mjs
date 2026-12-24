@@ -33,7 +33,7 @@ test('same seed and inputs give the same match', () => {
 test('the player taking a kick-off is steered by the human, and a pass starts play', () => {
   const m = game({ humans: [{ team: 0 }] }); step(m, [emptyInput()]);
   assert.equal(m.controllers[0].player, m.ball.owner);
-  for (let i = 0; i < 30 && m.phase === 'set'; i++) step(m, [{ ...emptyInput(), x: -1, pass: i > 3 }]);
+  for (let i = 0; i < 30 && m.phase === 'set'; i++) step(m, [{ ...emptyInput(), x: -1, pass: i > 3 && i < 8 }]);
   assert.equal(m.phase, 'play');
 });
 test('an arcade goal knocks over defenders near it, nobody else, and all are up again for the kick-off', () => {

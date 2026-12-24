@@ -14,4 +14,4 @@ body.shooting #touch { display: none !important; }
 @media (max-height: 480px) { #hud.so:has(.kickpanel.on) .hint { font-size: 14px; padding: 4px 10px; } }
 @media (max-width: 620px) { #hud.so:has(.kickpanel.on) .hint { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 150px); max-width: 94vw; } }
 /* A phone on its side: two buttons to a row on the home screen. The card at the top opens My player too. */
-@media (max-height: 480px) { .homebox { display: grid; grid-template-columns: 1fr 1fr; width: min(390px, 88vw); } .homebox > .logo, .homebox > .me, .homebox > .big, .homebox > .row { grid-column: 1 / -1; } .homebox > .mid { padding: 2px 8px 0; font-size: 20px; } .homebox > .mid:last-of-type:not(:nth-of-type(3)) { display: none; } }
+@media (max-height: 480px) { .homebox { display: grid; grid-template-columns: 1fr 1fr; width: min(390px, 88vw); } .homebox > .logo, .homebox > .me, .homebox > .big, .homebox > .row { grid-column: 1 / -1; } .homebox > .mid { padding: 2px 8px 0; font-size: 20px; } .homebox > .mid:last-of-type:nth-of-type(odd) { display: none; } }

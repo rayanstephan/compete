@@ -1,6 +1,6 @@
 // The match itself: one plain-data state object and a step function that moves it on by 1/60 s.
 // No drawing, sound or page code in here, so it can run in tests, or on a host for online play.
-import { ARCADE, BALL_R, DRIBBLE, DT, FORMATS, HELP, SETKICK } from './constants.js';
+import { ARCADE, BALL_R, DRIBBLE, DT, FORMATS, HELP, HOLD, SETKICK } from './constants.js';
 import { clamp, dist, hyp, lerp, rnd } from './util.js';
 import { flyBall, hitWalls, newBall } from './ball.js';
 import { integrate, movePlayer, newPlayer, separate, turnTo } from './players.js';
@@ -11,12 +11,13 @@ import { runKeeper, tryStop } from './keeper.js';
 import { meetBall, orderKick, runAction, startTackle, takeBall } from './actions.js';
 import { aimed, clearKeeper, keepLegal, legalSpot, makeSubs, penaltySpot, placeFreeKick, sendOff, stopPlay } from './rules.js';
 import { attach } from './state.js';
+import { practiceOut } from './practice.js';
 import { autoSwitch, newController, readController } from './control.js';
 
 /**
  * @param {object} o
  * @param {4|5|7|11} o.format      players a side; 4 is arcade mode
- * @param {string} o.difficulty    easy | medium | hard
+ * @param {string} o.difficulty    easy | medium | hard | extreme
  * @param {number} o.half          real seconds per half
  * @param {number} o.seed
  * @param {object[][]} o.lineups   two arrays of players in formation order: { id, ratings, height, foot, star }
@@ -24,16 +25,16 @@ import { autoSwitch, newController, readController } from './control.js';
  * @param {object[]} o.humans      [{ team: 0|1, name }], one per person playing. Empty means computer v computer
  */
 export function createMatch(o) {
-  const format = o.format ?? 5, slots = FORMATIONS[format];
+  const format = o.format ?? 5, slots = o.slots ?? FORMATIONS[format]; // practice brings its own places and pitch
   const m = {
-    format, pitch: FORMATS[format], difficulty: o.difficulty ?? 'easy',
+    format, pitch: o.pitch ?? FORMATS[format], difficulty: o.difficulty ?? 'easy',
     seed: o.seed ?? 1, half: o.half ?? 120,
     time: 0, period: 1, ends: 1, phase: 'kickoff', phaseT: 0,
     score: [0, 0], scorers: [], lastShot: null, assist: -1,
     stats: [0, 1].map(() => ({ shots: 0, onTarget: 0, tackles: 0, saves: 0, possession: 0, fouls: 0, yellow: 0, red: 0 })),
     players: [], ball: newBall(), pred: [], predT: 0,
     restart: null, kickTeam: 0, firstKick: 0, cut: 0, wait: 0.75,
-    arcade: !!FORMATS[format].arcade, streak: [0, 0], fire: -1, fireLeft: 0,      // arcade: goals in a row, and who is on fire
+    arcade: !!FORMATS[format]?.arcade, streak: [0, 0], fire: -1, fireLeft: 0,      // arcade: goals in a row, and who is on fire
     flag: null, freeKick: false, restartWall: 0,                                                   // offside: see rules.js
     bench: (o.benches ?? [[], []]).map((l) => l.map((p) => ({ ...p }))), subsUsed: [0, 0], subQueue: [],
     plans: [null, null],                                                           // who is making which run: see ai.js
@@ -108,7 +109,7 @@ function ballOut(m) {
     if (b.lastTeam === defending) r = { type: 'corner', team: other(defending), x: s * (X - 0.3), z: (Math.sign(b.z) || 1) * (Z - 0.3) };
     else r = { type: 'goalkick', team: defending, x: s * (X - Math.min(5.5, P.boxDepth * 0.6)), z: Math.sign(b.z) * P.goalW * 0.5 };
     if (m.lastShot && b.shot) m.events.push({ type: 'miss', p: b.shot.by, close: Math.abs(b.z) < P.goalW / 2 + 1.4 && b.y < P.goalH + 1.2 });
-  } else r = { type: P.offside ? 'throw' : 'kickin', team: other(b.lastTeam), x: clamp(b.x, -X + 1, X - 1), z: Math.sign(b.z) * (Z + 0.05) };
+  } else r = { type: 'throw', team: other(b.lastTeam), x: clamp(b.x, -X + 1, X - 1), z: Math.sign(b.z) * (Z + 0.05) };
   stopPlay(m, r);
 }
 
@@ -424,11 +425,11 @@ export function step(m, inputs = []) {
       if (inp) {
         v = { x: inp.x, z: inp.z }; sprint = inp.sprint;
         const L = hyp(v.x, v.z), c = m.controllers[ci - 1];
-        if (c.charge > 0) mult *= 0.9;
+        if (c.charge > HOLD.tap && has) mult *= 0.9;
         // Help a receiver on to the ball: fully with the stick at rest, partly otherwise.
         if (b.owner < 0 && b.lastTeam === p.team && b.target === p.i) {
           p.tx = p.chase.x; p.tz = p.chase.z;
-          const s = steer(p), w = L < 0.2 ? 1 : 0.6;
+          const s = steer(p), w = L < 0.2 || b.sure ? 1 : 0.6;
           v = { x: lerp(v.x, s.x, w), z: lerp(v.z, s.z, w) };
           sprint = sprint || (L < 0.2 && dist(p, p.chase) > 2);
         }
@@ -483,6 +484,6 @@ export function step(m, inputs = []) {
     }
   }
   if (m.once >= 0 && b.last !== m.once) { m.once = -1; m.predT = 0; }
-  if (m.phase === 'play' && !b.held) ballOut(m);
+  if (m.phase === 'play' && !b.held) { if (m.practice) practiceOut(m); else ballOut(m); }
   return m;
 }

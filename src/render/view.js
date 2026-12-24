@@ -3,6 +3,7 @@ import * as T from '../../vendor/three.js';
 import { makePlayerMesh } from './body.js';
 import { Animator } from './anim.js';
 import { makeStadium, makeSky } from './stadium.js';
+import { clockMinute } from '../sim/index.js';
 import { makeBall } from './ball.js';
 import { AimView } from './aim.js';
 import { Arcade } from './arcade.js';
@@ -74,6 +75,7 @@ export class MatchView {
   }
 
   onEvents(ev) {
+    this.tape?.note(ev); // render/tape.js, for replays
     this.arcade?.onEvents(ev, this.m);
     for (const e of ev) {
       if (e.type === 'goal') { this.joy = 1; this.explode(e.team, ev); this.sign?.show(e.own ? 'Own goal' : this.players[e.p].info.name, e.team, this.colours[e.team], this.blast.at); }
@@ -97,6 +99,7 @@ export class MatchView {
 
   // a: how far we are between the last two simulation steps, 0..1
   draw(dt, a) {
+    if (this.tape?.playing) return this.tape.draw();
     const m = this.m, b = m.ball, P = m.pitch, jump = m.cut !== this.cut; this.cut = m.cut; if (jump) { this.blast.end(); this.sign?.end(); }
     const bx = jump ? b.x : lerp(this.prevBall.x, b.x, a), by = jump ? b.y : lerp(this.prevBall.y, b.y, a), bz = jump ? b.z : lerp(this.prevBall.z, b.z, a);
     this.ball.position.set(bx, by, bz); this.ball.spin(b.sx, b.sy, b.sz, dt);
@@ -156,15 +159,16 @@ export class MatchView {
     else this.moveCamera(dt, bx, by, bz, jump || turn);
     this.joy = lerp(this.joy, m.phase === 'goal' ? 1 : Math.abs(b.x) > P.length * 0.3 && m.phase === 'play' ? 0.3 : 0.12, Math.min(1, dt * 0.8));
     const hit = m.net && m.tick - m.net.t < 200 ? { ...m.net, age: (m.tick - m.net.t) / 60 } : null;
-    this.blast.update(dt); this.sign?.update(dt, this.cam); this.stadium.update(dt, this.joy, hit, this.blast);
+    this.blast.update(dt); this.sign?.update(dt, this.cam); this.stadium.update(dt, this.joy, hit, this.blast); if (m.score) this.stadium.score(m.score, m.period && !m.practice ? `${clockMinute(m)}'` : '');
     this.arcade?.update(dt, m, this.ball.position, this.r.domElement.height, this.cam.fov);
-    this.r.render(this.scene, this.cam);
+    this.r.render(this.scene, this.cam); this.tape?.record(dt);
   }
 
   moveCamera(dt, bx, by, bz, jump) {
     const m = this.m, P = m.pitch, b = m.ball;
     if (m.phase !== 'goal') this.star(-1);
     let tx = bx + clamp(b.vx * 0.22, -3.5, 3.5), tz = bz * 0.62, near = 1, low = 0;
+    if (m.practice) tx += 5 * clamp(bx / 12, 0, 1); // alone on the pitch: leave room to see the goal
     if (m.phase === 'goal') {
       const h = m.scorers[m.scorers.length - 1], s = m.players[h.by], go = this.sign ? SIGN : 1.5;
       // Stay on the goal while it blows up, then go to the scorer.
