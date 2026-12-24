@@ -24,6 +24,7 @@ export class Hud {
       else if (e.type === 'fire') setTimeout(() => this.yell('ON FIRE!', `${this.teams[e.team].name}: three in a row`, 'fire'), 2100);
       else if (e.type === 'offside') this.yell('Offside', who); else if (e.type === 'foul') this.yell('Foul', who);
       else if (e.type === 'card') this.yell(e.colour === 'red' ? (e.second ? 'Second yellow: sent off' : 'Red card') : 'Yellow card', who, e.colour); else if (e.type === 'penalty') setTimeout(() => this.yell('Penalty!', this.teams[e.team].name), 1300);
+      else if (e.type === 'nogoal') this.yell('No goal', 'Someone else has to touch it first');
       else if (e.type === 'sub') this.yell('Substitution', `${who} comes on`);
       if (e.type === 'goal') {
         const p = this.infoOf(e.p), as = e.assist >= 0 ? this.infoOf(e.assist) : null;
