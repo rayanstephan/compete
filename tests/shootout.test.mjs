@@ -13,7 +13,7 @@ test('best of five stops as soon as it is decided, then goes to sudden death', (
   assert.equal(chanceNow(state('xx', 'oo')), null);
   assert.equal(chanceNow(state('xxxo', 'xxxx', 0)), 'must'); assert.equal(chanceNow(state('xxxxo', 'xxxx', 1)), 'win');
 });
-for (const kind of ['pens', 'free']) for (const difficulty of ['easy', 'medium', 'hard']) test(`${kind} on ${difficulty} play to a winner, one kick each in turn`, () => {
+for (const kind of ['pens', 'free']) for (const difficulty of ['easy', 'medium', 'hard', 'extreme']) test(`${kind} on ${difficulty} play to a winner, one kick each in turn`, () => {
   for (let seed = 1; seed < 9; seed++) {
     const s = make({ kind, difficulty, seed, humans: [] }); let n = 0;
     while (s.phase !== 'full') { stepShootout(s); assert.ok(++n < 60 * 600, 'never ended'); for (const p of s.players) assert.ok(Number.isFinite(p.x + p.z + p.vx + p.vz + p.face)); assert.ok(Number.isFinite(s.ball.x + s.ball.y + s.ball.z)); }

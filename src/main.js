@@ -1,7 +1,7 @@
 // Starts everything and runs the clock. The parts stay separate:
 //   sim/ rules and physics   render/ drawing   ui/ screens   input/ controls   audio/ sound and commentary   data/ teams
 import * as T from '../vendor/three.js';
-import { createMatch, subsLeft, DT } from './sim/index.js';
+import { createMatch, subsLeft, DT, powerOf } from './sim/index.js';
 import { findTeam, pickKits, pickLineup } from './data/teams.js';
 import { loadStar, saveStar, starPlayer } from './data/peter.js';
 import { MatchView } from './render/view.js';
@@ -23,6 +23,7 @@ import { SoloGame } from './net/games.js';
 import { withFriends } from './net/play.js';
 import * as shootoutScreens from './ui/shootout.js';
 import { withShootout } from './shootout.js';
+import { withPractice } from './practice.js';
 
 const $ = (id) => document.getElementById(id);
 const screens = { ...menus, ...pick, ...onlineScreens, camera: cameraScreen.camera, ...replayScreen, ...shootoutScreens };
@@ -89,8 +90,8 @@ class App {
   pause() { if (this.mode !== 'match' || this.match.phase === 'full') return; if (this.game.online) { this.input.setActive(false); return this.go('pause'); } this.mode = 'paused'; this.input.setActive(false); this.sound.quiet(); this.talk.stop(); this.go('pause'); }
   resume() { this.mode = 'match'; $('menu').className = ''; this.input.setActive(true); this.prev = performance.now(); }
   endMatch() { this.mode = 'result'; this.tags.clear(); this.matchOver?.(); this.input.setActive(false); this.hud.hide(); this.go('result'); }
-  quit() { this.leave(); if (this.friends) this.leaveRoom(); else this.go(this.match?.shootout ? 'shootout' : 'setup'); }
-  leave() { if (this.match?.shootout && this.mode !== 'menu') this.endShootout(); this.mode = 'menu'; this.tags.clear(); this.view?.dispose(); this.view = null; this.hud.hide(); this.input.setActive(false); this.sound.quiet(); this.talk.end(); }
+  quit() { this.leave(); if (this.friends) this.leaveRoom(); else this.go(this.match?.shootout ? 'shootout' : this.match?.practice ? 'home' : 'setup'); }
+  leave() { if (this.match?.shootout && this.mode !== 'menu') this.endShootout(); if (this.match?.practice && this.mode !== 'menu') this.endPractice(); this.mode = 'menu'; this.tags.clear(); this.view?.dispose(); this.view = null; this.hud.hide(); this.input.setActive(false); this.sound.quiet(); this.talk.end(); }
 
   // Upright screens: tell the title page where the gap between the logo and the buttons is.
   frameHome() { const l = $('menu').querySelector('.homebox > .logo'), n = l?.nextElementSibling; if (n && innerHeight > innerWidth) this.room.band = [l.getBoundingClientRect().bottom / innerHeight, n.getBoundingClientRect().top / innerHeight]; }
@@ -105,7 +106,7 @@ class App {
 
   // --- every frame
   tick(dt) { // advance the match by dt seconds and draw it
-    if (this.match.shootout) return this.tickShootout(dt);
+    if (this.match.shootout) return this.tickShootout(dt); if (this.match.practice) return this.tickPractice(dt);
     const m = this.match, evs = [];
     if (this.mode === 'match') {
       const slow = m.arcade && !this.game.online; if (slow) dt *= this.pace(dt);
@@ -114,7 +115,7 @@ class App {
         this.acc -= DT; this.view.beforeStep(); const ev = this.game.step(this.hud.press(m, this.input.read()));
         if (ev.length) { evs.push(...ev); this.onSubs(ev); if (slow) this.onBig(ev); this.view.onEvents(ev); }
       }
-      const b = m.ball, own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === this.game.team, m.arcade, !!(m.phase === 'set' && m.restart?.aim));
+      const c0 = m.controllers[0], b = m.ball; this.input.power(c0?.charge >= 0 && !(m.phase === 'set' && m.restart?.aim) ? c0.key : null, c0 ? powerOf(m, c0) : 0); const own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === this.game.team, m.arcade, !!(m.phase === 'set' && m.restart?.aim));
       this.sound.onEvents(evs, m); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt, m); this.hud.update(m, dt, this.input.usedTouch); this.sound.level(this.view.joy);
       if (m.phase === 'full' && m.phaseT > 3) this.endMatch();
     }
@@ -138,6 +139,6 @@ class App {
   }
 }
 
-withFriends(App.prototype); withShootout(App.prototype);
+withFriends(App.prototype); withShootout(App.prototype); withPractice(App.prototype);
 const app = new App(); globalThis.compete = app;
 app.init().catch((e) => { console.error(e); const l = $('loading'); if (l) l.textContent = 'ComPete could not start. Check the internet connection, then reload the page.'; });

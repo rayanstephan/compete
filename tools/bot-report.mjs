@@ -1,5 +1,5 @@
 // A simple stand-in for a child at the controls plays the computer at each level, to check that Easy is
-// winnable and Hard is hard.   node tools/bot-report.mjs easy|medium|hard [matches] [format] [tweak]
+// winnable and Hard is hard.   node tools/bot-report.mjs easy|medium|hard|extreme [matches] [format] [tweak]
 import { createMatch, step, emptyInput, dirOf, DIFFICULTY } from '../src/sim/index.js';
 const [difficulty = 'easy', n = 12, format = 5, tweak = '{}'] = process.argv.slice(2);
 Object.assign(DIFFICULTY[difficulty], JSON.parse(tweak)); // try out numbers, e.g. '{"press":1}'

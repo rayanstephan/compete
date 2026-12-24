@@ -38,7 +38,7 @@ export const DRIBBLE = {
   lost: 2.7,           // further away than this and nobody has it
 };
 
-// back: how far opponents stay from a free kick, corner or kick-in, as in the real rules for that size of match.
+// back: how far opponents stay from a free kick or corner, as in the real rules for that size of match.
 export const FORMATS = {
   // Arcade: three a side plus keepers inside walls. The ball never goes out.
   4: { n: 4, length: 45, width: 28, goalW: 4.6, goalH: 2.3, boxDepth: 7.5, boxHalf: 6.5, spot: 7, circle: 3.5, back: 3.5, offside: false, arcade: true, corner: 4, roof: 7.5 },
@@ -71,26 +71,38 @@ export const ARCADE = {
 //  reach:   goalkeeper dive speed multiplier  shoot:   willingness to shoot
 //  press:   how many players hunt the ball    lead:    how well runs and passes are anticipated
 //  bite:    chance a skill move fools them    smash:   arcade big tackles per second when close
+//  foul:    how often a mistimed tackle is a foul, as a share of the chances in REF
 export const DIFFICULTY = {
-  easy:   { think: 0.4, err: 1.35, speed: 0.93, tackle: 1.4, win: -0.04, keeper: 0.28, reach: 1, shoot: 1, press: 1, lead: 0.5, bite: 0.85, smash: 0.25 },
-  medium: { think: 0.18, err: 0.9, speed: 1.05, tackle: 2.8, win: 0.16, keeper: 0.23, reach: 1.13, shoot: 1.1, press: 1, lead: 0.85, bite: 0.55, smash: 0.7 },
-  hard:   { think: 0.08, err: 0.5, speed: 1.12, tackle: 4.4, win: 0.3, keeper: 0.16, reach: 1.32, shoot: 1.2, press: 2, lead: 1, bite: 0.25, smash: 1.3 },
+  easy:   { think: 0.4, err: 1.35, speed: 0.93, tackle: 1.4, win: -0.04, keeper: 0.28, reach: 1, shoot: 1, press: 1, lead: 0.5, bite: 0.85, smash: 0.25, foul: 0.3 },
+  medium: { think: 0.18, err: 0.9, speed: 1.05, tackle: 2.8, win: 0.16, keeper: 0.23, reach: 1.13, shoot: 1.1, press: 1, lead: 0.85, bite: 0.55, smash: 0.7, foul: 0.65 },
+  hard:   { think: 0.08, err: 0.5, speed: 1.12, tackle: 4.4, win: 0.3, keeper: 0.16, reach: 1.32, shoot: 1.2, press: 2, lead: 1, bite: 0.25, smash: 1.3, foul: 0.65 },
+  extreme: { think: 0.05, err: 0.28, speed: 1.26, tackle: 8, win: 0.5, keeper: 0.12, reach: 1.5, shoot: 1.7, press: 2, lead: 1, bite: 0.12, smash: 1.7, foul: 0.65 },
 };
+// The names on the buttons, easiest first.
+export const LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard', extreme: 'Extreme' };
 // Computer teammates of a human always play at this level.
-export const TEAMMATE = { ...DIFFICULTY.medium, speed: 1, err: 0.9, tackle: 0.8, keeper: 0.25, reach: 1.06, smash: 0.35 };
+export const TEAMMATE = { ...DIFFICULTY.medium, speed: 1, err: 0.9, tackle: 0.8, keeper: 0.25, reach: 1.06, smash: 0.35, foul: 0.6 };
 // Help for the person playing. aim: how far a pass may bend towards a teammate, in radians.
 // shot: error multiplier. touch: first touch error. loose: how far the ball runs on when dribbling.
 export const HELP = {
   easy: { aim: 0.6, shot: 0.8, touch: 0.45, loose: 0.75 },
   medium: { aim: 0.35, shot: 1.4, touch: 0.7, loose: 0.9 },
   hard: { aim: 0.16, shot: 2.1, touch: 1, loose: 1 },
+  extreme: { aim: 0.16, shot: 2.1, touch: 1, loose: 1 }, // the computer is tougher, your own player is not worse
 };
 
 // Realistic mode: how the referee sees things. Chances of a foul when a tackle misses the ball.
 // box: how much more careful defenders are in their own box. eleven: more at 11 a side, where there are fewer tackles. wait, card: seconds from the whistle to the next kick.
 export const REF = { stand: 0.42, slide: 0.7, behind: 1.5, box: 0.4, eleven: 1.5, wait: 2.6, card: 3.4, yellowSlide: 0.45, yellowStand: 0.14, yellowBehind: 0.75, redBehind: 0.08 };
 
+// Holding a button makes what it does stronger. A tap is the normal pass, shot or tackle; strength grows from there to 1.
+//  tap: seconds that still count as a tap    full: seconds to full strength    shot: strength of a tapped shot
+//  near, far: metres a pass looks for a teammate, from just past a tap to full    pace: most extra ball speed, m/s
+//  ahead: extra run for a through ball    clear: a clearance, as shares of the pitch    skill, lunge: extra speed of a move or a tackle
+//  foul: extra risk of a foul    throwNear, throwFar: metres a throw-in can go
+export const HOLD = { tap: 0.16, full: 0.8, shot: 0.3, near: 10, far: 40, pace: 7, ahead: 0.9, clear: [0.38, 0.6], skill: 0.35, lunge: 0.35, foul: 0.5, throwNear: 13, throwFar: 26 };
+
 // Free kicks at goal and penalties, when a person lines them up.
 //  back: length of the run-up    time: seconds before it is taken for you    aim: how fast the target moves, 1/s
 //  charge: seconds to full strength    curl: most sidespin, rad/s    err: how far it may miss, in metres at 20 m, by difficulty
-export const SETKICK = { back: 2.3, time: 15, aim: 1.25, charge: 1.4, curl: 60, slow: 17, fast: 30, err: { easy: 0.35, medium: 0.7, hard: 1.1 } };
+export const SETKICK = { back: 2.3, time: 15, aim: 1.25, charge: 1.4, curl: 60, slow: 17, fast: 30, err: { easy: 0.35, medium: 0.7, hard: 1.1, extreme: 1.1 } };

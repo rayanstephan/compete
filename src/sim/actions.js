@@ -1,4 +1,4 @@
-import { ARCADE, DT, HELP, REF } from './constants.js';
+import { ARCADE, DT, HELP, HOLD, REF } from './constants.js';
 import { clamp, dist, hyp, rnd, segDist, wrap } from './util.js';
 import { flyBall, solveKick } from './ball.js';
 import { dirOf, doClear, doPass, doShot, release } from './kicks.js';
@@ -16,49 +16,52 @@ export function orderKick(m, p, o) {
   if (m.phase === 'set' && aimed(m.restart) && !m.restart.ran) { m.restart.go ??= o; return; } // run up first
   const hands = m.ball.held;
   const hit = o.first ? 0.04 : { shot: 0.13, pass: 0.07, clear: 0.12 }[o.type];
-  p.act = { type: hands ? 'throw' : o.type, t: 0, dur: hit + (o.type === 'shot' ? 0.42 : 0.26), hit: hands ? 0.18 : hit, order: o, power: o.power ?? 0.4, late: 0 };
+  const thrown = hands && m.phase === 'set'; // a throw-in: back behind the head first
+  p.act = { type: hands ? 'throw' : o.type, in: thrown, t: 0, dur: thrown ? 0.62 : hit + (o.type === 'shot' ? 0.42 : 0.26), hit: thrown ? 0.3 : hands ? 0.18 : hit, order: o, power: o.power ?? 0.4, late: 0 };
 }
 
-export function startTackle(m, p, slide) {
+// power 0..1: how long the button was held. A longer hold lunges faster and further, and is easier to get wrong.
+export function startTackle(m, p, slide, power = 0) {
   if (p.act || p.tackleCd > 0) return;
-  if (m.arcade && slide) return startSmash(m, p);
+  if (m.arcade && slide) return startSmash(m, p, power);
   const b = m.ball, dx = b.x + b.vx * 0.12 - p.x, dz = b.z + b.vz * 0.12 - p.z, L = hyp(dx, dz) || 1;
   // Lunge at the ball if it is near, otherwise go the way we are facing.
-  const near = L < (slide ? 5 : 3);
+  const near = L < (slide ? 5 : 3) + power * 1.5;
   const ux = near ? dx / L : Math.sin(p.face), uz = near ? dz / L : Math.cos(p.face);
-  const v = slide ? Math.max(8.2, hyp(p.vx, p.vz) + 1) : Math.max(5.4, hyp(p.vx, p.vz) * 0.9);
+  const v = slide ? Math.max(8.2, hyp(p.vx, p.vz) + 1) * (1 + power * HOLD.lunge) : Math.max(5.4, hyp(p.vx, p.vz) * 0.9) * (1 + power * HOLD.lunge);
   p.vx = ux * v; p.vz = uz * v; p.face = Math.atan2(ux, uz);
-  p.act = { type: slide ? 'slide' : 'tackle', t: 0, dur: slide ? 1.0 : 0.42, lock: true, tried: false };
+  p.act = { type: slide ? 'slide' : 'tackle', t: 0, dur: slide ? 1.0 : 0.42, lock: true, tried: false, power };
   p.tackleCd = slide ? 1.5 : 0.75;
 }
 
 // Arcade: a shoulder charge that sends anyone in the way flying.
-function startSmash(m, p) {
-  let best = null, bd = 5;
+function startSmash(m, p, power) {
+  let best = null, bd = 5 + power * 2; const v = ARCADE.smashSpeed * (1 + power * HOLD.lunge);
   for (const q of m.players) {
     if (q.team === p.team || q.gk || q.act?.type === 'flung' || q.safe > 0) continue;
     const g = dist(p, q) - (m.ball.owner === q.i ? 1.5 : 0) + (Math.cos(wrap(Math.atan2(q.x - p.x, q.z - p.z) - p.face)) < 0 ? 1.5 : 0);
     if (g < bd) { bd = g; best = q; }
   }
   const a = best ? Math.atan2(best.x + best.vx * 0.14 - p.x, best.z + best.vz * 0.14 - p.z) : p.face;
-  p.vx = Math.sin(a) * ARCADE.smashSpeed; p.vz = Math.cos(a) * ARCADE.smashSpeed; p.face = a;
+  p.vx = Math.sin(a) * v; p.vz = Math.cos(a) * v; p.face = a;
   p.act = { type: 'smash', t: 0, dur: 0.48, lock: true, tried: false };
   p.tackleCd = 1.3; p.stamina = Math.max(0, p.stamina - (p.hot ? 0 : 0.18));
 }
 
 // Skill moves. The stick picks one: forward step-over, sideways cut (elastico at a sprint), back roulette.
+// from, pace: how they were running when it was asked for, as they have already begun to turn and slow down when the button is let go.
 // 'rainbow' flicks the ball over the defender, 'fake' is a dummy shot.
-export function startSkill(m, p, { x, z, kind = null }) {
+export function startSkill(m, p, { x, z, kind = null, power = 0, from = p.face, pace = 0 }) {
   const chain = kind === 'rainbow' && p.act?.type === 'skill' && p.act.kind !== 'rainbow' && p.act.t < 0.34;
   if ((p.act && !chain) || (p.skillCd > 0 && !chain) || m.ball.owner !== p.i || m.ball.held || m.phase !== 'play') return;
   const L = hyp(x, z), sp = hyp(p.vx, p.vz);
   let a = L > 0.3 ? Math.atan2(x, z) : p.face;
-  const rel = wrap(a - p.face), agile = 0.85 + p.r.dri / 500, fast = m.arcade ? 1.35 : 1;
-  kind ??= Math.abs(rel) < 0.7 ? 'stepover' : Math.abs(rel) < 2.1 ? (sp > 6 * fast ? 'elastico' : 'cut') : 'roulette';
+  const rel = wrap(a - from), agile = 0.85 + p.r.dri / 500, fast = m.arcade ? 1.35 : 1;
+  kind ??= Math.abs(rel) < 0.7 ? 'stepover' : Math.abs(rel) < 2.1 ? (Math.max(sp, pace) > 6 * fast ? 'elastico' : 'cut') : 'roulette';
   if (kind === 'fake') a = L > 0.3 && Math.abs(rel) > 0.4 ? a : p.face + (rnd(m) < 0.5 ? 1 : -1) * 1.1;
-  if (kind === 'elastico') a = p.face + Math.sign(rel) * 0.95;
+  if (kind === 'elastico') a = from + Math.sign(rel) * 0.95;
   const v = { stepover: Math.max(sp + 1.6, 6.6 * fast), cut: Math.max(sp * 0.9, 5.8 * fast), elastico: Math.max(sp, 6.8), roulette: 4.8 * fast, fake: 5.4 * fast, rainbow: Math.max(sp, 5.5) }[kind];
-  p.act = { type: 'skill', kind, t: 0, dur: { roulette: 0.5, rainbow: 0.5 }[kind] ?? 0.36, a, v: v * agile, from: p.face, side: Math.sign(wrap(a - p.face)) || (rnd(m) < 0.5 ? 1 : -1) };
+  p.act = { type: 'skill', kind, t: 0, dur: { roulette: 0.5, rainbow: 0.5 }[kind] ?? 0.36, a, v: v * agile * (1 + power * HOLD.skill), from: p.face, side: Math.sign(wrap(a - from)) || (rnd(m) < 0.5 ? 1 : -1) };
   p.guard = { roulette: 0.65, fake: 0.45, rainbow: 0.3 }[kind] ?? 0.5;
   p.skillCd = 1.1;
   if (!p.arcade) p.stamina = Math.max(0, p.stamina - 0.05);
@@ -114,13 +117,13 @@ export function runAction(m, p) {
 function kick(m, p, o) {
   const r = m.phase === 'set' ? m.restart : null, setPiece = r?.type ?? null;
   if (m.phase === 'set') { m.phase = 'play'; m.restart = null; }
-  if (setPiece === 'throw' || setPiece === 'kickin') m.ball.z = Math.sign(m.ball.z) * Math.min(Math.abs(m.ball.z), m.pitch.width / 2 - 0.05); // in play as soon as it is taken
-  m.freeKick = ['throw', 'corner', 'goalkick', 'kickin'].includes(setPiece); // no offside from these
-  if (r) { m.once = p.i; m.indirect = setPiece === 'throw' || setPiece === 'kickin' || (setPiece === 'freekick' && !r.direct); }
+  if (setPiece === 'throw') m.ball.z = Math.sign(m.ball.z) * Math.min(Math.abs(m.ball.z), m.pitch.width / 2 - 0.05); // in play as soon as it is taken
+  m.freeKick = ['throw', 'corner', 'goalkick'].includes(setPiece); // no offside from these
+  if (r) { m.once = p.i; m.indirect = setPiece === 'throw' || (setPiece === 'freekick' && !r.direct); }
   m.restartWall = r?.shot ? r.wall : 0; m.wallMen = r?.shot ? r.men : null;
   if (o.type === 'shot' && m.wallMen) for (const i of m.wallMen) m.players[i].stun = 0.5; // the wall holds until the ball is past
   if (o.type === 'shot') doShot(m, p, { ...o, setPiece });
-  else if (o.type === 'clear') doClear(m, p);
+  else if (o.type === 'clear') doClear(m, p, o.power);
   else doPass(m, p, { ...o, setPiece });
   m.freeKick = false;
   if (setPiece === 'penalty' && o.type === 'shot') {
@@ -156,7 +159,7 @@ function contest(m, p, a) {
     if (rnd(m) > clamp(chance, 0.05, 0.95)) {
       p.tackleCd = 1.1;
       const P = m.pitch, box = p.x * dirOf(m, p.team) < P.boxDepth - P.length / 2 && Math.abs(p.z) < P.boxHalf;
-      const risk = m.arcade ? 0 : (slide ? REF.slide : REF.stand) * (box ? REF.box : 1) * (m.format > 7 ? REF.eleven : 1) * (behind ? REF.behind : 1) * (human ? 0.85 : 1);
+      const risk = m.arcade ? 0 : (1 + (a.power ?? 0) * HOLD.foul) * (slide ? REF.slide : REF.stand) * (box ? REF.box : 1) * (m.format > 7 ? REF.eleven : 1) * (behind ? REF.behind : 1) * (human ? 0.85 : lv.foul);
       if (rnd(m) < risk) foul(m, p, c, { slide, behind });
       return;
     }

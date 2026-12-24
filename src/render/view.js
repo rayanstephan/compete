@@ -153,6 +153,7 @@ export class MatchView {
     const m = this.m, P = m.pitch, b = m.ball;
     if (m.phase !== 'goal') this.star(-1);
     let tx = bx + clamp(b.vx * 0.22, -3.5, 3.5), tz = bz * 0.62, near = 1, low = 0;
+    if (m.practice) tx += 5 * clamp(bx / 12, 0, 1); // alone on the pitch: leave room to see the goal
     if (m.phase === 'goal') {
       const h = m.scorers[m.scorers.length - 1], s = m.players[h.by], go = this.sign ? SIGN : 1.5;
       // Stay on the goal while it blows up, then go to the scorer.

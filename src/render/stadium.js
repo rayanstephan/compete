@@ -207,7 +207,7 @@ export function makeStadium(P, home, away, quality) {
         #include <fog_fragment>
       }` });
   const crowd = new T.Mesh(geo, fans); crowd.frustumCulled = false; group.add(crowd);
-  return { group, crowd: n, seats, tiers, edge, back, roof: ry };
+  return { group, people: crowd, crowd: n, seats, tiers, edge, back, roof: ry };
   };
   const main = bowl(false); let fourth = null;
 
@@ -215,7 +215,8 @@ export function makeStadium(P, home, away, quality) {
     group, stats: { crowd: main.crowd }, seats: main.seats,
     // Where the stands are, for a camera that must stay out of them: front line, corner sizes, rows and roof.
     shape: { x: x0, far: H / 2 + 3, farR: 9, near: sideEnd + closeR, nearR: closeR, tiers: main.tiers, edge: main.edge, back: main.back, roof: main.roof },
-    fourthSide(on) { if (on && !fourth) { fourth = bowl(true); board(W - 1, 0, H / 2 - 0.4, Math.PI, 0.5, 0.95, 16, 0.85, fourth.group); } if (fourth) fourth.group.visible = on; },
+    empty() { main.people.visible = false; this.nobody = true; if (fourth) fourth.people.visible = false; }, // practice: nobody is watching
+    fourthSide(on) { if (on && !fourth) { fourth = bowl(true); board(W - 1, 0, H / 2 - 0.4, Math.PI, 0.5, 0.95, 16, 0.85, fourth.group); } if (fourth) { fourth.group.visible = on; if (this.nobody) fourth.people.visible = false; } },
     update(dt, joy, hit, blast) {
       if (blast) { const t = blast.time.value; u.wave.value.set(blast.at.x, blast.at.z, blast.ending ? u.wave.value.z * Math.exp(-dt * 2) : t < 6 ? Math.min(1, blast.power) : 0, t); u.glow.value.copy(blast.colour).multiplyScalar(blast.lit * 0.8); }
       u.time.value += dt; u.joy.value += (joy - u.joy.value) * Math.min(1, dt * 3);

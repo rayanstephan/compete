@@ -32,7 +32,7 @@ export class Tape {
   get start() { return this.frames[0]?.t ?? 0; }
   get end() { return this.frames.at(-1)?.t ?? 0; }
   get length() { return this.end - this.start; }
-  get goals() { return this.frames.filter((f) => f.events?.some((e) => e.type === 'goal')).map((f) => f.t); }
+  get goals() { return this.frames.filter((f) => f.events?.some((e) => e.type === 'goal' || e.type === 'scored')).map((f) => f.t); }
 
   note(ev) { for (const e of ev) this.events.push({ ...e }); }
 

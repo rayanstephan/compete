@@ -4,7 +4,7 @@ import * as T from '../../vendor/three.js';
 import { aimed, aimedKick, dirOf, flyBall, strengthOf } from '../sim/index.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const DOTS = 26, SHOWN = { easy: 1, medium: 0.6, hard: 0.25 }; // how much of the path each difficulty shows
+const DOTS = 26, SHOWN = { easy: 1, medium: 0.6, hard: 0.25, extreme: 0.25 }; // how much of the path each difficulty shows
 
 export class AimView {
   constructor(scene) {

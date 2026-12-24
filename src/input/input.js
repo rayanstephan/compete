@@ -56,6 +56,11 @@ export class Input {
     addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') this.setTouch(true); }, true);
     this.label(true);
   }
+  // A ring round the button being held fills up with its strength.
+  power(key, v) {
+    if (this.ringed && this.ringed !== key) this.btns[this.ringed].style.setProperty('--power', 0);
+    this.ringed = key; if (key) this.btns[key].style.setProperty('--power', v.toFixed(2));
+  }
   label(attack, arcade = false, lining = false) {
     if (this.attack === attack && this.arcade === arcade && this.lining === lining) return; this.attack = attack; this.arcade = arcade; this.lining = lining;
     const t = attack ? { pass: 'Pass', through: arcade ? 'Lob' : 'Through', shoot: 'Shoot', skill: lining ? 'Spin' : 'Skill' } : { pass: 'Switch', through: arcade ? 'Smash' : 'Slide', shoot: 'Tackle', skill: arcade ? 'Smash' : 'Slide' };
