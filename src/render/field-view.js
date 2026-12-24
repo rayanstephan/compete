@@ -25,5 +25,5 @@ export function fieldView({ P, d, b, me = null, aspect, own = 1, near = 1, low =
   const fov = lerp(aspect > 1.75 ? 36 : 41, 56, tall), drop = Math.atan2(high, to - from), depth = (u - from) * Math.cos(drop) + high * Math.sin(drop), half = depth * Math.tan((fov * Math.PI) / 360) * aspect * 0.72;
   if (!close && me) { const w = half * 0.8; across = clamp(across, me.z - w, me.z + w); }
   if (!close) across = clamp(across, z - half, z + half); // and the ball always is, on a narrow screen too
-  return { pos: [from * d, high, across], look: [to * d, low * 1.05, across - (close ? 0 : clamp(across * 0.08, -0.6, 0.6))], fov };
+  return { pos: [from * d, high, across], look: [to * d, low * 1.9, across - (close ? 0 : clamp(across * 0.08, -0.6, 0.6))], fov };
 }
