@@ -24,14 +24,10 @@ const extra = {
   toRoom() { this.leave(); this.screen = 'room'; if (this.friends?.room) this.onRoom(this.friends.room); else this.go('online'); },
 
   // --- the lobby
-  roomSettings() { const o = this.opts; return cleanSettings(this.friends?.room?.settings ?? { format: o.format, half: o.half, difficulty: o.difficulty, clubs: [this.teams[0].id, this.teams[1].id] }); },
+  roomSettings() { const o = this.opts; return cleanSettings(this.friends?.room?.settings ?? { format: this.format, half: o.half, difficulty: o.difficulty, clubs: [this.teams[0].id, this.teams[1].id] }); },
   setRoom({ club, ...o }) { const s = { ...this.roomSettings(), ...o }; if (club) s.clubs = s.clubs.map((c, i) => (i === club[0] ? club[1] : c)); this.friends.room.settings = s; this.friends.say({ t: 'settings', settings: s }); },
   setNick(n) { document.activeElement?.blur(); this.friends.say({ t: 'nick', nick: n }); },
   tellStar() { this.friends.say({ t: 'me', me: packStar(this.star, this.opts.star) }); },
-  async shareRoom(button) {
-    const url = link(this.friends.room.code), text = `Play ComPete with me. The room code is ${this.friends.room.code}.`;
-    try { if (navigator.share) return await navigator.share({ title: 'ComPete', text, url }); await navigator.clipboard.writeText(url); button.textContent = 'Link copied'; } catch (e) { if (e.name !== 'AbortError') button.textContent = 'Read out the code'; }
-  },
   startRoom() { const f = this.friends, s = this.roomSettings(); f.say({ t: 'start', go: makeGo(s, f.room.people.filter((p) => p.on)) }); },
 
   // --- news from the server

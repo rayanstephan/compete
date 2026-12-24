@@ -1,5 +1,6 @@
 // Menu screens (choosing teams and players is in pick.js). Each function fills the #menu element; `app` (main.js) holds the choices and moves between them.
 import { h, wipe } from './dom.js';
+import { share, shareIcon } from './share.js';
 import { badge } from './badge.js';
 import { commons, face, photoList, photoTeams } from './faces.js';
 import { loadIndex, loadLeague, SKINS } from '../data/teams.js';
@@ -27,7 +28,7 @@ export function home(app, el) {
     h('button.mid', { onclick: () => app.startPractice() }, 'Practice'),
     app.canPlayOnline() && h('button.mid', { onclick: () => app.go('online') }, 'Play with friends'),
     h('button.mid', { onclick: () => app.go('star') }, 'My player'),
-    h('div.row', h('button.small', { onclick: () => app.go('help') }, 'Controls'), h('button.small', { onclick: () => app.toggleSound() }, app.sound.on ? 'Sound on' : 'Sound off'), musicButton(app), h('button.small', { onclick: () => app.go('credits') }, 'Credits'))));
+    h('div.row', h('button.small', { onclick: () => app.go('help') }, 'Controls'), h('button.small', { onclick: () => app.toggleSound() }, app.sound.on ? 'Sound on' : 'Sound off'), musicButton(app), h('button.small', { onclick: () => app.go('credits') }, 'Credits'))), h('button.sharegame', { onclick: (e) => share(e.currentTarget), 'aria-label': 'Share the game with friends' }, shareIcon(), h('span', 'Share')));
 }
 
 export function star(app, el) {
@@ -88,7 +89,7 @@ function photoCredits(a) {
 
 export function pause(app, el) {
   const live = app.game?.online;
-  wipe(el, h('div.panel.slim', h('h2', app.game?.online ? 'Match menu' : 'Paused'), h('button.big', { onclick: () => app.resume() }, 'Carry on'), !live && app.view?.tape?.length > 1 && h('button.mid', { onclick: () => app.go('replay') }, 'Replay'), !live && h('button.mid', { onclick: () => app.go('camera') }, 'Free camera'), app.canSub && h('button.mid', { onclick: () => app.go('subs') }, 'Substitutions'), h('button.mid', { onclick: () => app.go('help', 'pause') }, 'Controls'), h('button.mid', { onclick: () => { app.toggleSound(); app.go('pause'); } }, app.sound.on ? 'Sound on' : 'Sound off'), h('button.mid', { onclick: () => app.quit() }, live ? 'Leave the room' : app.match?.practice ? 'Leave practice' : 'Leave match'), live && h('p.note', 'The match keeps going while this is open.')));
+  wipe(el, h('div.panel.slim', h('h2', app.game?.online ? 'Match menu' : 'Paused'), h('button.big', { onclick: () => app.resume() }, 'Carry on'), live && app.friends?.room && h('button.mid', { onclick: (e) => share(e.currentTarget, app.friends.room.code) }, 'Invite a friend'), !live && app.view?.tape?.length > 1 && h('button.mid', { onclick: () => app.go('replay') }, 'Replay'), !live && h('button.mid', { onclick: () => app.go('camera') }, 'Free camera'), app.canSub && h('button.mid', { onclick: () => app.go('subs') }, 'Substitutions'), h('button.mid', { onclick: () => app.go('help', 'pause') }, 'Controls'), h('button.mid', { onclick: () => { app.toggleSound(); app.go('pause'); } }, app.sound.on ? 'Sound on' : 'Sound off'), h('button.mid', { onclick: () => app.quit() }, live ? 'Leave the room' : app.match?.practice ? 'Leave practice' : 'Leave match'), live && h('p.note', 'The match keeps going while this is open.')));
 }
 
 export function subs(app, el) {
