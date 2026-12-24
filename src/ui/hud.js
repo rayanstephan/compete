@@ -13,7 +13,7 @@ export class Hud {
     this.teams = teams; this.last = {}; this.capT = 0; this.el.classList.add('show');
   }
   hide() { this.el.classList.remove('show'); }
-  caption({ text }) { this.cap.textContent = text; this.cap.classList.add('on'); this.capT = 2.6; }
+  caption({ text, time = 2.4 }) { this.cap.textContent = text; this.cap.classList.add('on'); this.capT = time + 0.2; }
   put(k, v, f) { if (this.last[k] !== v) { this.last[k] = v; f(v); } }
   // Big words in the middle for a moment. kind picks the colour.
   yell(text, small, kind = '') { this.shout.className = 'shout'; void this.shout.offsetWidth; wipe(this.shout, h('b', text), small && h('small', small)); this.shout.className = 'shout on ' + kind; clearTimeout(this.st); this.st = setTimeout(() => { this.shout.className = 'shout'; }, kind === 'fire' ? 2300 : 1500); }
