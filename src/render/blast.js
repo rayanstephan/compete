@@ -161,7 +161,7 @@ export class Blast {
     if (this.flags) { const u = this.flags.material.uniforms; u.a.value.set(flags[0]); u.b.value.set(flags.find((c) => new T.Color(c).getHex() !== u.a.value.getHex()) ?? '#ffffff'); }
 
     C.start(); // a ball of fire, then a wall of it rolling out of the goal
-    const puffs = Math.round(C.n * this.thin); for (let i = 0; i < puffs; i++) { const core = i < puffs * 0.4, a = rand(0, 6.28), s = core ? rand(0.5, 5) : rand(4, 13), up = core ? rand(1, 9) : rand(0.5, 6); C.add(X - side * 0.2, y + rand(-0.3, 0.6), z + rand(-0.8, 0.8), (Math.cos(a) * 0.6 - side * 0.55) * s * k, up * k, Math.sin(a) * s * k, Math.random() < 0.75 ? cs[0] : cs[1], rand(1.7, core ? 3.8 : 2.9) * k, rand(0.7, 1.7), core ? rand(0, 0.05) : rand(0.02, 0.16)); }
+    const puffs = Math.round(C.n * this.thin); for (let i = 0; i < puffs; i++) { const core = i < puffs * 0.4, a = rand(0, 6.28), s = core ? rand(0.5, 5) : rand(4, 13), up = core ? rand(1, 9) : rand(0.5, 6); C.add(X - side * 0.2, y + rand(-0.3, 0.6), z + rand(-0.8, 0.8), (Math.cos(a) * 0.6 - side * 0.55) * s * k, up * k, Math.sin(a) * s * k, core || Math.random() < 0.8 ? cs[0] : cs[1], rand(1.7, core ? 3.8 : 2.9) * k, rand(0.7, 1.7), core ? rand(0, 0.05) : rand(0.02, 0.16)); }
     C.done();
 
     S.start();
