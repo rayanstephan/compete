@@ -111,22 +111,26 @@ export function tryStop(m, p, prev) {
   const friendly = b.lastTeam === p.team && !b.shot;
   if (friendly && b.last >= 0 && (b.foot || y < 0.5)) return false; // a back pass is played with the feet
   const hold = speed < (m.arcade ? 18 : 13) || b.hot !== 2 && (rnd(m) < clamp(1.35 - speed / 26 + (p.r.gk - 75) / 120 - gap - (dive ? 0.25 : 0), 0, 0.9) );
-  const wasShot = b.shot;
   if (b.hot === 2 && !dive) { p.act = { type: 'flung', t: 0, dur: 1.1, lock: true, a: Math.atan2(b.vx, b.vz), spin: 1 }; p.vx = b.vx * 0.12; p.vz = b.vz * 0.12; }
+  saved(m, p, hold, dive ? dive.dir : Math.sign(b.z - p.z) || (rnd(m) < 0.5 ? 1 : -1), speed);
+  if (hold && dive) dive.caught = true;
+  return true;
+}
+
+// The ball is stopped: held, or pushed wide towards `out` (+1 or -1 along z).
+export function saved(m, p, hold, out, speed) {
+  const b = m.ball, d = dirOf(m, p.team), wasShot = b.shot;
   if (wasShot) { m.stats[1 - p.team].onTarget++; m.stats[p.team].saves++; }
   if (hold) {
     m.flag = null; b.hot = 0;
     b.owner = p.i; b.held = true; b.target = -1; b.shot = null; b.last = p.i; b.lastTeam = p.team;
     p.holdT = 0;
     m.events.push({ type: 'save', p: p.i, held: true, shot: !!wasShot, power: speed });
-    if (dive) dive.caught = true;
   } else {
     // Push it wide, away from goal.
-    const out = dive ? dive.dir : Math.sign(b.z - p.z) || (rnd(m) < 0.5 ? 1 : -1);
     const flag = m.flag; // a save does not put an offside player onside
     release(m, p, { vx: d * (2 + rnd(m) * 4), vy: 1.5 + rnd(m) * 2.5, vz: out * (4 + rnd(m) * 5) }, { sx: 0, sy: 0, sz: 0 });
     b.blockT = 0.5; m.flag = flag;
     m.events.push({ type: 'save', p: p.i, held: false, shot: !!wasShot, power: speed });
   }
-  return true;
 }

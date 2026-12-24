@@ -4,13 +4,15 @@ import { ARCADE, BALL_R, DRIBBLE, DT, FORMATS, HELP, HOLD, SETKICK } from './con
 import { clamp, dist, hyp, lerp, rnd } from './util.js';
 import { flyBall, hitWalls, newBall } from './ball.js';
 import { integrate, movePlayer, newPlayer, separate, turnTo } from './players.js';
-import { dirOf, laneClear, pickReceiver } from './kicks.js';
+import { aimAt, dirOf, laneClear, pickReceiver } from './kicks.js';
 import { FORMATIONS } from './formations.js';
 import { levelOf, readBall, runBrains, shapeSpot, steer } from './ai.js';
 import { runKeeper, tryStop } from './keeper.js';
 import { meetBall, orderKick, runAction, startTackle, takeBall } from './actions.js';
 import { aimed, clearKeeper, keepLegal, legalSpot, makeSubs, penaltySpot, placeFreeKick, sendOff, stopPlay } from './rules.js';
 import { attach } from './state.js';
+import { duelStop, keepGoal, openDuel, tickDuel } from './duel.js';
+import { LEVELS, kickerIdea } from './shootout.js';
 import { practiceOut } from './practice.js';
 import { autoSwitch, newController, readController } from './control.js';
 
@@ -33,7 +35,7 @@ export function createMatch(o) {
     score: [0, 0], scorers: [], lastShot: null, assist: -1,
     stats: [0, 1].map(() => ({ shots: 0, onTarget: 0, tackles: 0, saves: 0, possession: 0, fouls: 0, yellow: 0, red: 0 })),
     players: [], ball: newBall(), pred: [], predT: 0,
-    restart: null, kickTeam: 0, firstKick: 0, cut: 0, wait: 0.75,
+    restart: null, duel: null, kickTeam: 0, firstKick: 0, cut: 0, wait: 0.75,
     arcade: !!FORMATS[format]?.arcade, streak: [0, 0], fire: -1, fireLeft: 0,      // arcade: goals in a row, and who is on fire
     flag: null, freeKick: false, restartWall: 0,                                                   // offside: see rules.js
     bench: (o.benches ?? [[], []]).map((l) => l.map((p) => ({ ...p }))), subsUsed: [0, 0], subQueue: [],
@@ -83,11 +85,12 @@ function kickOff(m, team) {
 
 function setPiece(m, r) {
   m.phase = 'set'; m.phaseT = 0; m.restart = r; m.once = -1;
-  if (aimed(r)) r.aim = { side: -(Math.sign(r.z) || 1) * 0.6, up: 0.55, bend: 0, spin: 'straight' };
+  if (aimed(r)) r.aim = { side: -(Math.sign(r.z) || 1) * 0.6, up: 0.55, bend: 0, spin: 'straight', power: 0.5 };
   const b = m.ball, t = m.players[r.taker];
   Object.assign(b, newBall(), { x: r.x, z: r.z, owner: r.taker, last: r.taker, lastTeam: r.team });
   if (r.type === 'throw') { b.held = true; b.y = 2; }
   t.act = null; t.thinkT = 1; t.holdT = 0;
+  m.duel = null; if (aimed(r)) openDuel(m);
 }
 
 const other = (t) => 1 - t;
@@ -328,8 +331,10 @@ function autoRestart(m, lv) {
   const r = m.restart, t = m.players[r.taker];
   if (t.act || r.go || r.ran) return;
   if (aimed(r)) {
-    const s = rnd(m) < 0.5 ? -1 : 1;
-    return orderKick(m, t, { type: 'shot', power: r.shot ? 0.45 + rnd(m) * 0.3 : 0.5 + rnd(m) * 0.35, aimZ: s * (0.6 + rnd(m) * 0.38), err: lv.err });
+    // The shootout's kickers think it up, for a goal of this size.
+    const P = m.pitch, w = { seed: m.seed, difficulty: m.difficulty, kind: r.shot ? 'free' : 'pens', spot: { z: r.z } }, k = kickerIdea(w); m.seed = w.seed;
+    const aim = { ...aimAt(m, { z: (k.z * P.goalW) / 7.32, y: (k.y * P.goalH) / 2.44 }), bend: k.curl, spin: k.spin ?? 'straight' };
+    return orderKick(m, t, { type: 'shot', power: k.power, aim, err: LEVELS[m.difficulty].stray * 1.4, mess: !!k.mess });
   }
   if (r.type === 'corner') {
     const box = m.players.filter((q) => q.team === r.team && q !== t && !q.gk);
@@ -368,6 +373,7 @@ export function step(m, inputs = []) {
 
   const live = m.phase === 'play' || m.phase === 'set';
   m.controllers.forEach((c, i) => readController(m, c, inputs[i] ?? c.prev));
+  tickDuel(m);
 
   if (m.phase === 'set') {
     const r = m.restart, t = m.players[r.taker], human = m.steered[t.i];
@@ -394,6 +400,7 @@ export function step(m, inputs = []) {
     p.stun = Math.max(0, p.stun - DT); p.safe = Math.max(0, (p.safe ?? 0) - DT);
     if (m.phase === 'play' && !m.arcade) p.fit = Math.max(0, p.fit - (DT / (m.half * 2)) * (hyp(p.vx, p.vz) > 6 ? 1.1 : 0.28) * (1.35 - p.r.phy / 200));
     p.guard = Math.max(0, p.guard - DT); p.skillCd = Math.max(0, p.skillCd - DT); p.tackleCd = Math.max(0, p.tackleCd - DT);
+    if (m.duel?.k === p.i) { keepGoal(m, p); continue; }
     const ci = m.steered[p.i], inp = ci ? inputs[ci - 1] ?? m.controllers[ci - 1].prev : null;
     if (m.phase === 'set' && m.restart.taker === p.i) {
       const r = m.restart;
@@ -479,7 +486,7 @@ export function step(m, inputs = []) {
     if (wall > 2) { m.events.push({ type: 'wall', power: wall, x: b.x, y: b.y, z: b.z }); m.predT = 0; }
     if (m.phase === 'play') {
       if (b.shot) { b.shot.t += DT; m.lastShot = { by: b.shot.by, team: b.shot.team, tick: m.tick, over: b.over, dist: b.shot.dist }; if (b.shot.t > 3) b.shot = null; }
-      const stopped = m.players.some((p) => p.gk && !(p.act?.lock && p.act.type !== 'dive') && tryStop(m, p, prev));
+      const stopped = m.players.some((p) => p.gk && !(p.act?.lock && p.act.type !== 'dive' && m.duel?.k !== p.i) && (m.duel?.k === p.i ? duelStop : tryStop)(m, p, prev));
       if (!stopped) meetBall(m, prev, (p) => { const c = m.controllers[(m.steered[p.i] ?? 0) - 1]; return c?.buffer ?? null; });
     }
   }

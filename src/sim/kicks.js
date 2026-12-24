@@ -122,8 +122,8 @@ export function doPass(m, p, { to, through = false, lob = false, aim = null, ben
 
 // power 0..1, aimZ -1..1 across the goal (null picks the side away from the goalkeeper).
 // style: 'chip' floats it over the keeper, 'curl' bends it round them, null is a straight strike.
-export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over = false, style = null, setPiece = null, aim = null }) {
-  if (aim) return doAimed(m, p, aim, power);
+export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over = false, style = null, setPiece = null, aim = null, plan = null }) {
+  if (aim) return doAimed(m, p, { aim, power, plan });
   const b = m.ball, P = m.pitch, d = dirOf(m, p.team), arc = m.arcade, fire = arc && m.fire === p.team;
   const gx = d * P.length / 2, half = P.goalW / 2;
   const L = hyp(gx - b.x, b.z);
@@ -177,7 +177,7 @@ export function aimedKick(m, p, { side, up, bend, spin }, power, men, wall, off 
   // Over the wall unless it bends round it: slow it down until it clears their heads.
   let k = launch(b, to, o);
   for (let i = 0; i < 14 && men?.length && hitsWall(m, b, k.v, k.spin, men, wall); i++) { o.ease *= 1.07; k = launch(b, to, o); }
-  return luck === null ? k : launch(b, to, { ...o, luck });
+  return luck === null ? k : { ...launch(b, to, { ...o, luck }), calm: k }; // calm: without the wobble
 }
 
 function hitsWall(m, b, v, spin, men, wall) {
@@ -186,10 +186,19 @@ function hitsWall(m, b, v, spin, men, wall) {
   return g.y < 2 && men.some((i) => Math.abs((m.players[i].x - b.x) * (g.z - b.z) - (m.players[i].z - b.z) * (g.x - b.x)) / hyp(g.x - b.x, g.z - b.z) < 0.6);
 }
 
-function doAimed(m, p, aim, power) {
+// Where a point on the goal line, { z, y } in metres, is on the scales the match uses: side -1..1 post to post, up 0..1.
+export const aimAt = (m, { z, y }) => ({ side: z / (m.pitch.goalW / 2 - 0.35), up: (y - 0.3) / (m.pitch.goalH - 0.6) });
+
+// Everything about a lined-up kick is settled when the run-up starts, chance included, so a goalkeeper can be told what is coming.
+export function planAimed(m, p, { aim, power, err = SETKICK.err[m.difficulty], mess = false }) {
   const b = m.ball, far = hyp((dirOf(m, p.team) * m.pitch.length) / 2 - b.x, b.z) / 20, skill = 0.6 + clamp((100 - p.r.sho) / 40, 0.1, 1.4);
-  const kind = spinOf(aim.spin), miss = kind.wild * SETKICK.err[m.difficulty] * (0.4 + 0.6 * far) * skill * (1 + Math.max(0, power - 0.85) * 5) * (m.restartWall ? 1 : 1.5);
-  const { v, spin, L } = aimedKick(m, p, aim, power, m.wallMen, m.restartWall, { z: rndN(m) * miss, y: rndN(m) * miss * 0.6 }, kind.wobble ? rnd(m) : null);
+  const kind = spinOf(aim.spin), r = m.restart, miss = kind.wild * err * (0.4 + 0.6 * far) * skill * (1 + Math.max(0, power - 0.85) * 5) * (r?.shot ? 1 : 1.5);
+  return aimedKick(m, p, aim, power, r?.shot && !mess ? r.men : null, r?.wall, { z: rndN(m) * miss, y: rndN(m) * miss * 0.6 }, kind.wobble ? rnd(m) : null);
+}
+
+function doAimed(m, p, { aim, power, plan }) {
+  const b = m.ball;
+  const { v, spin, L } = plan, kind = spinOf(aim.spin);
   release(m, p, v, spin);
   b.shot = { by: p.i, team: p.team, t: 0, dist: L, rise: kind.rise };
   m.stats[p.team].shots++;

@@ -20,9 +20,9 @@ export class SoloGame {
 }
 
 // --- controls as three bytes a tick
-export const pack = (i) => [Math.round(Math.max(-1, Math.min(1, i.x)) * 100) + 100, Math.round(Math.max(-1, Math.min(1, i.z)) * 100) + 100, BUTTONS.reduce((n, k, b) => n | (i[k] ? 1 << b : 0), 0)];
-export const unpack = (a, at = 0) => { const o = emptyInput(); o.x = Math.max(-1, Math.min(1, (a[at] - 100) / 100)); o.z = Math.max(-1, Math.min(1, (a[at + 1] - 100) / 100)); BUTTONS.forEach((k, b) => { o[k] = !!(a[at + 2] & (1 << b)); }); return o; };
-const merge = (a, b) => { const o = { ...b }; for (const k of BUTTONS) o[k] = a[k] || b[k]; return o; };
+export const pack = (i) => [Math.round(Math.max(-1, Math.min(1, i.x)) * 100) + 100, Math.round(Math.max(-1, Math.min(1, i.z)) * 100) + 100, BUTTONS.reduce((n, k, b) => n | (i[k] ? 1 << b : 0), 0) | (i.set ?? 0) << 5];
+export const unpack = (a, at = 0) => { const o = emptyInput(); o.x = Math.max(-1, Math.min(1, (a[at] - 100) / 100)); o.z = Math.max(-1, Math.min(1, (a[at + 1] - 100) / 100)); BUTTONS.forEach((k, b) => { o[k] = !!(a[at + 2] & (1 << b)); }); o.set = (a[at + 2] >> 5) & 3; return o; };
+const merge = (a, b) => { if (a.set && !b.set) return a; const o = { ...b }; for (const k of BUTTONS) o[k] = a[k] || b[k]; return o; };
 const id = (n) => 'p' + n;
 const EMPTY = Array.from({ length: MAX_PEOPLE }, () => ({ team: -1, name: '', player: -1, charge: -1 }));
 // Screens treat the first controller as "you", and there is always room for everyone.
@@ -57,7 +57,7 @@ export class HostGame {
     if (!c.list.length) { if (++c.quiet > LET_GO) c.last = emptyInput(); if (c.quiet === GONE) { c.gone = true; this.reseat = true; } c.low = 0; return { ...c.last }; }
     c.low = Math.min(c.low, c.list.length - 1); let e = c.list.shift();
     const spare = ++c.t >= 60 ? c.low : 0; if (c.t >= 60) { c.t = 0; c.low = 99; }
-    if (c.list.length && (spare > 2 || c.list.length > 14)) { const f = c.list.shift(); e = { n: f.n, i: merge(e.i, f.i) }; }
+    if (c.list.length && !e.i.set && !c.list[0].i.set && (spare > 2 || c.list.length > 14)) { const f = c.list.shift(); e = { n: f.n, i: merge(e.i, f.i) }; }
     this.acks[id(who)] = e.n; c.last = e.i; return e.i;
   }
   step(input) {

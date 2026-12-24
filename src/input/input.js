@@ -61,9 +61,9 @@ export class Input {
     if (this.ringed && this.ringed !== key) this.btns[this.ringed].style.setProperty('--power', 0);
     this.ringed = key; if (key) this.btns[key].style.setProperty('--power', v.toFixed(2));
   }
-  label(attack, arcade = false, lining = false) {
-    if (this.attack === attack && this.arcade === arcade && this.lining === lining) return; this.attack = attack; this.arcade = arcade; this.lining = lining;
-    const t = attack ? { pass: 'Pass', through: arcade ? 'Lob' : 'Through', shoot: 'Shoot', skill: lining ? 'Spin' : 'Skill' } : { pass: 'Switch', through: arcade ? 'Smash' : 'Slide', shoot: 'Tackle', skill: arcade ? 'Smash' : 'Slide' };
+  label(attack, arcade = false) {
+    if (this.attack === attack && this.arcade === arcade) return; this.attack = attack; this.arcade = arcade;
+    const t = attack ? { pass: 'Pass', through: arcade ? 'Lob' : 'Through', shoot: 'Shoot', skill: 'Skill' } : { pass: 'Switch', through: arcade ? 'Smash' : 'Slide', shoot: 'Tackle', skill: arcade ? 'Smash' : 'Slide' };
     for (const k of BUTTONS) this.btns[k].firstChild.textContent = t[k];
     this.layer.classList.toggle('defend', !attack);
   }

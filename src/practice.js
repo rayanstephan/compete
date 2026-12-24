@@ -36,7 +36,7 @@ const extra = {
       while (this.acc >= DT) { this.acc -= DT; v.beforeStep(); stepPractice(m, [this.input.read()]); if (m.events.length) { evs.push(...m.events); v.onEvents(m.events); } }
       const c = m.controllers[0]; this.input.power(c.charge >= 0 ? c.key : null, powerOf(m, c)); this.input.label(true, true); // you always attack here, and a through ball becomes a lob
       this.sound.onEvents(evs.filter((e) => HEARD.has(e.type)), m); for (const e of evs) if (this.sound.c && e.type === 'scored') this.sound.play('net', { v: 0.7 }); else if (this.sound.c && e.type === 'post') this.sound.play('post', { v: 0.7 }); else if (this.sound.c && e.type === 'save') this.sound.kick(0.5, 1.25);
-      this.trainHud.onEvents(evs, m); this.trainHud.update(m, dt, this.input.usedTouch);
+      this.trainHud.onEvents(evs, m); this.trainHud.update(m, dt);
     }
     v.draw(this.mode === 'paused' ? 0 : dt, this.acc / DT);
   },

@@ -1,7 +1,7 @@
 // Fouls, and lining up a free kick or a penalty.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aimedKick, createMatch, emptyInput, flyBall, SPINS, step } from '../src/sim/index.js';
+import { aimedKick, createMatch, emptyInput, flyBall, kickInputs, diveInputs, SPINS, step } from '../src/sim/index.js';
 import { stopPlay } from '../src/sim/rules.js';
 
 const side = (k, n) => Array.from({ length: n }, (_, i) => ({ id: k + i, height: 180, foot: 'R', ratings: { pac: 80, sho: 80, pas: 80, dri: 80, def: 70, phy: 75, gk: i ? 10 : 82 } }));
@@ -10,14 +10,21 @@ const setUp = (format, type, ends = 1) => {
   const m = game(format), P = m.pitch, X = P.length / 2; m.ends = ends; m.phase = 'play'; step(m, [emptyInput()]);
   stopPlay(m, { type, team: 0, direct: true, x: ends * (X - (type === 'penalty' ? P.spot : P.boxDepth + 5)), z: type === 'penalty' ? 0 : 4 });
   while (m.phase !== 'set') step(m, [emptyInput()]);
-  return m;
+  step(m, [emptyInput()]); return m;
 };
 
-test('right on the stick moves the target to the right as you look at the goal, up moves it up', () => {
-  for (const ends of [1, -1]) for (const type of ['freekick', 'penalty']) {
-    const m = setUp(5, type, ends), a = { ...m.restart.aim }; for (let i = 0; i < 20; i++) step(m, [{ ...emptyInput(), x: 1, z: -1 }]);
-    assert.ok((m.restart.aim.side - a.side) * ends > 0.2 || Math.abs(m.restart.aim.side) === 1); assert.ok(m.restart.aim.up > a.up);
-    assert.equal(m.phase, 'set'); assert.equal(m.controllers[0].player, m.restart.taker);
+// Sends a whole kick the way a device does, and runs on until the ball is struck.
+const kick = (m, k, on = () => {}) => {
+  const todo = kickInputs(m, { z: 1, y: 1, power: 0.5, curl: 0, spin: 'straight', ...k }); let shot = null;
+  for (let i = 0; i < 240 && !shot; i++) { step(m, [todo.shift() ?? emptyInput()]); on(i); shot = m.events.find((e) => e.type === 'shot'); }
+  return shot;
+};
+
+test('a kick goes where it was aimed, whichever way the team attacks', () => {
+  for (const ends of [1, -1]) for (const type of ['freekick', 'penalty']) for (const z of [-1.5, 1.5]) {
+    const m = setUp(5, type, ends); assert.equal(m.controllers[0].player, m.restart.taker); m.pitch = { ...m.pitch };
+    const shot = kick(m, { z, y: 1.2 }); assert.equal(shot?.p, m.once); const g = { ...m.ball }; while (Math.abs(g.x) < m.pitch.length / 2) flyBall(g, 1 / 60);
+    assert.ok(Math.sign(g.x) === ends && Math.abs(g.z - z) < 1, `${ends} ${type} ${z}: ${g.z}`);
   }
 });
 test('however it is bent, the ball is meant to arrive on the target, over or round the wall', () => {
@@ -27,33 +34,48 @@ test('however it is bent, the ball is meant to arrive on the target, over or rou
     assert.ok(Math.abs(wide - s * (P.goalW / 2 - 0.35)) < 0.35, `${format} ${spin} ${bend} ${wide}`); assert.ok(g.y > 0.5 && g.y < P.goalH, String(g.y));
   }
 });
-test('holding Shoot runs up and shoots, and Pass plays it short', () => {
+test('the taker runs up before the kick, and Pass plays a free kick short', () => {
   for (const type of ['freekick', 'penalty']) {
-    const m = setUp(11, type), taker = m.restart.taker, from = Math.hypot(m.players[taker].x - m.ball.x, m.players[taker].z - m.ball.z); let shot = null;
-    assert.ok(from > 2, 'starts behind the ball');
-    for (let i = 0; i < 200 && !shot; i++) { step(m, [{ ...emptyInput(), shoot: i > 5 && i < 40, x: i > 20 ? 1 : 0 }]); shot = m.events.find((e) => e.type === 'shot'); }
-    assert.equal(shot?.p, taker); assert.equal(m.phase, 'play');
+    const m = setUp(11, type), taker = m.restart.taker, p = m.players[taker]; assert.ok(Math.hypot(p.x - m.ball.x, p.z - m.ball.z) > 2, 'starts behind the ball');
+    assert.equal(kick(m, {})?.p, taker); assert.equal(m.phase, 'play');
   }
   const m = setUp(11, 'freekick'); let ev = []; for (let i = 0; i < 200 && m.phase === 'set'; i++) { step(m, [{ ...emptyInput(), pass: i === 5 }]); ev = m.events.map((e) => e.type); }
   assert.ok(ev.includes('pass'));
 });
 test('a free kick nobody takes is taken in the end', () => {
-  const m = setUp(5, 'freekick'); let n = 0; while (m.phase === 'set') { step(m, [emptyInput()]); assert.ok(++n < 1200); }
+  const m = setUp(5, 'freekick'); let n = 0; while (m.phase === 'set') { step(m, [emptyInput()]); assert.ok(++n < 2400); }
 });
 test('there are fouls in a match, but not one after another', () => {
   let fouls = 0, reds = 0; for (let seed = 1; seed < 9; seed++) { const m = game(5, { seed, humans: [], difficulty: 'medium' }); while (m.phase !== 'full') { step(m); for (const e of m.events) if (e.type === 'foul') fouls++; else if (e.colour === 'red') reds++; } }
   assert.ok(fouls / 8 > 3 && fouls / 8 < 18, `${fouls / 8} a match`); assert.ok(reds / 8 < 1, `${reds / 8} red cards a match`);
 });
-test('Skill steps through the spins, and the ball leaves the way that was chosen', () => {
-  for (const type of ['freekick', 'penalty']) for (const want of SPINS.map((s) => s.id)) {
-    const m = setUp(11, type); let n = 0, shot = null;
-    while (m.restart.aim.spin !== want) { step(m, [{ ...emptyInput(), skill: n % 2 === 0 }]); assert.ok(++n < 20, want); }
-    step(m, [emptyInput()]); const still = { ...m.restart.aim };
-    for (let i = 0; i < 200 && !shot; i++) { step(m, [{ ...emptyInput(), shoot: i < 60 }]); shot = m.events.find((e) => e.type === 'shot'); }
-    assert.equal(shot.spin, want); assert.equal(still.spin, want); assert.equal(m.ball.kn > 0, want === 'knuckle');
+test('the ball leaves with the spin and the strength that were chosen', () => {
+  for (const type of ['freekick', 'penalty']) for (const { id } of SPINS) { const m = setUp(11, type); assert.equal(kick(m, { spin: id, power: 0.7 }).spin, id); assert.equal(m.ball.kn > 0, id === 'knuckle'); }
+  const v = [0.1, 0.5, 0.95].map((power) => { const m = setUp(11, 'penalty'); kick(m, { power }); return Math.hypot(m.ball.vx, m.ball.vz); });
+  assert.ok(v[0] + 3 < v[1] && v[1] + 3 < v[2], v.join(' '));
+});
+
+// The computer takes one against you: you are the goalkeeper.
+const against = (format, type, o = {}) => {
+  const m = game(format, o), P = m.pitch, X = P.length / 2; m.phase = 'play'; step(m, [emptyInput()]);
+  stopPlay(m, { type, team: 1, direct: true, x: -(X - (type === 'penalty' ? P.spot : P.boxDepth + 5)), z: type === 'penalty' ? 0 : 4 }); while (m.phase !== 'set') step(m, [emptyInput()]);
+  step(m, [emptyInput()]); return m;
+};
+test('when the computer takes one you are the goalkeeper, and it is your dive that saves it', () => {
+  for (const difficulty of ['easy', 'medium']) for (const type of ['penalty', 'freekick']) for (const format of [5, 11]) {
+    const saves = [0, 0], n = 24;
+    for (const well of [0, 1]) for (let seed = 1; seed <= n; seed++) {
+      const m = against(format, type, { seed, difficulty }), k = m.duel.k; assert.equal(m.controllers[0].player, k); assert.ok(m.players[k].gk && m.players[k].team === 0); let out = null, asked = false;
+      for (let i = 0; i < 600 && !out; i++) {
+        const D = m.duel, at = D?.at; let inp = emptyInput(); if (at && !asked && D.t > -0.1) { asked = true; inp = diveInputs(m, well ? { z: at.z, y: at.y } : { z: -Math.sign(at.z) * 2, y: 1 })[0]; }
+        step(m, [inp]); out = m.events.find((e) => ['save', 'goal', 'miss', 'out', 'block'].includes(e.type)); if (!D && m.phase === 'play' && i > 200) out = { type: 'over' };
+      }
+      if (out?.type === 'save') saves[well]++;
+    }
+    assert.ok(saves[1] > saves[0] + n * 0.25, `${difficulty} ${type} ${format}: wrong way ${saves[0]}, right way ${saves[1]} of ${n}`);
   }
 });
-test('holding Shoot longer hits it harder', () => {
-  const speed = (hold) => { const m = setUp(11, 'penalty'); let shot; for (let i = 0; i < 260 && !shot; i++) { step(m, [{ ...emptyInput(), shoot: i > 1 && i < hold }]); shot = m.events.find((e) => e.type === 'shot'); } return Math.hypot(m.ball.vx, m.ball.vz); };
-  const v = [10, 40, 75].map(speed); assert.ok(v[0] + 3 < v[1] && v[1] + 3 < v[2], v.join(' '));
+test('after the kick you are back in the match with an outfield player', () => {
+  const m = against(5, 'penalty'); for (let i = 0; i < 900 && !(m.phase === 'play' && !m.duel && m.ball.owner >= 0 && !m.players[m.ball.owner].gk); i++) step(m, [emptyInput()]);
+  assert.equal(m.duel, null); assert.ok(!m.players[m.controllers[0].player].gk);
 });
