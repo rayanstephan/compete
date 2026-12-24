@@ -35,7 +35,7 @@ export class ShootoutHud extends Hud {
     for (const e of ev) {
       const p = this.infoOf(e.p), k = this.infoOf(e.k), mine = e.team === team;
       if (e.type === 'so_result') this.yell(SAID[e.how], e.how === 'save' ? `by ${k.name}` : p.name, (e.how === 'goal') === mine ? 'good' : 'bad');
-      if (e.type === 'so_turn') this.yell(mine ? (e.chance === 'win' ? 'Score to win!' : e.sudden ? 'Sudden death' : 'Your kick') : e.chance === 'win' ? 'Save it or lose!' : e.sudden ? 'Sudden death' : 'You’re in goal', mine ? (e.chance === 'must' ? 'You must score this one' : p.name) : `against ${p.name}`);
+      if (e.type === 'so_turn' && !s.practice) this.yell(mine ? (e.chance === 'win' ? 'Score to win!' : e.sudden ? 'Sudden death' : 'Your kick') : e.chance === 'win' ? 'Save it or lose!' : e.sudden ? 'Sudden death' : 'You’re in goal', mine ? (e.chance === 'must' ? 'You must score this one' : p.name) : `against ${p.name}`);
     }
   }
   show(s, { hint = '', power = 0, label = '' }, dt) {

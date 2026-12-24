@@ -30,14 +30,14 @@ export class Hud {
     const foul = ev.find((e) => e.type === 'foul'); if (foul) this.decide(foul, ev);
     for (const e of ev) {
       const who = this.infoOf(e.p)?.name;
-      if (e.type === 'smash') this.yell('BOOM!', '', 'hit'); else if (e.type === 'super') this.yell('SUPER SHOT!', '', 'super'); else if (e.type === 'overhead') this.yell('OVERHEAD KICK!', who, 'super');
+      if (e.type === 'smash') this.yell('BOOM!', '', 'hit'); else if (e.type === 'super') this.yell('SUPER SHOT!', '', 'super'); else if (e.type === 'overhead') this.yell(m.arcade ? 'OVERHEAD KICK!' : 'BICYCLE KICK!', who, 'super');
       else if (e.type === 'fire') setTimeout(() => this.yell('ON FIRE!', `${this.teams[e.team].name}: three in a row`, 'fire'), 2100);
       else if (e.type === 'offside') this.yell('Offside', who);
       else if (e.type === 'nogoal') this.yell('No goal', 'Someone else has to touch it first');
       else if (e.type === 'sub') this.yell('Substitution', `${who} comes on`);
       if (e.type === 'goal') {
         const p = this.infoOf(e.p), as = e.assist >= 0 ? this.infoOf(e.assist) : null;
-        wipe(this.banner, badge(this.teams[e.team], 74), h('div', h('b', e.over ? 'OVERHEAD GOAL!' : e.dist > m.pitch.length * 0.25 && !m.arcade ? 'WHAT A GOAL!' : 'GOAL!'), h('strong', e.own ? 'Own goal' : `${p.n}  ${p.name}`), as && h('small', `Set up by ${as.name}`)));
+        wipe(this.banner, badge(this.teams[e.team], 74), h('div', h('b', e.over ? (m.arcade ? 'OVERHEAD GOAL!' : 'BICYCLE KICK GOAL!') : e.dist > m.pitch.length * 0.25 && !m.arcade ? 'WHAT A GOAL!' : 'GOAL!'), h('strong', e.own ? 'Own goal' : `${p.n}  ${p.name}`), as && h('small', `Set up by ${as.name}`)));
         clearTimeout(this.bt); const show = () => { this.banner.classList.add('on'); this.bt = setTimeout(() => this.banner.classList.remove('on'), m.arcade ? 1500 : 3900); };
         if (m.arcade) { this.banner.classList.remove('on'); this.bt = setTimeout(show, 2200); } else show(); // in arcade the name and badge burst out of the explosion first (render/goal-sign.js)
       }
