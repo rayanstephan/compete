@@ -41,7 +41,8 @@ export function hash(s) {
 }
 
 export const SKINS = ['#f3d3bd', '#eac0a2', '#dcaa86', '#c68f69', '#a87250', '#86553a', '#663e2a', '#4a2c1f'];
-const STYLES = ['short', 'short', 'fade', 'fade', 'buzz', 'curly', 'long', 'braids', 'bald'];
+// Players nobody has measured yet get a made-up look: middling skin tones and everyday haircuts, so none stands out.
+const TONES = [2, 3, 3, 4, 4, 5, 5, 6], STYLES = ['short', 'short', 'quiff', 'crop', 'crop', 'fade', 'buzz', 'curls', 'wavy', 'swept', 'spiky'];
 
 const SHAPE = { // how each kind of player differs from their overall
   GK: { pac: -30, sho: -45, pas: -12, dri: -25, def: -30, phy: 0, gk: 0 },
@@ -70,7 +71,7 @@ function finish(p, t, ratings, looks, seen) {
   const key = p.name + t.id;
   const overall = ratings.players[p.name] ?? Math.round(t.strength - 4 + hash(key) * 6 - (p.n > 40 ? 5 : 0));
   const k = looks.players[p.name];
-  const skin = k ? k[0] : 1 + Math.floor(hash(key + 'skin') * 8);
+  const skin = k ? k[0] : TONES[Math.floor(hash(key + 'skin') * 8)];
   const look = {
     skin: SKINS[skin - 1],
     hair: k ? k[1] : skin > 4 ? '#120e0c' : ['#1f1510', '#2c1d14', '#4a3322', '#8a6840'][Math.floor(hash(key + 'hair') * 4)],
