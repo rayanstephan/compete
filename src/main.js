@@ -1,7 +1,7 @@
 // Starts everything and runs the clock. The parts stay separate:
 //   sim/ rules and physics   render/ drawing   ui/ screens   input/ controls   audio/ sound and commentary   data/ teams
 import * as T from '../vendor/three.js';
-import { createMatch, subsLeft, DT, powerOf } from './sim/index.js';
+import { canCross, createMatch, subsLeft, DT, powerOf } from './sim/index.js';
 import { findTeam, pickKits, pickLineup } from './data/teams.js';
 import { loadStar, saveStar, starPlayer } from './data/peter.js';
 import { MatchView } from './render/view.js';
@@ -9,6 +9,7 @@ import { Tape } from './render/tape.js';
 import { Showroom } from './render/showroom.js';
 import { Input, stopZoom } from './input/input.js';
 import { Sound } from './audio/sound.js';
+import { withKicks } from './match-kicks.js';
 import { Commentary } from './audio/commentary.js';
 import { Hud } from './ui/hud.js';
 import * as menus from './ui/menus.js';
@@ -59,7 +60,7 @@ class App {
 
   // --- choices
   get format() { return this.opts.mode === 'arcade' ? 4 : this.opts.format; } // arcade is always three a side plus keepers
-  set(o) { Object.assign(this.opts, o); if ('format' in o || 'mode' in o || 'mine' in o) this.line = null; try { localStorage.setItem(SAVE, JSON.stringify(this.opts)); } catch { /* fine */ } }
+  set(o) { Object.assign(this.opts, o); if ('format' in o || 'mode' in o || 'mine' in o || 'star' in o) this.line = null; try { localStorage.setItem(SAVE, JSON.stringify(this.opts)); } catch { /* fine */ } }
   setTeam(side, t) { this.teams[side] = t; this.set(side ? { theirs: t.id } : { mine: t.id }); if (!side) this.dress(); }
   starInfo() { return (this._star ??= starPlayer(this.star)); }
   setStar(o, look) { this.star = { ...this.star, ...o, look: { ...this.star.look, ...look } }; this._star = null; if (this.line) this.line = this.line.map((p) => (p.star ? this.starInfo() : p)); saveStar(this.star); clearTimeout(this.dt); this.dt = setTimeout(() => this.dress(), 60); }
@@ -84,14 +85,14 @@ class App {
     this.view?.dispose(); this.game = game; this.match = game.match; this.lineups = lineups; this.sides = [...teams]; this.slowT = 0;
     this.roster = new Map([...lineups, ...benches].flat().map((p) => [p.id, p])); // everyone who could appear, by id
     this.view = new MatchView(this.r, { match: this.match, lineups, kits, teams, quality: this.quality }); if (!game.online) this.view.tape = new Tape(this.view);
-    this.hud.start(teams, kits, (i) => this.infoOf(i)); this.mode = 'match'; this.music.stop(); this.acc = 0; this.resize();
+    this.hud.start(teams, kits, (i) => this.infoOf(i)); this.startKicks(); this.mode = 'match'; this.music.stop(); this.acc = 0; this.resize();
     $('menu').className = ''; this.input.setActive(true); document.activeElement?.blur(); this.sound.whistle(1); this.talk.start(teams, lineups);
   }
   pause() { if (this.mode !== 'match' || this.match.phase === 'full') return; if (this.game.online) { this.input.setActive(false); return this.go('pause'); } this.mode = 'paused'; this.input.setActive(false); this.sound.quiet(); this.talk.stop(); this.go('pause'); }
   resume() { this.mode = 'match'; $('menu').className = ''; this.input.setActive(true); this.prev = performance.now(); }
-  endMatch() { this.mode = 'result'; this.tags.clear(); this.matchOver?.(); this.input.setActive(false); this.hud.hide(); this.go('result'); }
-  quit() { this.leave(); if (this.friends) this.leaveRoom(); else this.go(this.match?.shootout ? 'shootout' : this.match?.practice ? 'home' : 'setup'); }
-  leave() { if (this.match?.shootout && this.mode !== 'menu') this.endShootout(); if (this.match?.practice && this.mode !== 'menu') this.endPractice(); this.mode = 'menu'; this.tags.clear(); this.view?.dispose(); this.view = null; this.hud.hide(); this.input.setActive(false); this.sound.quiet(); this.talk.end(); }
+  endMatch() { this.endKicks(); this.mode = 'result'; this.tags.clear(); this.matchOver?.(); this.input.setActive(false); this.hud.hide(); this.go('result'); }
+  quit() { this.leave(); if (this.friends) this.leaveRoom(); else this.go(this.match?.practice ? 'home' : this.match?.shootout ? 'shootout' : 'setup'); }
+  leave() { if (this.match?.shootout && this.mode !== 'menu') this.endShootout(); if (this.match?.practice && this.mode !== 'menu') this.endPractice(); this.mode = 'menu'; this.tags.clear(); this.view?.dispose(); this.view = null; this.endKicks(); this.hud.hide(); this.input.setActive(false); this.sound.quiet(); this.talk.end(); }
 
   // Upright screens: tell the title page where the gap between the logo and the buttons is.
   frameHome() { const l = $('menu').querySelector('.homebox > .logo'), n = l?.nextElementSibling; if (n && innerHeight > innerWidth) this.room.band = [l.getBoundingClientRect().bottom / innerHeight, n.getBoundingClientRect().top / innerHeight]; }
@@ -109,14 +110,14 @@ class App {
     if (this.match.shootout) return this.tickShootout(dt); if (this.match.practice) return this.tickPractice(dt);
     const m = this.match, evs = [];
     if (this.mode === 'match') {
-      const slow = m.arcade && !this.game.online; if (slow) dt *= this.pace(dt);
+      const slow = !this.game.online; if (slow) dt *= this.pace(dt);
       this.acc = Math.min(this.acc + dt, 0.1);
       while (this.acc >= DT) {
-        this.acc -= DT; this.view.beforeStep(); const ev = this.game.step(this.hud.press(m, this.input.read()));
-        if (ev.length) { evs.push(...ev); this.onSubs(ev); if (slow) this.onBig(ev); this.view.onEvents(ev); }
+        this.acc -= DT; this.view.beforeStep(); const ev = this.game.step(this.kickInput(m) ?? this.input.read());
+        if (ev.length) { evs.push(...ev); this.onSubs(ev); if (slow && m.arcade) this.onBig(ev); this.view.onEvents(ev); }
       }
-      const c0 = m.controllers[0], b = m.ball; this.input.power(c0?.charge >= 0 && !(m.phase === 'set' && m.restart?.aim) ? c0.key : null, c0 ? powerOf(m, c0) : 0); const own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === this.game.team, m.arcade, !!(m.phase === 'set' && m.restart?.aim));
-      this.sound.onEvents(evs, m); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt, m); this.hud.update(m, dt, this.input.usedTouch); this.sound.level(this.view.joy);
+      const c0 = m.controllers[0], b = m.ball; this.input.power(c0?.charge >= 0 ? c0.key : null, c0 ? powerOf(m, c0) : 0); const own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === this.game.team, m.arcade); const wide = !!c0 && (canCross(m, m.players[c0.player]) || c0.key === 'cross'); this.input.crossing(wide); this.hud.tip = wide && !this.input.usedTouch ? 'Press U to cross' : ''; const kick = this.showKicks(m, evs);
+      this.sound.onEvents(evs, m); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt, m); this.hud.update(m, dt, kick, !!kick && this.canPass(m)); this.sound.level(this.view.joy);
       if (m.phase === 'full' && m.phaseT > 3) this.endMatch();
     }
     this.view.draw(this.mode === 'paused' ? 0 : dt, this.acc / DT);
@@ -139,6 +140,6 @@ class App {
   }
 }
 
-withFriends(App.prototype); withShootout(App.prototype); withPractice(App.prototype);
+withFriends(App.prototype); withKicks(App.prototype); withShootout(App.prototype); withPractice(App.prototype);
 const app = new App(); globalThis.compete = app;
 app.init().catch((e) => { console.error(e); const l = $('loading'); if (l) l.textContent = 'ComPete could not start. Check the internet connection, then reload the page.'; });

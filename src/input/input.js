@@ -4,9 +4,9 @@ import { emptyInput } from '../sim/index.js';
 export const KEYS = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   ShiftLeft: 'sprint', ShiftRight: 'sprint',
-  KeyJ: 'pass', KeyZ: 'pass', KeyK: 'shoot', KeyX: 'shoot', Space: 'shoot', KeyL: 'through', KeyC: 'through', KeyI: 'skill', KeyV: 'skill',
+  KeyJ: 'pass', KeyZ: 'pass', KeyK: 'shoot', KeyX: 'shoot', Space: 'shoot', KeyL: 'through', KeyC: 'through', KeyI: 'skill', KeyV: 'skill', KeyU: 'cross', KeyB: 'cross',
 };
-const BUTTONS = ['pass', 'through', 'shoot', 'skill'];
+const BUTTONS = ['pass', 'through', 'shoot', 'skill', 'cross'];
 
 export class Input {
   constructor(layer) {
@@ -49,7 +49,7 @@ export class Input {
       const b = document.createElement('div'); b.className = 'pad ' + k; b.innerHTML = '<b></b>'; pads.append(b); this.btns[k] = b;
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); this.touch[k] = true; this.tapped[k] = true; b.classList.add('down'); });
       // Slide the thumb from Shoot on to Skill, Through or Pass to change the shot while it charges.
-      if (k === 'shoot') b.addEventListener('pointermove', (e) => { if (!this.touch.shoot) return; const o = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.pad'), q = BUTTONS.find((n) => this.btns[n] === o); if (q && q !== 'shoot' && this.slid !== q) { this.slid = q; this.tapped[q] = true; o.classList.add('down'); setTimeout(() => o.classList.remove('down'), 160); } });
+      if (k === 'shoot') b.addEventListener('pointermove', (e) => { if (!this.touch.shoot) return; const o = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.pad'), q = BUTTONS.find((n) => this.btns[n] === o); if (q && q !== 'shoot' && q !== 'cross' && this.slid !== q) { this.slid = q; this.tapped[q] = true; o.classList.add('down'); setTimeout(() => o.classList.remove('down'), 160); } });
       const up = (e) => { e.preventDefault(); this.touch[k] = false; if (k === 'shoot') this.slid = null; b.classList.remove('down'); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     }
@@ -61,9 +61,11 @@ export class Input {
     if (this.ringed && this.ringed !== key) this.btns[this.ringed].style.setProperty('--power', 0);
     this.ringed = key; if (key) this.btns[key].style.setProperty('--power', v.toFixed(2));
   }
-  label(attack, arcade = false, lining = false) {
-    if (this.attack === attack && this.arcade === arcade && this.lining === lining) return; this.attack = attack; this.arcade = arcade; this.lining = lining;
-    const t = attack ? { pass: 'Pass', through: arcade ? 'Lob' : 'Through', shoot: 'Shoot', skill: lining ? 'Spin' : 'Skill' } : { pass: 'Switch', through: arcade ? 'Smash' : 'Slide', shoot: 'Tackle', skill: arcade ? 'Smash' : 'Slide' };
+  // The Cross button is only there when it can be used. canCross: ball out wide near their goal.
+  crossing(on) { if (this.wide === on) return; this.wide = on; this.layer.classList.toggle('wide', on); if (!on) { this.touch.cross = false; this.btns.cross.classList.remove('down'); } }
+  label(attack, arcade = false) {
+    if (this.attack === attack && this.arcade === arcade) return; this.attack = attack; this.arcade = arcade;
+    const t = attack ? { pass: 'Pass', through: arcade ? 'Lob' : 'Through', shoot: 'Shoot', skill: 'Skill', cross: 'Cross' } : { cross: 'Cross', pass: 'Switch', through: arcade ? 'Smash' : 'Slide', shoot: 'Tackle', skill: arcade ? 'Smash' : 'Slide' };
     for (const k of BUTTONS) this.btns[k].firstChild.textContent = t[k];
     this.layer.classList.toggle('defend', !attack);
   }
@@ -78,7 +80,7 @@ export class Input {
     const g = navigator.getGamepads?.().find?.((p) => p?.connected && p.mapping === 'standard');
     if (g) {
       if (Math.hypot(g.axes[0], g.axes[1]) > 0.2) { o.x = g.axes[0]; o.z = g.axes[1]; }
-      const d = (i) => g.buttons[i]?.pressed; o.pass ||= d(0); o.shoot ||= d(1) || d(2); o.through ||= d(3); o.skill ||= d(4); o.sprint ||= d(5) || d(7);
+      const d = (i) => g.buttons[i]?.pressed; o.pass ||= d(0); o.shoot ||= d(1) || d(2); o.through ||= d(3); o.skill ||= d(4); o.sprint ||= d(5) || d(7); o.cross ||= d(6);
     }
     // A tap that began and ended between two steps still counts.
     for (const k of BUTTONS) if (this.tapped[k]) { o[k] = true; }

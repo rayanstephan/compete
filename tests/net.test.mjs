@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatch, step, saveMatch, loadMatch, setHumans, emptyInput } from '../src/sim/index.js';
+import { createMatch, step, saveMatch, loadMatch, setHumans, emptyInput, kickInputs, diveInputs } from '../src/sim/index.js';
+import { stopPlay } from '../src/sim/rules.js';
 import { Encoder, Decoder, tidy } from '../src/net/codec.js';
 import { HostGame, GuestGame, pack, unpack } from '../src/net/games.js';
 import { cleanCode, plainOnly, NICKS } from '../src/net/protocol.js';
@@ -15,7 +16,7 @@ function party(n, delay, format = 5) {
     const f = { you: p.id, room, get me() { return p; }, say() {}, again() { net.again = true; p.visit++; dev[0].game.people(); }, send(b) {
       const at = net.t + delay + (net.jitter ? Math.floor(Math.random() * net.jitter) : 0);
       if (b[0] === 1) { net.bytes += b.length; net.frames++; for (const q of room.people) if (q !== p) net.q.push({ at: Math.max(at, net.last ?? 0), to: q.id, b }); net.last = Math.max(at, net.last ?? 0); }
-      else { const c = new Uint8Array(b.length + 1); c[0] = 3; c[1] = p.id; c.set(b.subarray(1), 2); net.q.push({ at, to: room.host, b: c }); }
+      else { const c = new Uint8Array(b.length + 1); c[0] = 3; c[1] = p.id; c.set(b.subarray(1), 2); p.last = Math.max(at, p.last ?? 0); net.q.push({ at: p.last, to: room.host, b: c }); } // a socket keeps the order
     } };
     return { p, f, game: p.id === room.host ? new HostGame(f, game(format)) : new GuestGame(f, game(format)), log: [] };
   });
@@ -73,4 +74,40 @@ test('a silent player is let go, then replaced by the computer until they return
 });
 test('codes are forgiving and only short plain values pass', () => {
   assert.equal(cleanCode(' ab-cdf hj9x'), 'CDFHJ9'); assert.ok(plainOnly({ a: 1, b: '#fff', c: ['x-y'] })); assert.ok(!plainOnly({ a: 'hello there' })); assert.ok(!plainOnly({ a: 'x'.repeat(60) })); assert.equal(new Set(NICKS).size, NICKS.length);
+});
+
+test('a player who sits out leaves the club’s real squad on the pitch, and the others still join in', async () => {
+  const { readFile } = await import('node:fs/promises'), was = globalThis.fetch;
+  globalThis.fetch = async (u) => new Response(await readFile(new URL(u, import.meta.url)));
+  try {
+    const { buildMatch, makeGo, packStar } = await import('../src/net/setup.js'), { DEFAULT_STAR } = await import('../src/data/peter.js');
+    const person = (id, side, plays) => ({ id, side, nick: id, me: JSON.parse(JSON.stringify(packStar(DEFAULT_STAR, plays))) });
+    for (const format of [4, 5, 11]) {
+      const b = await buildMatch(makeGo({ format, clubs: ['al-nassr', 'real-madrid'] }, [person(1, 0, false), person(2, 0, true), person(3, 1, false)]));
+      assert.deepEqual(b.lineups.map((l) => l.filter((p) => p.star).map((p) => p.id)), [['star-2'], []]);
+      for (const l of b.lineups) assert.equal(new Set(l.map((p) => p.id)).size, format);
+      assert.ok(plainOnly(person(1, 0, false).me));
+    }
+  } finally { globalThis.fetch = was; }
+});
+test('a shared link is the plain game address, plus the room when there is one', async () => {
+  const { shareLink, message } = await import('../src/ui/share.js'), at = 'https://example.com/compete/index.html?join=ZZZZZZ&x=1#a';
+  assert.equal(shareLink(at), 'https://example.com/compete/'); assert.equal(shareLink(at, 'CDFHJK'), 'https://example.com/compete/?join=CDFHJK');
+  assert.equal(shareLink('http://localhost:8080/?server=http://a', 'CDFHJK', ['server']), 'http://localhost:8080/?server=http%3A%2F%2Fa&join=CDFHJK'); assert.ok(message('CDFHJK').includes('CDFHJK'));
+});
+
+test('a guest takes a penalty where they aimed it, and dives where they tapped, with a slow connection', () => {
+  for (const mine of [true, false]) for (let n = 0; n < 4; n++) {
+    const { dev, tick, net } = party(2, 9); net.jitter = 4; const H = () => dev[0].game.real, G = () => dev[1].game.match, idle = () => emptyInput(); for (let t = 0; t < 200; t++) tick(idle);
+    const m = H(), P = m.pitch, d = (mine ? -1 : 1) * m.ends; m.phase = 'play'; m.restart = null; stopPlay(m, { type: 'penalty', team: mine ? 1 : 0, direct: true, x: d * (P.length / 2 - P.spot), z: 0 });
+    for (let t = 0; t < 400 && !(m.phase === 'set' && t > 200); t++) tick(idle);
+    assert.equal(G().restart?.type, 'penalty'); const z = n % 2 ? 1.4 : -1.4, w = mine ? 1 : 0, kick = () => kickInputs(w ? G() : m, { z, y: 1.1, power: 0.5, curl: 0, spin: 'straight' }); let todo = kick(), dive = [], asked = null;
+    for (let t = 0; t < 160 && !(asked && m.phase === 'play' && !m.duel); t++) {
+      if (!asked && m.restart?.go && w) asked = m.restart.go.aim ?? true;
+      if (!w && !asked && G().duel?.at) { asked = G().duel.at; dive = diveInputs(G(), asked); }
+      tick((i) => (i === w ? todo.shift() : dive.shift()) ?? emptyInput()); if (m.duel?.ask && !w) { assert.ok(Math.abs(m.duel.ask.z - z) < 0.9, `dive ${m.duel.ask.z}`); asked = { got: true }; }
+      if (w && m.ball.shot) { assert.ok(Math.sign(m.ball.vz) === Math.sign(z)); asked = { got: true }; break; }
+    }
+    assert.ok(asked?.got, mine ? 'the kick arrived' : 'the dive arrived');
+  }
 });

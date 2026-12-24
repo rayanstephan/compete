@@ -16,3 +16,18 @@ Run in this order:
 8. `python3 motion.py`: how players stand, run, turn, stop, kick, jump and tumble, from recordings of real people in the CMU motion capture library (free to use with the credit in the main README). `MOCAP` is the folder of BVH files, named like `16_04.bvh` (a copy of the library in that form: github.com/una-dinosauria/cmu-mocap). The lists in the script say which recordings are used for what: running about, standing at ease, standing ready, and whole movements such as the jump for a header. Writes `motion.bin`, which `src/render/motion.js` plays. Check it with `tools/dev/run.html`.
 
 Peter's face shape (`peter-face.npz`), hairline and face picture were measured from a photo, with his parent's permission. The photo itself is not in this repository. Delete `peter-face.npz` to go back to the sliders in `PETER`.
+
+## Real players' looks
+
+What each player looks like is data: one line per player in `data/faces/<league>.json`, with his hair style and colour, skin tone, beard, brows, eyes and face shape. No picture of anyone is in there, and none is needed to play. **To change a player, edit his line. To take his looks out, delete the line** and take him out of `by-hand.json` and `by-eye.json` too, so it doesn't come back; the game then makes up a look for him. Peter is not in these files.
+
+Face shapes and long hair come from MakeHuman and its community hair packs (CC0). The players are game models: photos are only measured, never copied onto them.
+
+1. `python3 faces.py`: the face sliders. Writes `faces.bin`.
+2. `python3 hair.py`: long and tied hair, and where hair and beards grow. Writes `hair.bin`, `hair-*.webp`, `face-map.png`, `scalp-map.webp`.
+3. `python3 mark.py`: where the 478 face landmarks sit on the model. Only needed again if the body changes. Writes `landmarks.npz`.
+4. `python3 measure.py measured.json [team ...]`: face shape and colours from the photos in `photos/`. Set `MODELS` to a folder with MediaPipe's `face_landmarker.task` and a SegFormer face parsing model as `parse.onnx`. Don't commit `measured.json`.
+5. Look at the photo and give the player a code in `by-eye.json` (the letters are explained in `looks.py`), or a full entry in `by-hand.json` for a star.
+6. `python3 looks.py measured.json`: writes `data/faces/`.
+
+Hair styles are in `STYLES` in `src/render/looks.js`. Check faces side by side with `tools/dev/faces.html?p=arsenal/Bukayo Saka,barcelona/Pedri`, and try other hair on them with `&as=quiff,curls`.

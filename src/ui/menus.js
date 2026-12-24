@@ -1,5 +1,6 @@
 // Menu screens (choosing teams and players is in pick.js). Each function fills the #menu element; `app` (main.js) holds the choices and moves between them.
 import { h, wipe } from './dom.js';
+import { share, shareIcon } from './share.js';
 import { badge } from './badge.js';
 import { commons, face, photoList, photoTeams } from './faces.js';
 import { loadIndex, loadLeague, SKINS } from '../data/teams.js';
@@ -27,7 +28,7 @@ export function home(app, el) {
     h('button.mid', { onclick: () => app.startPractice() }, 'Practice'),
     app.canPlayOnline() && h('button.mid', { onclick: () => app.go('online') }, 'Play with friends'),
     h('button.mid', { onclick: () => app.go('star') }, 'My player'),
-    h('div.row', h('button.small', { onclick: () => app.go('help') }, 'Controls'), h('button.small', { onclick: () => app.toggleSound() }, app.sound.on ? 'Sound on' : 'Sound off'), musicButton(app), h('button.small', { onclick: () => app.go('credits') }, 'Credits'))));
+    h('div.row', h('button.small', { onclick: () => app.go('help') }, 'Controls'), h('button.small', { onclick: () => app.toggleSound() }, app.sound.on ? 'Sound on' : 'Sound off'), musicButton(app), h('button.small', { onclick: () => app.go('credits') }, 'Credits'))), h('button.sharegame', { onclick: (e) => share(e.currentTarget), 'aria-label': 'Share the game with friends' }, shareIcon(), h('span', 'Share')));
 }
 
 export function star(app, el) {
@@ -54,15 +55,15 @@ export function help(app, el, to = 'home') {
     h('table', h('thead', h('tr', h('th', 'With the ball'), h('th', 'Keyboard'), h('th', 'Touch'), h('th', 'Tip'))), h('tbody',
       row('Run', 'Arrows or WASD', 'Left thumb', 'Drag anywhere on the left'), row('Sprint', 'Shift', 'Push the thumb further', 'Tired legs slow down'),
       row('Pass', 'J or Z', 'Pass', 'Point at a teammate. Hold for a longer, harder pass'), row('Shoot', 'K, X or Space', 'Shoot', 'Hold for power, aim up or down for the corners'),
-      row('Through ball', 'L or C', 'Through', 'Plays it ahead of a runner. Hold to send it further'), row('Skill move', 'I or V', 'Skill', 'Forward: step-over. Sideways: cut. Back: spin. Hold for a bigger burst. Press twice: rainbow flick'),
-      row('Curler', 'I while holding Shoot', 'Slide from Shoot to Skill', 'Bends round the keeper'), row('Chip', 'L while holding Shoot', 'Slide from Shoot to Through', 'Over a keeper who has come out'), row('Fake shot', 'J while holding Shoot', 'Slide from Shoot to Pass', 'Sends defenders the wrong way'), row('Free kick, penalty', 'Arrows, I, then hold Shoot', 'Stick, tap a spin, hold Shoot', 'Aim, pick a spin, hold for strength'))),
+      row('Through ball', 'L or C', 'Through', 'Plays it ahead of a runner. Hold to send it further'), row('Cross', 'U or B', 'Cross', 'Shows when you are out wide near their goal. Hold for the far post, then Shoot to head it in'), row('Skill move', 'I or V', 'Skill', 'Forward: step-over. Sideways: cut. Back: spin. Hold for a bigger burst. Press twice: rainbow flick'),
+      row('Curler', 'I while holding Shoot', 'Slide from Shoot to Skill', 'Bends round the keeper'), row('Chip', 'L while holding Shoot', 'Slide from Shoot to Through', 'Over a keeper who has come out'), row('Fake shot', 'J while holding Shoot', 'Slide from Shoot to Pass', 'Sends defenders the wrong way'), row('Header, volley', 'K as a high ball arrives', 'Shoot as a high ball arrives', 'Near the goal. Hold for a harder one'), row('Bicycle kick', 'K under a high ball', 'Shoot under a high ball', 'Near the goal, with your back to it'), row('Free kick, penalty', 'Arrows aim, hold Space', 'Draw your shot', 'Pick strength and spin first. V changes the spin'), row('In goal for one', 'Arrows to dive', 'Tap where the ball goes', 'When the other side takes a free kick or penalty'))),
     h('table', h('thead', h('tr', h('th', 'Without it'), h('th', 'Keyboard'), h('th', 'Touch'), h('th', 'Tip'))), h('tbody',
       row('Tackle', 'K, X or Space', 'Tackle', 'Get close first. Hold, then let go for a longer lunge'), row('Slide', 'L, C, I or V', 'Slide', 'Reaches further, slow to get up. Holding risks a foul'), row('Switch player', 'J or Z', 'Switch', 'Picks someone near the ball'))),
     h('table', h('thead', h('tr', h('th', 'Arcade mode'), h('th', 'Keyboard'), h('th', 'Touch'), h('th', 'Tip'))), h('tbody',
       row('Turbo', 'Shift', 'Push the thumb further', 'Runs out in three seconds, then refills'), row('Overhead kick', 'L, then K as it arrives', 'Lob, then Shoot', 'Lob it to a teammate near goal'), row('Super shot', 'Hold K to the top', 'Hold Shoot to the top', 'Knocks people over'), row('Smash', 'L or I', 'Smash', 'Sends them flying. No fouls here'))),
     h('table', h('thead', h('tr', h('th', 'Shootout'), h('th', 'Keyboard'), h('th', 'Touch'), h('th', 'Tip'))), h('tbody',
       row('Shoot', 'Arrows, then hold Space', 'Draw from the ball to the goal', 'Harder is faster, but a Blast can fly over'), row('Strength', 'How long you hold Space', 'Slide the strength bar', 'Soft, Medium, Hard or Blast'), row('Spin', 'V, or left or right while holding Space', 'Tap one, or draw a curved line', 'Curl, dip, float or knuckleball. Try a dip over the wall'), row('Save', 'Left or right, plus up or down', 'Tap where the ball is going', 'You get one dive. On hard you must time it too'))),
-    h('p.note', 'Practice is just you and a ball: New ball brings one to your feet, a pass goes where you point, and the boards send it back. Press Shoot or Pass just before the ball arrives to hit it first time. Escape pauses. In the pause menu, Replay shows the last half minute again, and Free camera lets you fly round the frozen match. A game controller works too.')), ));
+    h('p.note', 'Practice is just you and a ball: New ball brings one to your feet, a pass goes where you point, and the boards send it back. Along the top you can have a teammate set you up for headers, bicycle kicks and volleys, or take free kicks and penalties. Press Shoot or Pass just before the ball arrives to hit it first time. Escape pauses. In the pause menu, Replay shows the last half minute again, and Free camera lets you fly round the frozen match. A game controller works too.')), ));
 }
 
 export function credits(app, el) {
@@ -88,7 +89,7 @@ function photoCredits(a) {
 
 export function pause(app, el) {
   const live = app.game?.online;
-  wipe(el, h('div.panel.slim', h('h2', app.game?.online ? 'Match menu' : 'Paused'), h('button.big', { onclick: () => app.resume() }, 'Carry on'), !live && app.view?.tape?.length > 1 && h('button.mid', { onclick: () => app.go('replay') }, 'Replay'), !live && h('button.mid', { onclick: () => app.go('camera') }, 'Free camera'), app.canSub && h('button.mid', { onclick: () => app.go('subs') }, 'Substitutions'), h('button.mid', { onclick: () => app.go('help', 'pause') }, 'Controls'), h('button.mid', { onclick: () => { app.toggleSound(); app.go('pause'); } }, app.sound.on ? 'Sound on' : 'Sound off'), h('button.mid', { onclick: () => app.quit() }, live ? 'Leave the room' : app.match?.practice ? 'Leave practice' : 'Leave match'), live && h('p.note', 'The match keeps going while this is open.')));
+  wipe(el, h('div.panel.slim', h('h2', app.game?.online ? 'Match menu' : 'Paused'), h('button.big', { onclick: () => app.resume() }, 'Carry on'), live && app.friends?.room && h('button.mid', { onclick: (e) => share(e.currentTarget, app.friends.room.code) }, 'Invite a friend'), !live && app.view?.tape?.length > 1 && h('button.mid', { onclick: () => app.go('replay') }, 'Replay'), !live && h('button.mid', { onclick: () => app.go('camera') }, 'Free camera'), app.canSub && h('button.mid', { onclick: () => app.go('subs') }, 'Substitutions'), h('button.mid', { onclick: () => app.go('help', 'pause') }, 'Controls'), h('button.mid', { onclick: () => { app.toggleSound(); app.go('pause'); } }, app.sound.on ? 'Sound on' : 'Sound off'), h('button.mid', { onclick: () => app.quit() }, live ? 'Leave the room' : app.match?.practice ? 'Leave practice' : 'Leave match'), live && h('p.note', 'The match keeps going while this is open.')));
 }
 
 export function subs(app, el) {

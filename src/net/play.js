@@ -17,20 +17,17 @@ const extra = {
   followLink() { const c = cleanCode(new URLSearchParams(location.search).get('join')); if (c.length === CODE_LENGTH && server()) this.joinRoom(c); },
 
   line2room() { return (this.friends = new Friends({ room: (r) => this.onRoom(r), frame: (b) => this.onFrame(b), end: (why) => this.roomEnded(why), link: (up) => { if (up && this.game instanceof GuestGame) this.game.newHost(); if (this.screen === 'room' && this.mode === 'menu') this.go('room'); } })); },
-  makeRoom() { this.go('joining'); this.line2room().make(packStar(this.star), 0); },
-  joinRoom(code) { this.go('joining'); this.line2room().join(code, packStar(this.star), Math.floor(Math.random() * (NICKS.length - 1)) + 1); },
+  makeRoom() { this.go('joining'); this.line2room().make(packStar(this.star, this.opts.star), 0); },
+  joinRoom(code) { this.go('joining'); this.line2room().join(code, packStar(this.star, this.opts.star), Math.floor(Math.random() * (NICKS.length - 1)) + 1); },
   leaveRoom() { this.friends?.leave(); this.friends = null; this.playing = null; this.early = []; remember(null); if (this.mode !== 'menu') this.leave(); this.go('online'); },
   roomEnded(why) { this.friends = null; this.playing = null; this.early = []; remember(null); if (this.mode !== 'menu') this.leave(); this.go('online', SORRY[why]); },
   toRoom() { this.leave(); this.screen = 'room'; if (this.friends?.room) this.onRoom(this.friends.room); else this.go('online'); },
 
   // --- the lobby
-  roomSettings() { const o = this.opts; return cleanSettings(this.friends?.room?.settings ?? { format: o.format, half: o.half, difficulty: o.difficulty, clubs: [this.teams[0].id, this.teams[1].id] }); },
+  roomSettings() { const o = this.opts; return cleanSettings(this.friends?.room?.settings ?? { format: this.format, half: o.half, difficulty: o.difficulty, clubs: [this.teams[0].id, this.teams[1].id] }); },
   setRoom({ club, ...o }) { const s = { ...this.roomSettings(), ...o }; if (club) s.clubs = s.clubs.map((c, i) => (i === club[0] ? club[1] : c)); this.friends.room.settings = s; this.friends.say({ t: 'settings', settings: s }); },
   setNick(n) { document.activeElement?.blur(); this.friends.say({ t: 'nick', nick: n }); },
-  async shareRoom(button) {
-    const url = link(this.friends.room.code), text = `Play ComPete with me. The room code is ${this.friends.room.code}.`;
-    try { if (navigator.share) return await navigator.share({ title: 'ComPete', text, url }); await navigator.clipboard.writeText(url); button.textContent = 'Link copied'; } catch (e) { if (e.name !== 'AbortError') button.textContent = 'Read out the code'; }
-  },
+  tellStar() { this.friends.say({ t: 'me', me: packStar(this.star, this.opts.star) }); },
   startRoom() { const f = this.friends, s = this.roomSettings(); f.say({ t: 'start', go: makeGo(s, f.room.people.filter((p) => p.on)) }); },
 
   // --- news from the server

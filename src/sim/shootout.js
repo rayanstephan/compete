@@ -36,11 +36,12 @@ const SIGHT = 0.3, HEAVY = 0.6; // free kicks: seconds the wall hides the ball f
  * @param {string} o.difficulty    easy | medium | hard | extreme
  * @param {object[][]} o.lineups   for each team, the goalkeeper then five kickers in order
  * @param {number[]} o.humans      teams steered by a person, such as [0]
+ * @param {boolean} o.practice    only the first team kicks, for as long as it likes, and nobody wins
  * @param {number[]} o.takers      for each team, how many of the five take turns (1: the first one takes every kick)
  */
 export function createShootout(o) {
   const s = {
-    shootout: true, kind: o.kind ?? 'pens', difficulty: o.difficulty ?? 'easy', format: SQUAD, pitch: PITCH, seed: o.seed ?? 1,
+    shootout: true, practice: !!o.practice, kind: o.kind ?? 'pens', difficulty: o.difficulty ?? 'easy', format: SQUAD, pitch: PITCH, seed: o.seed ?? 1,
     humans: o.humans ?? [0], takers: o.takers ?? [5, 5], players: [], ball: newBall(), score: [0, 0], kicks: [[], []], turn: 0, winner: -1,
     phase: 'set', phaseT: 0, tick: 0, cut: 0, net: null, events: [], spot: null, kicker: -1, keeper: -1, wall: [], from: null, shot: null, plan: null, asked: null, dive: null, sides: [0, 0],
     controllers: [], pred: [], scorers: [], bench: [[], []], subsUsed: [0, 0], subQueue: [], arcade: false, restart: null, // what the match view and menus look for
@@ -79,7 +80,7 @@ function setUp(s) {
     for (const p of s.players) if (!p.gk && p.off && !seen.has(p.id)) { seen.add(p.id); Object.assign(p, { off: false, x: GOAL - 33, z: (p.team ? 1 : -1) * (2.2 + i[p.team]++ * 0.8) }); p.face = Math.PI / 2; }
   }
   s.shot = s.plan = s.asked = s.dive = s.net = null; s.phase = 'set'; s.phaseT = 0; s.cut++;
-  s.events.push({ type: 'so_turn', p: s.kicker, k: s.keeper, team: s.turn, first: !s.kicks[0].length && !s.kicks[1].length, sudden: n >= BEST_OF && s.turn === 0, chance: chanceNow(s) });
+  s.events.push({ type: 'so_turn', p: s.kicker, k: s.keeper, team: s.turn, first: !s.kicks[0].length && !s.kicks[1].length, sudden: !s.practice && n >= BEST_OF && s.turn === 0, chance: s.practice ? null : chanceNow(s) });
 }
 
 // --- The kick --------------------------------------------------------------------------------------
@@ -120,7 +121,7 @@ function startRun(s, kick) {
 }
 
 const TRICKS = SPINS.filter((k) => !k.turn && k.id !== 'straight').map((k) => k.id);
-function kickerIdea(s) { // the computer picks its kick
+export function kickerIdea(s) { // the computer picks its kick
   const lv = LEVELS[s.difficulty], side = rnd(s) < 0.5 ? -1 : 1, power = lerp(...lv.power, rnd(s));
   if (!isFree(s) && rnd(s) < 0.07) return { z: rndN(s) * 0.2, y: 1.2, power: 0.1, curl: 0 }; // the cheeky one down the middle
   const z = side * lerp(...lv.wide, rnd(s)), y = rnd(s) < 0.55 ? lerp(0.15, 0.7, rnd(s)) : lerp(0.9, 2.05, rnd(s));
@@ -130,7 +131,7 @@ function kickerIdea(s) { // the computer picks its kick
   return { z, y: Math.max(0.6, y), power, curl: Math.sign(z - s.spot.z * 0.4) * lerp(0.2, 0.9, rnd(s)), mess: rnd(s) < lv.mess };
 }
 
-function keeperPlan(s) { // the computer decides where and when to dive
+export function keeperPlan(s) { // the computer decides where and when to dive
   const lv = LEVELS[s.difficulty], { looks: at, z, bend } = s.shot, rise = spinOf(s.shot.spin).rise * lv.swerve * Math.min(1, at.t), g = s.players[s.keeper], skill = clamp((g.r.gk - 60) / 35, 0, 1);
   if (isFree(s)) {
     // Sees it coming, but curl and a crowded view fool the eye.
@@ -140,7 +141,7 @@ function keeperPlan(s) { // the computer decides where and when to dive
   // Penalties: read it, or guess. Always shooting the same way gets noticed.
   const habit = Math.sign(z) === Math.sign(s.sides[s.turn]) ? Math.min(0.2, Math.abs(s.sides[s.turn]) * 0.07) : 0;
   if (rnd(s) < lv.read + habit + (skill - 0.5) * 0.1) s.plan = { t: lv.slow, z: clamp(at.z + rndN(s) * lv.err * 0.7, -3.5, 3.5), y: clamp(at.y + rise + rndN(s) * lv.err * 0.4, 0.15, 2.3) };
-  else { const w = rnd(s); s.plan = { t: -0.06 + rnd(s) * 0.12, z: w < 0.12 ? 0 : (w < 0.56 ? -1 : 1) * lerp(1.5, 3, rnd(s)), y: lerp(0.3, 1.9, rnd(s)) }; }
+  else { const w = rnd(s); s.plan = { t: -0.06 + rnd(s) * 0.12, z: w < 0.12 ? 0 : (w < 0.56 ? -1 : 1) * lerp(1.5, 3, rnd(s)) * (s.scale ?? 1), y: lerp(0.3, 1.9, rnd(s)) }; }
 }
 
 // --- The dive -------------------------------------------------------------------------------------
@@ -149,9 +150,9 @@ const ARMS = 1.2; // from the hips to the hands at full stretch
 
 const yours = (s) => ({ dive: isFree(s) ? LEVELS[s.difficulty].spring : 8.4 });
 // You choose where; on easy and medium your goalkeeper holds an early dive until it will meet the ball. On hard you time it too.
-const goodTime = (s, to) => (LEVELS[s.difficulty].tell == null ? -9 : s.shot.at.t - diveTime(yours(s), Math.abs(to.z - s.players[s.keeper].z)) - 0.08);
+export const goodTime = (s, to) => (LEVELS[s.difficulty].tell == null ? -9 : s.shot.at.t - diveTime(yours(s), Math.abs(to.z - s.players[s.keeper].z)) - 0.08);
 
-function startDive(s, to, mine) {
+export function startDive(s, to, mine) {
   const g = s.players[s.keeper], lv = LEVELS[s.difficulty], z = clamp(to.z, -3.75, 3.75), y = clamp(to.y, 0.12, 2.5), d = z - g.z, D = Math.abs(d), dir = Math.sign(d) || 1;
   const T = Math.max(0.17, mine ? diveTime(yours(s), D) : diveTime(lv, D, isFree(s))), stand = D < 0.6;
   s.dive = { t: 0, T, z0: g.z, z, y, dir, stand, move: stand ? d : dir * Math.max(0, D - ARMS), mine };
@@ -167,9 +168,9 @@ export function bodyLine(s) {
   const y = lerp(lerp(1.1, d.y, e), 0.25, fall), hip = lerp(lerp(0.9, 0.3 + d.y * 0.42, e), 0.25, fall);
   return [{ z: g.z - d.dir * 0.65 * e, y: hip * lerp(0.4, 0.8, e) }, { z: lerp(d.z0, d.z, e), y }];
 }
-const gapTo = (z, y, [a, b]) => { const dz = b.z - a.z, dy = b.y - a.y, t = clamp(((z - a.z) * dz + (y - a.y) * dy) / (dz * dz + dy * dy || 1), 0, 1); return hyp(z - a.z - dz * t, y - a.y - dy * t); };
+export const gapTo = (z, y, [a, b]) => { const dz = b.z - a.z, dy = b.y - a.y, t = clamp(((z - a.z) * dz + (y - a.y) * dy) / (dz * dz + dy * dy || 1), 0, 1); return hyp(z - a.z - dz * t, y - a.y - dy * t); };
 
-function moveKeeper(s) {
+export function moveKeeper(s) {
   const g = s.players[s.keeper], d = s.dive; if (!d) return;
   d.t += DT; const u = clamp(d.t / d.T, 0, 1), old = g.z, e = u * u * (3 - 2 * u);
   g.z = d.z0 + d.move * e + (d.stand ? 0 : d.dir * 0.25 * clamp((d.t - d.T) / 0.5, 0, 1)); g.vz = (g.z - old) / DT;
@@ -182,7 +183,7 @@ function settle(s, how) {
   s.kicks[s.turn].push({ ok, how, by: s.kicker, id: k.id });
   if (ok) { s.score[s.turn]++; s.scorers.push({ team: s.turn, by: s.kicker, id: k.id, own: false, assist: -1, minute: 0 }); }
   s.sides[s.turn] = clamp(s.sides[s.turn] * 0.6 + Math.sign(s.shot.z), -3, 3);
-  s.winner = decided(s); s.phase = ok ? 'goal' : 'dead'; s.phaseT = 0; s.shot.how = how;
+  s.winner = s.practice ? -1 : decided(s); s.phase = ok ? 'goal' : 'dead'; s.phaseT = 0; s.shot.how = how;
   s.events.push({ type: 'so_result', how, p: s.kicker, k: s.keeper, team: s.turn, winner: s.winner, score: [...s.score] });
 }
 
@@ -209,7 +210,7 @@ export function stepShootout(s, inputs = []) {
   for (const p of s.players) if (p !== g && p.act && (p.act.t += DT) >= p.act.dur) p.act = null;
 
   if (s.phase === 'set') {
-    if (human(s, s.turn)) { const kick = of(s.turn).kick; if (kick) startRun(s, kick); else if (s.phaseT > 45) startRun(s, { z: rndN(s) * 2, y: 0.8, power: 0.3, curl: 0 }); }
+    if (human(s, s.turn)) { const kick = of(s.turn).kick; if (kick) startRun(s, kick); else if (s.phaseT > 45 && !s.practice) startRun(s, { z: rndN(s) * 2, y: 0.8, power: 0.3, curl: 0 }); }
     else if (s.phaseT > 1.9) startRun(s, kickerIdea(s));
     return s;
   }
@@ -268,9 +269,9 @@ export function stepShootout(s, inputs = []) {
   // Aftermath: a goalkeeper who saved it gets up and celebrates.
   if (s.shot.how === 'save' && s.phaseT > 1.15 && !s.shot.up) { s.shot.up = true; g.act = b.held ? null : { type: 'celebrate', t: 0, dur: 4, lock: false }; s.dive = null; g.vz = 0; } // or stands there holding it
   if (g.act?.type === 'celebrate') g.act.t += DT;
-  if (s.phaseT > (s.winner >= 0 ? 3.4 : 2.9)) {
+  if (s.phaseT > (s.winner >= 0 ? 3.4 : s.practice ? 2 : 2.9)) {
     if (s.winner >= 0) { s.phase = 'full'; s.phaseT = 0; s.events.push({ type: 'full', score: [...s.score], winner: s.winner }); return s; }
-    s.turn = s.kicks[0].length > s.kicks[1].length ? 1 : 0; setUp(s);
+    s.turn = !s.practice && s.kicks[0].length > s.kicks[1].length ? 1 : 0; setUp(s);
   }
   return s;
 }

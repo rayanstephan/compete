@@ -1,14 +1,16 @@
-import { ARCADE, DT, HELP, HOLD, SETKICK } from './constants.js';
+import { canCross, fillBox } from './cross.js';
+import { ARCADE, DT, HELP, HOLD } from './constants.js';
 import { clamp, dist, hyp, wrap } from './util.js';
-import { dirOf, kickOffMate, pickReceiver } from './kicks.js';
+import { aimAt, dirOf, kickOffMate, pickReceiver } from './kicks.js';
 import { orderKick, startTackle } from './actions.js';
 import { aimed } from './rules.js';
+import { askDive, inGoal } from './duel.js';
 import { ahead } from './practice.js';
 import { SPINS } from './spins.js';
 
 // What one person's device sends each tick. Directions are pitch directions: +x is screen right,
 // +z is towards the camera. This small object is also all that online play needs to send.
-export const emptyInput = () => ({ x: 0, z: 0, sprint: false, pass: false, through: false, shoot: false, skill: false });
+export const emptyInput = () => ({ x: 0, z: 0, sprint: false, pass: false, through: false, shoot: false, skill: false, cross: false, set: 0 });
 
 export const newController = (team, name = '') => ({
   team, name, player: -1, prev: emptyInput(), charge: -1, key: null, style: null, tapT: 9, buffer: null, switchT: 0,
@@ -23,13 +25,18 @@ export function powerOf(m, c) {
   return c.key === 'shoot' ? HOLD.shot + (1 - HOLD.shot) * k : k;
 }
 
+// Shoot is still held down as a high ball arrives: meet it with the power so far.
+export const holding = (m, c) => (c && !m.arcade && c.key === 'shoot' && c.charge >= 0 && (m.ball.y > 1.25 || m.practice?.feed) ? { type: 'shot', power: powerOf(m, c) } : null);
+
 const setPlayer = (c, i) => { if (c.player !== i) { c.player = i; c.switchT = 0; } };
 
 export function autoSwitch(m, c) {
   const b = m.ball;
+  if (m.practice) return setPlayer(c, 0);
   c.switchT += DT;
   const taken = (i) => m.controllers.some((o) => o !== c && o.player === i);
   const mine = (i) => i >= 0 && m.players[i].team === c.team && !taken(i);
+  if (inGoal(m, c)) return setPlayer(c, m.duel.k);
   if (mine(b.owner)) return setPlayer(c, b.owner);
   if (b.owner < 0 && mine(b.target)) return setPlayer(c, b.target);
   const cur = m.players[c.player];
@@ -60,7 +67,8 @@ export function readController(m, c, inp) {
   c.prev = { ...inp }; c.tapT += DT;
   if (c.buffer && (c.buffer.life -= DT) <= 0) c.buffer = null;
   if (!p || (m.phase !== 'play' && m.phase !== 'set')) { c.charge = -1; c.key = null; return; }
-  if (m.phase === 'set' && m.restart.taker === p.i && aimed(m.restart)) return lineUp(m, c, p, inp, down);
+  if (m.phase === 'set' && m.restart.taker === p.i && aimed(m.restart)) { c.charge = -1; c.key = null; return lineUp(m, p, inp, down); }
+  if (m.duel?.k === p.i && inGoal(m, c)) { c.charge = -1; c.key = null; if (inp.set === 1) askDive(m, unpoint(m, inp)); return; }
   const has = b.owner === p.i;
   c.head = wrap(c.head + wrap(p.face - c.head) * 0.12); c.run += (hyp(p.vx, p.vz) - c.run) * 0.12;
   const attacking = m.practice || has || (b.owner < 0 && b.lastTeam === c.team) || (b.owner >= 0 && m.players[b.owner].team === c.team);
@@ -79,8 +87,8 @@ export function readController(m, c, inp) {
     if (down('through')) c.style = 'chip';
     if (down('skill')) c.style = 'curl';
   } else {
-    for (const k of ['pass', 'through', 'skill', 'shoot']) {
-      if (!down(k)) continue;
+    for (const k of ['pass', 'through', 'skill', 'shoot', 'cross']) {
+      if (!down(k) || (k === 'cross' && !canCross(m, p))) continue;
       if (!attacking && k === 'pass') {
         const i = bestDefender(m, c, (j) => m.controllers.some((o) => o !== c && o.player === j), p.i);
         if (i >= 0) setPlayer(c, i);
@@ -94,12 +102,14 @@ export function readController(m, c, inp) {
       c.charge = 0; c.key = k; c.style = null; c.from = c.head; c.pace = Math.max(c.run, hyp(p.vx, p.vz));
     }
   }
+  if (canCross(m, p)) fillBox(m, p);
   if (c.charge < 0) return;
   c.charge += DT;
   if (inp[c.key]) return; // still holding: it goes when they let go
   const key = c.key, power = powerOf(m, c);
   stop();
   if (!attacking) return startTackle(m, p, key !== 'shoot' || (m.arcade && inp.sprint), power);
+  if (key === 'cross') return has ? orderKick(m, p, { type: 'pass', cross: true, power, err: 0.7 }) : undefined;
   if (key === 'skill') return has ? orderKick(m, p, { type: 'skill', x: inp.x, z: inp.z, power, from: c.from, pace: c.pace }) : undefined;
   if (key === 'shoot' && !(m.phase === 'set' && b.held)) {
     // From your own half a "shot" is a long clearance. A keeper kicks long too.
@@ -114,29 +124,20 @@ export function readController(m, c, inp) {
   if (q) send({ type: 'pass', to: q.i, power, ...(!through ? {} : m.arcade ? { lob: true } : { through: true }), aim: has ? aim : null, bend: help.aim, err: 0.7 });
 }
 
-// How hard a lined-up kick would be if Shoot were let go now.
-export const strengthOf = (c) => (c.charge < 0 ? 0 : clamp(c.charge / SETKICK.charge, 0.05, 1));
+// --- Free kicks at goal and penalties. The person's device works out the whole kick, or the dive (src/kick-controls.js),
+// and sends it as a few ticks of ordinary controls with `set` on them, so it travels online like everything else.
+//   set 1: a point on the goal line    2: bend and power    3: the spin, and go
+const WIDE = 0.8, HIGH = 0.75; // how far outside the goal a point can be, as shares of its width and height
+const point = (m, { z, y }) => ({ ...emptyInput(), set: 1, x: clamp(z / (m.pitch.goalW * WIDE), -1, 1), z: clamp(y / (m.pitch.goalH * HIGH) - 1, -1, 1) });
+const unpoint = (m, i) => ({ z: i.x * m.pitch.goalW * WIDE, y: (i.z + 1) * m.pitch.goalH * HIGH });
+export const kickInputs = (m, k) => [point(m, k), { ...emptyInput(), set: 2, x: k.curl, z: k.power * 2 - 1 }, { ...emptyInput(), set: 3, x: Math.max(0, SPINS.findIndex((s) => s.id === k.spin)) / 10 }];
+export const diveInputs = (m, to) => [point(m, to)];
 
-// A free kick at goal or a penalty, seen from behind the ball: right on the stick is right along the goal,
-// up is higher. Skill steps through the spins. Holding Shoot sets the strength, and the stick then bends it more.
-function lineUp(m, c, p, inp, down) {
-  const r = m.restart, a = r.aim, d = dirOf(m, p.team);
-  if (r.go || r.ran) { c.charge = -1; return; }
-  if (c.charge < 0) {
-    a.side = clamp(a.side + inp.x * d * SETKICK.aim * DT, -1, 1);
-    a.up = clamp(a.up - inp.z * SETKICK.aim * DT, 0, 1);
-    a.bend = 0;
-    if (down('skill')) a.spin = SPINS[(SPINS.findIndex((s) => s.id === a.spin) + 1) % SPINS.length].id;
-    if (down('shoot')) { c.charge = 0; c.key = 'shoot'; }
-    else if ((down('pass') || down('through')) && r.type !== 'penalty') {
-      const q = pickReceiver(m, p, null, false);
-      if (q) orderKick(m, p, { type: 'pass', to: q.i, err: 0.7 });
-    }
-    return;
-  }
-  c.charge += DT;
-  a.bend += (inp.x * d - a.bend) * 0.14;
-  if (inp.shoot) return;
-  orderKick(m, p, { type: 'shot', power: strengthOf(c), aim: { ...a } });
-  c.charge = -1;
+function lineUp(m, p, inp, down) {
+  const r = m.restart, a = r.aim;
+  if (r.go || r.ran) return;
+  if (inp.set === 1) Object.assign(a, aimAt(m, unpoint(m, inp)));
+  else if (inp.set === 2) { a.bend = inp.x; a.power = (inp.z + 1) / 2; }
+  else if (inp.set === 3) { a.spin = (SPINS[Math.round(inp.x * 10)] ?? SPINS[0]).id; const { power, ...aim } = a; orderKick(m, p, { type: 'shot', power, aim }); }
+  else if (down('pass') && r.type !== 'penalty') { const q = pickReceiver(m, p, null, false); if (q) orderKick(m, p, { type: 'pass', to: q.i, err: 0.7 }); }
 }

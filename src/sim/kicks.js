@@ -18,7 +18,7 @@ export function release(m, p, v, spin, target = -1) {
   b.kn = 0; Object.assign(b, v, spin);
   b.owner = -1; b.held = false; b.freeT = 0;
   b.last = p.i; b.lastTeam = p.team; b.block = p.i; b.blockT = 0.35;
-  b.target = target; b.shot = null; b.over = false; b.hot = 0; b.foot = b.sure = false;
+  b.target = target; b.shot = null; b.over = false; b.hot = 0; b.foot = b.sure = b.cross = false;
   p.guard = 0;
   m.predT = 0;
 }
@@ -122,10 +122,10 @@ export function doPass(m, p, { to, through = false, lob = false, aim = null, ben
 
 // power 0..1, aimZ -1..1 across the goal (null picks the side away from the goalkeeper).
 // style: 'chip' floats it over the keeper, 'curl' bends it round them, null is a straight strike.
-export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over = false, style = null, setPiece = null, aim = null }) {
-  if (aim) return doAimed(m, p, aim, power);
+export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over = false, style = null, setPiece = null, aim = null, plan = null, first = false }) {
+  if (aim) return doAimed(m, p, { aim, power, plan });
   const b = m.ball, P = m.pitch, d = dirOf(m, p.team), arc = m.arcade, fire = arc && m.fire === p.team;
-  const gx = d * P.length / 2, half = P.goalW / 2;
+  const gx = d * P.length / 2, half = P.goalW / 2, volley = first && b.y > 0.3;
   const L = hyp(gx - b.x, b.z);
   if (aimZ === null) {
     const k = m.players.find((q) => q.gk && q.team !== p.team);
@@ -145,7 +145,7 @@ export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over
   if (style === 'chip') y = P.goalH - 0.55 + rndN(m) * miss * 0.4;
   if (kick) y = Math.max(y, lerp(1, P.goalH - 0.3, power) + rndN(m) * miss * 0.3);
   y = Math.max(BALL_R, y);
-  let speed = header ? 11 + 6 * power : lerp(16, 32, Math.pow(power, 0.8)) * (0.86 + 0.14 * p.r.sho / 80);
+  let speed = header ? 13 + 8 * power : lerp(16, 32, Math.pow(power, 0.8)) * (0.86 + 0.14 * p.r.sho / 80);
   if (arc && !header) speed = lerp(ARCADE.shotMin, ARCADE.shotMax, over ? 0.65 : power) * (fire ? ARCADE.fireShot : 1);
   if (style === 'curl' || kick) speed *= 0.84;
   // Shots across the body bend back in towards the far corner. A curler bends much more.
@@ -160,11 +160,11 @@ export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over
     for (let k = 0; k < 9 && heightAt(b, v, spin, m.restartWall) < 2.15; k++) { T *= 1.07; v = solveKick(b, { x: gx, y, z }, T, spin); }
   }
   release(m, p, v, spin);
-  b.shot = { by: p.i, team: p.team, t: 0, dist: L };
+  b.shot = { by: p.i, team: p.team, t: 0, dist: L, quick: header || volley || over }; // no swing of the leg to read it from
   b.over = over; b.hot = big ? 2 : 0;
   m.stats[p.team].shots++;
   if (big) m.events.push({ type: 'super', p: p.i });
-  m.events.push({ type: 'shot', p: p.i, power: over ? 1 : power, header, dist: L, over, style });
+  m.events.push({ type: 'shot', p: p.i, power: over ? 1 : power, header, dist: L, over, style, volley });
 }
 
 // A free kick or penalty someone lined up. side, bend: -1..1 along z. up: 0..1. spin: see spins.js. Returns how the
@@ -177,7 +177,7 @@ export function aimedKick(m, p, { side, up, bend, spin }, power, men, wall, off 
   // Over the wall unless it bends round it: slow it down until it clears their heads.
   let k = launch(b, to, o);
   for (let i = 0; i < 14 && men?.length && hitsWall(m, b, k.v, k.spin, men, wall); i++) { o.ease *= 1.07; k = launch(b, to, o); }
-  return luck === null ? k : launch(b, to, { ...o, luck });
+  return luck === null ? k : { ...launch(b, to, { ...o, luck }), calm: k }; // calm: without the wobble
 }
 
 function hitsWall(m, b, v, spin, men, wall) {
@@ -186,10 +186,19 @@ function hitsWall(m, b, v, spin, men, wall) {
   return g.y < 2 && men.some((i) => Math.abs((m.players[i].x - b.x) * (g.z - b.z) - (m.players[i].z - b.z) * (g.x - b.x)) / hyp(g.x - b.x, g.z - b.z) < 0.6);
 }
 
-function doAimed(m, p, aim, power) {
+// Where a point on the goal line, { z, y } in metres, is on the scales the match uses: side -1..1 post to post, up 0..1.
+export const aimAt = (m, { z, y }) => ({ side: z / (m.pitch.goalW / 2 - 0.35), up: (y - 0.3) / (m.pitch.goalH - 0.6) });
+
+// Everything about a lined-up kick is settled when the run-up starts, chance included, so a goalkeeper can be told what is coming.
+export function planAimed(m, p, { aim, power, err = SETKICK.err[m.difficulty], mess = false }) {
   const b = m.ball, far = hyp((dirOf(m, p.team) * m.pitch.length) / 2 - b.x, b.z) / 20, skill = 0.6 + clamp((100 - p.r.sho) / 40, 0.1, 1.4);
-  const kind = spinOf(aim.spin), miss = kind.wild * SETKICK.err[m.difficulty] * (0.4 + 0.6 * far) * skill * (1 + Math.max(0, power - 0.85) * 5) * (m.restartWall ? 1 : 1.5);
-  const { v, spin, L } = aimedKick(m, p, aim, power, m.wallMen, m.restartWall, { z: rndN(m) * miss, y: rndN(m) * miss * 0.6 }, kind.wobble ? rnd(m) : null);
+  const kind = spinOf(aim.spin), r = m.restart, miss = kind.wild * err * (0.4 + 0.6 * far) * skill * (1 + Math.max(0, power - 0.85) * 5) * (r?.shot ? 1 : 1.5);
+  return aimedKick(m, p, aim, power, r?.shot && !mess ? r.men : null, r?.wall, { z: rndN(m) * miss, y: rndN(m) * miss * 0.6 }, kind.wobble ? rnd(m) : null);
+}
+
+function doAimed(m, p, { aim, power, plan }) {
+  const b = m.ball;
+  const { v, spin, L } = plan, kind = spinOf(aim.spin);
   release(m, p, v, spin);
   b.shot = { by: p.i, team: p.team, t: 0, dist: L, rise: kind.rise };
   m.stats[p.team].shots++;

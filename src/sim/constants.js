@@ -64,6 +64,19 @@ export const ARCADE = {
   helpPerGoal: 0.05, helpMax: 0.15, // the side behind gets a little more accurate
 };
 
+// A header: seconds from leaving the ground to meeting the ball, lowest ball worth jumping for, and how far above their own height a player gets, m.
+// A cross. deep: how much of the pitch, from their goal line, it can come from   wide: how far from the middle, as a share of the width
+// drop: where it can come down, in box depths from the goal line   high: height there, m   time, perMetre: seconds in the air   run: speed teammates can arrive at, m/s
+// wait: how far short of the spot they hold their run, m   err: how far it can drift, m
+// guard: how near a defender must be to cut it out in the air, m, by difficulty (0.74 for any other ball)
+export const CROSS = { deep: 0.34, wide: 0.2, drop: [0.45, 0.62, 0.85], high: 1.95, time: 0.72, perMetre: 0.02, run: 5.5, wait: 2, err: 1.1, guard: { easy: 0.2, medium: 0.32, hard: 0.46, extreme: 0.6 } };
+export const HEADER = { jump: 0.25, low: 1.5, rise: 0.4 };
+
+// Bicycle kicks outside arcade. hang: seconds from leaving the ground to the strike.  low, high: height of the ball, m, when it is struck.
+// reach: metres from the player the ball may come down.  back: how far you must face away from goal (cosine, -1 is exactly).
+// err: how much wilder than a normal shot.  power: at least this hard.  dare: how often a computer player with the chance goes for it.
+export const BICYCLE = { hang: 0.4, low: 1.5, high: 2.3, reach: 1.1, back: -0.35, range: 4, err: 1.6, power: 0.6, dare: 0.3 };
+
 // Everything that makes the computer easier or harder lives in this table.
 //  think:   seconds between decisions        err:     aim error multiplier
 //  speed:   running speed multiplier          tackle:  tackle attempts per second when close
@@ -72,16 +85,17 @@ export const ARCADE = {
 //  press:   how many players hunt the ball    lead:    how well runs and passes are anticipated
 //  bite:    chance a skill move fools them    smash:   arcade big tackles per second when close
 //  foul:    how often a mistimed tackle is a foul, as a share of the chances in REF
+// hands:   how much further, in metres, a goalkeeper's arm reaches for a shot they have seen     grip: how surely they catch it     misread: share of shots they see late
 export const DIFFICULTY = {
-  easy:   { think: 0.4, err: 1.35, speed: 0.93, tackle: 1.4, win: -0.04, keeper: 0.28, reach: 1, shoot: 1, press: 1, lead: 0.5, bite: 0.85, smash: 0.25, foul: 0.3 },
-  medium: { think: 0.18, err: 0.9, speed: 1.05, tackle: 2.8, win: 0.16, keeper: 0.23, reach: 1.13, shoot: 1.1, press: 1, lead: 0.85, bite: 0.55, smash: 0.7, foul: 0.65 },
-  hard:   { think: 0.08, err: 0.5, speed: 1.12, tackle: 4.4, win: 0.3, keeper: 0.16, reach: 1.32, shoot: 1.2, press: 2, lead: 1, bite: 0.25, smash: 1.3, foul: 0.65 },
-  extreme: { think: 0.05, err: 0.28, speed: 1.26, tackle: 8, win: 0.5, keeper: 0.12, reach: 1.5, shoot: 1.7, press: 2, lead: 1, bite: 0.12, smash: 1.7, foul: 0.65 },
+  easy:   { think: 0.4, err: 1.35, speed: 0.93, tackle: 1.4, win: -0.04, keeper: 0.21, reach: 1.15, hands: 0.2, misread: 0.26, grip: 1.2, shoot: 1, press: 1, lead: 0.5, bite: 0.85, smash: 0.25, foul: 0.3 },
+  medium: { think: 0.18, err: 0.9, speed: 1.05, tackle: 2.8, win: 0.16, keeper: 0.19, reach: 1.22, hands: 0.2, misread: 0.2, grip: 1.3, shoot: 1.1, press: 1, lead: 0.85, bite: 0.55, smash: 0.7, foul: 0.65 },
+  hard:   { think: 0.08, err: 0.5, speed: 1.12, tackle: 4.4, win: 0.3, keeper: 0.14, reach: 1.4, hands: 0.18, misread: 0.15, grip: 1.4, shoot: 1.2, press: 2, lead: 1, bite: 0.25, smash: 1.3, foul: 0.65 },
+  extreme: { think: 0.05, err: 0.28, speed: 1.26, tackle: 8, win: 0.5, keeper: 0.1, reach: 1.55, hands: 0.24, misread: 0.11, grip: 1.45, shoot: 1.7, press: 2, lead: 1, bite: 0.12, smash: 1.7, foul: 0.65 },
 };
 // The names on the buttons, easiest first.
 export const LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard', extreme: 'Extreme' };
 // Computer teammates of a human always play at this level.
-export const TEAMMATE = { ...DIFFICULTY.medium, speed: 1, err: 0.9, tackle: 0.8, keeper: 0.25, reach: 1.06, smash: 0.35, foul: 0.6 };
+export const TEAMMATE = { ...DIFFICULTY.medium, speed: 1, err: 0.9, tackle: 0.8, keeper: 0.2, reach: 1.2, hands: 0.1, misread: 0.13, grip: 1.3, smash: 0.35, foul: 0.6 };
 // Help for the person playing. aim: how far a pass may bend towards a teammate, in radians.
 // shot: error multiplier. touch: first touch error. loose: how far the ball runs on when dribbling.
 export const HELP = {
@@ -103,6 +117,5 @@ export const REF = { stand: 0.42, slide: 0.7, behind: 1.5, box: 0.4, eleven: 1.5
 export const HOLD = { tap: 0.16, full: 0.8, shot: 0.3, near: 10, far: 40, pace: 7, ahead: 0.9, clear: [0.38, 0.6], skill: 0.35, lunge: 0.35, foul: 0.5, throwNear: 13, throwFar: 26 };
 
 // Free kicks at goal and penalties, when a person lines them up.
-//  back: length of the run-up    time: seconds before it is taken for you    aim: how fast the target moves, 1/s
-//  charge: seconds to full strength    curl: most sidespin, rad/s    err: how far it may miss, in metres at 20 m, by difficulty
-export const SETKICK = { back: 2.3, time: 15, aim: 1.25, charge: 1.4, curl: 60, slow: 17, fast: 30, err: { easy: 0.35, medium: 0.7, hard: 1.1, extreme: 1.1 } };
+//  back: length of the run-up    time: seconds before it is taken for you    curl: most sidespin, rad/s    err: how far it may miss, in metres at 20 m, by difficulty
+export const SETKICK = { back: 3, off: 0.62, time: 30, curl: 60, slow: 17, fast: 30, err: { easy: 0.35, medium: 0.7, hard: 1.1, extreme: 1.1 } };
