@@ -303,7 +303,8 @@ function takeRestart(m) {
     if (r.type === 'freekick' || r.type === 'penalty') {
       const gx = (d * P.length) / 2 - r.x, a = r.shot || r.type === 'penalty' ? Math.atan2(gx, -r.z) : Math.atan2(d, 0);
       const back = aimed(r) ? SETKICK.back : 0.55;
-      t.x = r.x - Math.sin(a) * back; t.z = r.z - Math.cos(a) * back; t.face = a;
+      const from = aimed(r) ? a - (t.left ? 1 : -1) * SETKICK.off : a; // to the side of the standing foot, so that the ball can be seen
+      t.x = r.x - Math.sin(from) * back; t.z = r.z - Math.cos(from) * back; t.face = from;
     }
   };
   Object.assign(b, newBall(), { x: r.x, z: r.z });

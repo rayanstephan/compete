@@ -8,7 +8,7 @@ const TRAIL = 26;
 
 // --- cameras: { pos, look, fov, near }
 // The framing works from the width of the goal, so a phone held upright sees all of it too.
-export const wideEnough = (width, away, aspect) => clamp((Math.atan(width / 2 / away / aspect) * 360) / Math.PI, 24, 74);
+export const wideEnough = (width, away, aspect) => clamp((Math.atan(width / 2 / away / aspect) * 360) / Math.PI, 24, 94);
 
 // Low behind the ball, tilted so that the ball sits near the bottom of the screen and the goal near the top. t: seconds since the strike.
 export function behindBall({ x, z, d, X, goalW, free, left, aspect, t = 0 }) {

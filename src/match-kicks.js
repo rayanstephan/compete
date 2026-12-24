@@ -26,10 +26,10 @@ const extra = {
   kickInput(m) {
     const n = this.kickNow(), role = n && (n.mine ? 'take' : 'keep');
     if (role !== this.was) {
-      this.was = role; document.body.classList.toggle('shooting', !!role); this.input.clear(); this.todo.length = 0; // no thumb may be left holding a button that is gone
+      this.was = role; if (role) document.body.classList.add('shooting'); this.input.clear(); this.todo.length = 0; // no thumb may be left holding a button that is gone; they come back with the ordinary view
       if (role) { this.kicks.fresh(); const r = m.restart, by = this.infoOf(r.taker), pen = r.type === 'penalty'; this.last = { role, t: performance.now() }; this.hud.yell(n.mine ? (pen ? 'Your penalty' : 'Your free kick') : 'You’re in goal', n.mine ? by.name : `against ${by.name}`); }
     }
-    if (!n) return null;
+    if (!n) { if (!this.view.spot && document.body.classList.contains('shooting')) { document.body.classList.remove('shooting'); this.input.clear(); } return null; }
     const w = this.kicks.read(); if (!this.todo.length) { if (w.kick && n.set) this.todo = kickInputs(m, w.kick); else if (w.dive) this.todo = diveInputs(m, w.dive); }
     const pass = this.kicks.short; this.kicks.short = false; return this.todo.shift() ?? { ...emptyInput(), pass };
   },

@@ -105,4 +105,4 @@ export const HOLD = { tap: 0.16, full: 0.8, shot: 0.3, near: 10, far: 40, pace: 
 
 // Free kicks at goal and penalties, when a person lines them up.
 //  back: length of the run-up    time: seconds before it is taken for you    curl: most sidespin, rad/s    err: how far it may miss, in metres at 20 m, by difficulty
-export const SETKICK = { back: 2.3, time: 30, curl: 60, slow: 17, fast: 30, err: { easy: 0.35, medium: 0.7, hard: 1.1, extreme: 1.1 } };
+export const SETKICK = { back: 3, off: 0.62, time: 30, curl: 60, slow: 17, fast: 30, err: { easy: 0.35, medium: 0.7, hard: 1.1, extreme: 1.1 } };
