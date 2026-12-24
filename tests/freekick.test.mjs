@@ -1,7 +1,7 @@
 // Fouls, and lining up a free kick or a penalty.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aimedKick, createMatch, emptyInput, flyBall, kickInputs, diveInputs, SPINS, step } from '../src/sim/index.js';
+import { aimedKick, createMatch, emptyInput, flyBall, kickInputs, cancelInputs, diveInputs, SPINS, step } from '../src/sim/index.js';
 import { stopPlay } from '../src/sim/rules.js';
 
 const side = (k, n) => Array.from({ length: n }, (_, i) => ({ id: k + i, height: 180, foot: 'R', ratings: { pac: 80, sho: 80, pas: 80, dri: 80, def: 70, phy: 75, gk: i ? 10 : 82 } }));
@@ -78,4 +78,17 @@ test('when the computer takes one you are the goalkeeper, and it is your dive th
 test('after the kick you are back in the match with an outfield player', () => {
   const m = against(5, 'penalty'); for (let i = 0; i < 900 && !(m.phase === 'play' && !m.duel && m.ball.owner >= 0 && !m.players[m.ball.owner].gk); i++) step(m, [emptyInput()]);
   assert.equal(m.duel, null); assert.ok(!m.players[m.controllers[0].player].gk);
+});
+test('a free kick or a penalty can be called off during the run-up and lined up again', () => {
+  for (const type of ['freekick', 'penalty']) for (const wait of [2, 20]) {
+    const m = setUp(11, type), r = m.restart, p = m.players[r.taker], k = m.players[m.duel.k], was = [p.x, p.z, p.face, k.z]; let todo = kickInputs(m, { z: 1, y: 1, power: 0.9, curl: 0, spin: 'dip' }); while (todo.length) step(m, [todo.shift()]);
+    for (let i = 0; i < wait; i++) step(m, [emptyInput()]); assert.ok(r.go); step(m, cancelInputs()); assert.ok(!r.go && !r.ran && m.phase === 'set' && m.duel.at === null); assert.deepEqual([p.x, p.z, p.face, k.z], was);
+    for (let i = 0; i < 60; i++) step(m, [emptyInput()]); assert.equal(m.phase, 'set', 'it waits'); assert.equal(kick(m, { spin: 'float', power: 0.3 }).spin, 'float');
+  }
+});
+test('a pass from a free kick can be called off too', () => {
+  const m = setUp(11, 'freekick'); step(m, [{ ...emptyInput(), pass: true }]); assert.ok(m.restart.go); step(m, [emptyInput()]); step(m, cancelInputs()); assert.ok(!m.restart.go); assert.ok(kick(m, {}));
+});
+test('in goal in a match your keeper sets off as soon as you choose', () => {
+  for (const difficulty of ['easy', 'medium', 'hard']) { const m = against(11, 'penalty', { difficulty }), k = m.players[m.duel.k], z = k.z; while (!(m.duel.t > -0.6)) step(m, [emptyInput()]); step(m, diveInputs(m, { z: 2.4, y: 1 })); for (let i = 0; i < 8; i++) step(m, [emptyInput()]); assert.ok(k.z > z + 0.02, difficulty); }
 });

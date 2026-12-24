@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createShootout, stepShootout, kickPath, SQUAD } from '../src/sim/index.js';
+import { createShootout, stepShootout, kickPath, tellOf, canCallOff, patient, SQUAD } from '../src/sim/index.js';
 import { chanceNow, decided } from '../src/sim/shootout.js';
 import { readStroke } from '../src/input/swipe.js';
 
@@ -51,4 +51,31 @@ test('strokes: target, curl from the bend, and taps ignored', () => {
   const slow = readStroke(draw(700, 0), 800), bent = readStroke(draw(300, 90), 800), other = readStroke(draw(300, -90), 800);
   assert.equal(slow.x, 600); assert.equal(slow.y, 300); assert.equal(slow.curl, 0); assert.ok(bent.curl > 0.2 && other.curl < -0.2);
   assert.equal(readStroke([{ x: 1, y: 1, t: 0 }, { x: 2, y: 1, t: 9 }], 800), null); assert.equal(readStroke(draw(300, 0).reverse().map((p, i) => ({ ...p, t: i * 30 })), 800), null);
+});
+test('a kick can be called off until the ball is struck, with nothing used up, and then taken another way', () => {
+  for (const kind of ['pens', 'free']) for (const wait of [1, 30, 55]) {
+    const s = createShootout({ kind, difficulty: 'medium', seed: 4, lineups: [side('a'), side('b')] }), k = s.players[s.kicker], g = s.players[s.keeper], was = [k.x, k.z, k.face, g.x, g.z, g.face], b = { ...s.ball }, cut = s.cut;
+    stepShootout(s, [{ kick: { z: 2, y: 1, power: 0.9, curl: 0, spin: 'dip' } }]); for (let i = 0; i < wait; i++) stepShootout(s, [{}]); assert.equal(s.phase, 'run'); assert.ok(canCallOff(s));
+    stepShootout(s, [{ cancel: true }]); assert.equal(s.phase, 'set'); assert.deepEqual([k.x, k.z, k.face, g.x, g.z, g.face], was); assert.deepEqual({ ...s.ball }, b); assert.deepEqual(s.kicks, [[], []]); assert.equal(s.cut, cut + 1); assert.ok(!k.act && !s.shot && !s.plan && !s.dive);
+    stepShootout(s, [{ kick: { z: -2, y: 1, power: 0.4, curl: 0, spin: 'float' } }]); assert.equal(s.shot.spin, 'float'); assert.ok(s.shot.z < 0);
+    while (s.phase === 'run') stepShootout(s, [{}]); stepShootout(s, [{ cancel: true }]); assert.equal(s.phase, 'play', 'too late'); while (s.phase === 'play') stepShootout(s, [{}]); assert.equal(s.kicks[0].length, 1);
+  }
+});
+test('calling it off does not buy more time online, nor a look at which way a friend dives', () => {
+  const s = createShootout({ kind: 'pens', difficulty: 'easy', seed: 4, people: [['a'], ['b']], lineups: [side('a'), side('b')] }), kick = { z: 2, y: 1, power: 0.5, curl: 0 };
+  let n = 0; while (s.phase !== 'play') { stepShootout(s, [s.phase === 'set' ? { kick } : s.phaseT > 0.7 ? { cancel: true } : {}, {}]); assert.ok(++n < 60 * 30); }
+  const r = createShootout({ kind: 'pens', difficulty: 'easy', seed: 4, people: [['a'], ['b']], lineups: [side('a'), side('b')] }); stepShootout(r, [{ kick }, {}]); for (let i = 0; i < 25; i++) stepShootout(r, [{}, { dive: { z: 2, y: 1 } }]); stepShootout(r, [{ cancel: true }, {}]); assert.equal(r.phase, 'run');
+});
+test('the goalkeeper moves at once when a side is chosen, before the marker shows, and another choice can still be made', () => {
+  for (const difficulty of ['easy', 'medium', 'hard', 'extreme']) for (const kind of ['pens', 'free']) {
+    const s = createShootout({ kind, difficulty, seed: 9, humans: [1], lineups: [side('a'), side('b')] }), g = s.players[s.keeper]; while (s.phase === 'set') stepShootout(s, [{}]); while (s.shot.t < -0.6) stepShootout(s, [{}]);
+    const z = g.z; assert.equal(tellOf(s), null); stepShootout(s, [{ dive: { z: 2.5, y: 1 } }]); for (let i = 0; i < 8; i++) stepShootout(s, [{}]); assert.ok(g.z > z + 0.02, `${difficulty} ${kind} ${g.z - z}`);
+    if (patient(s)) { stepShootout(s, [{ dive: { z: -2.5, y: 1 } }]); while (!s.dive) stepShootout(s, [{}]); assert.equal(s.dive.dir, -1); }
+  }
+});
+test('on easy a side picked before the run-up is remembered, and saves as well as one picked late', () => {
+  for (const difficulty of ['easy', 'medium']) { const got = [0, 0]; for (const late of [0, 1]) for (let seed = 1; seed < 40; seed++) {
+    const s = createShootout({ kind: 'pens', difficulty, seed, humans: [1], lineups: [side('a'), side('b')] }), twin = structuredClone(s); while (!twin.shot) stepShootout(twin, [{}]); const { z, y } = twin.shot.at; let asked = false;
+    while (!s.kicks[0].length) { const go = !asked && (late ? s.phase === 'run' && s.shot.t > -0.1 : s.phaseT > 0.5); asked ||= go; stepShootout(s, [go ? { dive: { z, y } } : {}]); } got[late] += !s.kicks[0][0].ok; }
+    assert.ok(got[0] > 28 && got[1] - got[0] < 6, `${difficulty} ${got}`); }
 });
