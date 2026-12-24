@@ -5,6 +5,7 @@ const [difficulty = 'easy', n = 12, format = 5, tweak = '{}'] = process.argv.sli
 Object.assign(DIFFICULTY[difficulty], JSON.parse(tweak)); // try out numbers, e.g. '{"press":1}'
 const mk = (k) => Array.from({ length: +format }, (_, i) => ({ id: k + i, height: 180, foot: 'R', ratings: { pac: 84, sho: 82, pas: 80, dri: 82, def: 70, phy: 75, gk: i ? 10 : 83 } }));
 let w = 0, d = 0, l = 0, gf = 0, ga = 0, sh = [0, 0], on = [0, 0];
+const held = [0, 0];
 const ref = { 'fouls by you': 0, 'fouls by them': 0, yellow: 0, red: 0, 'free kicks in range': 0, penalties: 0 };
 for (let s = 0; s < n; s++) {
   const m = createMatch({ format: +format, difficulty, seed: s * 101 + 7, half: 120, humans: [{ team: 0 }], lineups: [mk('a'), mk('b')] });
@@ -23,10 +24,12 @@ for (let s = 0; s < n; s++) {
       } else { hold = 0; const q = m.players[b.owner] ?? b, dx = q.x + (q.vx ?? 0) * 0.3 - p.x, dz = q.z + (q.vz ?? 0) * 0.3 - p.z, k = Math.hypot(dx, dz) || 1; inp.x = dx / k; inp.z = dz / k; inp.sprint = k > 3; inp.shoot = b.owner >= 0 && m.players[b.owner].team === 1 && k < 1.3 && r % 2 === 0; }
     }
     const was = m.phase; step(m, [inp]);
-    for (const e of m.events) if (e.type === 'foul') ref[m.players[e.p].team ? 'fouls by them' : 'fouls by you']++; else if (e.type === 'card') ref[e.colour]++; else if (e.type === 'penalty') ref.penalties++;
+    for (const e of m.events) if (e.type === 'save' && e.shot) held[m.players[e.p].team] += e.held; else if (e.type === 'foul') ref[m.players[e.p].team ? 'fouls by them' : 'fouls by you']++; else if (e.type === 'card') ref[e.colour]++; else if (e.type === 'penalty') ref.penalties++;
     if (was !== 'set' && m.phase === 'set' && m.restart.shot) ref['free kicks in range']++;
   }
   const [a, c] = m.score; gf += a; ga += c; a > c ? w++ : a < c ? l++ : d++; for (const t of [0, 1]) { sh[t] += m.stats[t].shots; on[t] += m.stats[t].onTarget; }
 }
 console.log(difficulty, format, tweak === '{}' ? '' : tweak, `won ${w} drew ${d} lost ${l}  goals ${(gf / n).toFixed(1)}-${(ga / n).toFixed(1)}  shots ${(sh[0] / n).toFixed(1)}(${(on[0] / n).toFixed(1)})-${(sh[1] / n).toFixed(1)}(${(on[1] / n).toFixed(1)})`);
+const pct = (a, b) => `${b ? Math.round((a / b) * 100) : 0}%`;
+console.log(`  goalkeepers stop: yours ${pct(on[1] - ga, on[1])} (catch ${pct(held[0], on[1])}), theirs ${pct(on[0] - gf, on[0])} (catch ${pct(held[1], on[0])})`);
 console.log('  a match:', Object.entries(ref).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join(', '));
