@@ -9,7 +9,7 @@ export class Tags {
     const seen = new Set(), live = ['play', 'set', 'run'].includes(m.phase) && !(m.shootout && m.phase === 'set' && !m.hold && m.phaseT < 1.6); // not across the big words
     (m.tagged ?? m.controllers).forEach((c, i) => {
       const who = i && live && c.player >= 0 ? f.room.people.find((p) => 'p' + p.id === c.name) : null; if (!who) return;
-      const p = m.players[c.player], v = view.ball.position.clone().set(p.x, p.height / 100 + 0.35, p.z).project(view.cam); if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return;
+      const p = m.players[c.player], v = view.ball.position.clone().set(p.x, p.height / 100 + 0.35, p.z).project(view.cam); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return;
       let t = this.tag.get(c.name); if (!t) { t = h('b.nametag'); this.layer.append(t); this.tag.set(c.name, t); }
       if (t.textContent !== NICKS[who.nick]) t.textContent = NICKS[who.nick]; t.classList.toggle('foe', c.team !== game.team); seen.add(c.name);
       t.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px) translate(-50%, -100%)`;

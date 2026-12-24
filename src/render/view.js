@@ -6,11 +6,13 @@ import { makeStadium, makeSky } from './stadium.js';
 import { aimed, clockMinute, dirOf } from '../sim/index.js';
 import { makeBall } from './ball.js';
 import { KickMarks, aimCamera, behindBall, behindGoal, goalPoint, guard, stance } from './kick-view.js';
+import { fieldView } from './field-view.js';
 import { Arcade } from './arcade.js';
 import { Blast } from './blast.js';
 import { GoalSign, SIGN } from './goal-sign.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const SIDE_FOV = 30;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const KEEPER_KITS = [
   { shirt: '#39c06c', shirt2: '#39c06c', pattern: 'plain', sleeves: '#39c06c', shorts: '#1c5c38', socks: '#39c06c', number: '#0d1a14' },
@@ -50,7 +52,7 @@ export class MatchView {
     this.kick = new KickMarks(s, P.length / 2); this.foul = null;
     this.nets = this.stadium.group.children.filter((o) => o.isMesh && o.material.transparent && (!o.frustumCulled || Math.abs(o.position.x) === P.length / 2)); // the backs and sides of both goals
     this.focus = new T.Vector3(); this.cut = -1; this.joy = 0.15; this.shake = 0; this.zoom = 1;
-    this.warm = 0;
+    this.warm = 0; this.side = 0; this.down = false; // side: your team. down: look down the field (field-view.js) instead of from the side
   }
 
   // A substitute comes on: give player i a new body.
@@ -64,7 +66,7 @@ export class MatchView {
     // Show a steady width of pitch: a phone held upright sees taller, not tiny players.
     const P = this.m.pitch, want = P.length > 80 ? 36 : P.length > 60 ? 30 : 25.5;
     const vis = this.cam.aspect > 1.2 ? want : want * lerp(0.55, 1, clamp((this.cam.aspect - 0.45) / 0.75, 0, 1));
-    this.dist = vis / 2 / (Math.tan((this.cam.fov * Math.PI) / 360) * this.cam.aspect);
+    this.dist = vis / 2 / (Math.tan((SIDE_FOV * Math.PI) / 360) * this.cam.aspect);
     this.dist = clamp(this.dist, 17, 62);
     this.cam.updateProjectionMatrix();
   }
@@ -110,14 +112,24 @@ export class MatchView {
   // A point on the screen as a point on the goal line. Used to draw a shot or tap a dive.
   goalPoint(x, y, from = null, plane = null) { return goalPoint(this.cam, this.w, this.h, x, y, from, plane ?? (this.spot?.d ?? 1) * (this.m.pitch.length / 2)); }
 
+  // Down the field or from the side. team: whose attack to stand behind.
+  look(down, team = this.side) {
+    this.side = team; if (this.down === down) return; this.down = down; this.behind = null; // null: go straight there
+    const c = this.sun.shadow.camera, k = down ? 1.35 : 1; Object.assign(c, { left: -21.25 * k, right: 21.25 * k, top: 17 * k, bottom: -17 * k }); c.updateProjectionMatrix();
+  }
+  // The way up the screen is along the pitch, +1 or -1, or 0 when seen from the side. The controls follow it.
+  get heading() { return this.down ? dirOf(this.m, this.side) : 0; }
+  // The stand on the side camera's side. Only there when a camera looks that way.
+  stand(on) { if (on !== !!this.fourth) this.stadium.fourthSide((this.fourth = on)); }
+
   // Is the person on this device taking a free kick or penalty, or in goal for one? this.spot says how it looks until it is over.
   kicking(dt) {
     const m = this.m, r = m.restart, c = m.controllers[0], mine = m.phase === 'set' && aimed(r) && r.taker === c?.player, keep = m.phase === 'set' && aimed(r) && !!c && m.duel?.k === c.player;
     if (mine || keep) this.spot = { x: r.x, z: r.z, d: dirOf(m, r.team), keep, free: !!r.shot, taker: r.taker, k: m.duel?.k ?? -1, t: 0, wait: 1.7 };
     else if (this.spot && !this.free) { const s = this.spot; s.t += dt; if (m.cut !== this.spotCut || m.phase === 'set' || (m.phase === 'play' && !m.ball.shot ? (s.wait -= dt * 2.2) <= 0 : (s.wait -= m.phase === 'play' ? dt * 0.4 : dt) <= 0)) this.spot = null; }
-    this.spotCut = m.cut; const s = this.free ? null : this.spot, keeping = !!s?.keep; if (keeping !== !!this.fourth) this.stadium.fourthSide((this.fourth = keeping));
+    this.spotCut = m.cut; const s = this.free ? null : this.spot, keeping = !!s?.keep; if (!this.free) this.stand(keeping || (this.down && !this.tv));
     this.veil(keeping && !m.net); if (!s) this.kick.show(); this.kick.streak(m.ball, !!s && ((m.phase === 'play' && !!m.ball.shot) || (m.phase === 'goal' && !m.net)), dt);
-    if (!s) { if (this.lens) { this.lens = null; this.cam.fov = 30; this.cam.near = 0.5; this.resize(this.w, this.h); } return false; }
+    if (!s) { if (this.lens) { this.lens = null; this.cam.fov = SIDE_FOV; this.cam.near = 0.5; this.resize(this.w, this.h); } return false; }
     const P = m.pitch, o = { d: s.d, X: P.length / 2, goalW: P.goalW, aspect: this.cam.aspect };
     aimCamera(this.cam, (this.lens = keeping ? behindGoal({ ...o, ballZ: m.ball.z }) : behindBall({ ...o, x: s.x, z: s.z, free: s.free, left: m.players[s.taker].left, t: s.t })), this.shake);
     this.star(-1); const f = s.d * (o.X - 7); this.sun.position.set(f + 6 * s.d, 30, 13); this.sun.target.position.set(f, 0, 0);
@@ -137,6 +149,8 @@ export class MatchView {
     const bx = jump ? b.x : lerp(this.prevBall.x, b.x, a), by = jump ? b.y : lerp(this.prevBall.y, b.y, a), bz = jump ? b.z : lerp(this.prevBall.z, b.z, a);
     this.ball.position.set(bx, by, bz); this.ball.spin(b.sx, b.sy, b.sz, dt);
 
+    this.tv = this.down && m.phase === 'goal' && Math.sign(b.x) !== this.heading; // a goal at your own end would blow up in the camera's face: show it from the side
+
     m.players.forEach((p, i) => {
       const v = this.players[i], q = v.prev, g = v.mesh.group;
       g.visible = !p.off; if (p.off) return;
@@ -152,7 +166,7 @@ export class MatchView {
         x = v.x; z = v.z;
       }
       let face = far ? p.face : q.face + wrap(p.face - q.face) * a;
-      if (p.act?.type === 'celebrate') face -= wrap(face) * clamp((p.act.t - 1.8) / 0.35, 0, 1); // turn to the camera to celebrate
+      if (p.act?.type === 'celebrate') face -= wrap(face - (this.tv ? 0 : -this.heading * Math.PI / 2)) * clamp((p.act.t - 1.8) / 0.35, 0, 1); // turn to the camera to celebrate
       // The match may turn a player on the spot in one step, into a tackle or a header: show the turn, quick but whole.
       // A body cannot spin as fast as the match turns it: the shoulders come round after the feet have changed
       // direction, slower the faster he runs. For a moment he steps sideways or backwards, as real players do.
@@ -188,9 +202,9 @@ export class MatchView {
     const at = m.practice?.at, high = at || (b.owner < 0 && by > 1.6 && m.phase === 'play' && m.pred.length);
     this.drop.visible = !!high; if (high) { const s = at ?? m.pred.find((q) => q.t > 0.05 && q.y < 0.4) ?? m.pred[m.pred.length - 1]; this.drop.position.set(s.x, 0.03, s.z); }
 
-    const behind = this.kicking(dt), turn = behind !== this.behind; this.behind = behind;
+    const spot = this.kicking(dt), behind = spot ? 9 : this.tv ? 0 : this.heading, turn = behind !== this.behind; this.behind = behind;
     if (this.free) { this.free.place(this); this.kick.hide(); } // render/freecam.js, while paused
-    else if (behind) { this.shake *= Math.exp(-dt * 7); this.tri.visible = this.drop.visible = this.rings[0].visible = false; }
+    else if (spot) { this.shake *= Math.exp(-dt * 7); this.tri.visible = this.drop.visible = this.rings[0].visible = false; }
     else this.moveCamera(dt, bx, by, bz, jump || turn);
     this.joy = lerp(this.joy, m.phase === 'goal' ? 1 : Math.abs(b.x) > P.length * 0.3 && m.phase === 'play' ? 0.3 : 0.12, Math.min(1, dt * 0.8));
     const hit = m.net && m.tick - m.net.t < 200 ? { ...m.net, age: (m.tick - m.net.t) / 60 } : null;
@@ -211,6 +225,8 @@ export class MatchView {
       if (m.phaseT < go) { tx = Math.sign(b.x) * (P.length / 2 - 2.5); tz = bz * 0.4 - 1.5; } if (m.phaseT > go - 0.2) this.star(h.by); if (m.phaseT > go) { tx = s.x; tz = s.z; near = 0.42; low = 1; }
     } else if (m.phase === 'out' && ['freekick', 'penalty'].includes(m.restart.type) && this.foul !== null && m.phaseT > 0.25) { const s = m.players[this.foul]; tx = s.x; tz = s.z; near = 0.5; low = 0.45; } // a closer look at the foul
     else if (m.phase === 'full' || m.phase === 'half') near = 0.85;
+    if (this.down && !this.tv) return this.downField(dt, bx, bz, tx, tz, near, low, jump);
+    if (this.cam.fov !== SIDE_FOV) { this.cam.fov = SIDE_FOV; this.cam.updateProjectionMatrix(); }
     const half = (this.dist * Math.tan((this.cam.fov * Math.PI) / 360) * this.cam.aspect), lim = Math.max(0, P.length / 2 + 3.5 - half * 0.95 * (m.practice ? near : 1));
     if (near === 1 || m.practice) tx = clamp(tx, -lim, lim);
     tz = clamp(tz, -P.width / 2 + 5, P.width / 2 - 5);
@@ -222,6 +238,19 @@ export class MatchView {
     this.cam.position.set(this.focus.x * 0.94 + Math.sin(n * 0.05) * shake, d * Math.sin(up) + 0.8 + Math.cos(n * 0.061) * shake, this.focus.z + d * Math.cos(up));
     this.cam.lookAt(this.focus.x, 0.7 + this.tilt * 0.35, this.focus.z - (1 - this.tilt) * this.dist * 0.045);
     this.sun.position.set(this.focus.x + 13, 30, this.focus.z + 15); this.sun.target.position.set(this.focus.x, 0, this.focus.z - 1);
+  }
+
+  // From behind your team's attack. tx, tz, near and low are what the side camera would show: used when it goes to one player.
+  downField(dt, bx, bz, tx, tz, near, low, jump) {
+    const m = this.m, b = m.ball, d = this.heading, i = m.controllers[0]?.player ?? -1, me = this.players[i]?.mesh.group.position, open = m.phase === 'play' || m.phase === 'set';
+    const has = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam, own = m.practice || m.phase === 'kickoff' || has === this.side ? 1 : 0; this.own = jump ? own : this.own + (own - this.own) * (1 - Math.exp(-dt * 1.3));
+    const close = low > 0, at = close || m.phase === 'goal' ? { x: tx, z: tz } : { x: bx + clamp(b.vx * 0.22, -3.5, 3.5), z: bz };
+    const to = fieldView({ P: m.pitch, d, b: at, me: open ? me : null, aspect: this.cam.aspect, own: m.phase === 'goal' ? 1 : this.own, near: close ? near : 1, low });
+    const L = (this.eye = jump || !this.eye ? to : this.eye), k = 1 - Math.exp(-dt * (close ? 3 : 3.8)), slow = 1 - Math.exp(-dt * 2.2);
+    if (L !== to) { L.fov = to.fov; for (let j = 0; j < 3; j++) { L.pos[j] += (to.pos[j] - L.pos[j]) * (j === 1 ? slow : k); L.look[j] += (to.look[j] - L.look[j]) * k; } }
+    this.shake *= Math.exp(-dt * 7); this.clock = (this.clock ?? 0) + dt * 1000; this.focus.set(at.x, 0, at.z); this.zoom = near; this.tilt = low;
+    aimCamera(this.cam, L, this.shake + this.blast.quake * 0.2);
+    const f = L.look[0] + d * (close ? 0 : 2); this.sun.position.set(f + 13, 30, L.look[2] + 15); this.sun.target.position.set(f, 0, L.look[2] - 1);
   }
 
   // The camera is about to go close to one player: give them the detailed model, and only them.

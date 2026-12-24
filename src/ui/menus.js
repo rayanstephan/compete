@@ -54,8 +54,8 @@ export function help(app, el, to = 'home') {
   const row = (a, k, t, w) => h('tr', h('th', a), h('td', k), h('td', t), h('td', w));
   wipe(el, h('div.panel.wide', h('header', back(app, to), h('h2', 'Controls')), h('div.scroll',
     h('table', h('thead', h('tr', h('th', 'With the ball'), h('th', 'Keyboard'), h('th', 'Touch'), h('th', 'Tip'))), h('tbody',
-      row('Run', 'Arrows or WASD', 'Left thumb', 'Drag anywhere on the left'), row('Sprint', 'Shift', 'Hold Sprint, or push the left thumb further', 'Slide from Sprint on to Shoot or Pass to do both. Tired legs slow down'),
-      row('Pass', 'J or Z', 'Pass', 'Point at a teammate. Hold for a longer, harder pass'), row('Shoot', 'K, X or Space', 'Shoot', 'Hold for power, aim up or down for the corners'),
+      row('Run', 'Arrows or WASD', 'Left thumb', 'Drag anywhere on the left. Up runs up the screen, whichever camera you use'), row('Sprint', 'Shift', 'Hold Sprint, or push the left thumb further', 'Slide from Sprint on to Shoot or Pass to do both. Tired legs slow down'),
+      row('Pass', 'J or Z', 'Pass', 'Point at a teammate. Hold for a longer, harder pass'), row('Shoot', 'K, X or Space', 'Shoot', 'Hold for power, aim to one side of the goal for the corners'),
       row('Through ball', 'L or C', 'Through', 'Plays it ahead of a runner. Hold to send it further'), row('Cross', 'U or B', 'Cross', 'Shows when you are out wide near their goal. Hold for the far post, then Shoot to head it in'), row('Skill move', 'I or V', 'Skill', 'Forward: step-over. Sideways: cut. Back: spin. Hold for a bigger burst. Press twice: rainbow flick'),
       row('Curler', 'I while holding Shoot', 'Slide from Shoot to Skill', 'Bends round the keeper'), row('Chip', 'L while holding Shoot', 'Slide from Shoot to Through', 'Over a keeper who has come out'), row('Fake shot', 'J while holding Shoot', 'Slide from Shoot to Pass', 'Sends defenders the wrong way'), row('Header, volley', 'K as a high ball arrives', 'Shoot as a high ball arrives', 'Near the goal. Hold for a harder one'), row('Bicycle kick', 'K under a high ball', 'Shoot under a high ball', 'Near the goal, with your back to it'), row('Free kick, penalty', 'Arrows aim, hold Space', 'Draw your shot', 'Pick strength and spin first. V changes the spin'), row('Changed your mind', 'C before the ball is struck', 'Cancel', 'For a free kick or penalty. Then line it up again'), row('In goal for one', 'Arrows to dive', 'Tap where the ball goes', 'When the other side takes a free kick or penalty'))),
     h('table', h('thead', h('tr', h('th', 'Without it'), h('th', 'Keyboard'), h('th', 'Touch'), h('th', 'Tip'))), h('tbody',
@@ -70,6 +70,7 @@ export function help(app, el, to = 'home') {
 export function settings(app, el, to = 'home') {
   wipe(el, h('div.panel.slim', h('header', back(app, to), h('h2', 'Settings')),
     seg('Commentator', Object.entries(VOICES), app.talk.voice.who, (v) => { app.set({ voice: v }); app.talk.use(v); }), h('p.note', 'Pick one to hear him.'),
+    seg('Camera', [['field', 'Down the field'], ['side', 'From the side']], app.opts.camera === 'side' ? 'side' : 'field', (v) => app.setView(v)), h('p.note', 'You can also switch with the camera button during a match.'),
     h('button.big', { onclick: () => app.go(to) }, 'Done')));
 }
 

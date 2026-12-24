@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>Match check</title><style>body{margin:0;background:#445}canvas{display:block}</style>
 <script type="module">
-// Development page: a match picture at a chosen moment.  ?home=al-nassr&away=barcelona&format=5&t=6&x=&z=&cam=x,y,z,tx,ty,tz&fov=30&joy=1
+// Development page: a match picture at a chosen moment.  ?home=al-nassr&away=barcelona&format=5&t=6&x=&z=&cam=x,y,z,tx,ty,tz&fov=30&joy=1  ?down: the camera down the field
 import * as T from '../../vendor/three.js';
 import { createMatch, step } from '../../src/sim/index.js';
 import { findTeam, pickKits, pickLineup } from '../../src/data/teams.js';
@@ -10,7 +10,7 @@ const q = new URLSearchParams(location.search), f = +(q.get('format') ?? 5), r =
 r.setPixelRatio(+(q.get('ratio') ?? 1)); r.setSize(innerWidth, innerHeight); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; document.body.append(r.domElement);
 const teams = await Promise.all([findTeam(q.get('home') ?? 'al-nassr'), findTeam(q.get('away') ?? 'barcelona')]), kits = pickKits(...teams), lineups = [pickLineup(teams[0], f, starPlayer(DEFAULT_STAR)), pickLineup(teams[1], f)];
 const m = createMatch({ format: f, difficulty: 'medium', half: 120, seed: +(q.get('seed') ?? 5), humans: q.has('film') ? [] : [{ team: 0 }], lineups: lineups.map((l) => l.map((p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star }))) });
-const v = new MatchView(r, { match: m, lineups, kits, teams, quality: q.get('quality') ?? 'high' }); v.resize(innerWidth, innerHeight); const idle = { x: 0, z: 0 };
+const v = new MatchView(r, { match: m, lineups, kits, teams, quality: q.get('quality') ?? 'high' }); v.resize(innerWidth, innerHeight); if (q.has('down')) v.look(true, 0); const idle = { x: 0, z: 0 };
 const render = r.render.bind(r); r.render = () => {}; const n = Math.round(+(q.get('t') ?? 6) * 60); let goal = 0;
 for (let i = 0; i < n; i++) { v.beforeStep(); step(m, [idle]); if (m.events.length) v.onEvents(m.events); v.draw(1 / 60, 1); if (q.has('goal') && m.phase === 'goal' && ++goal > +(q.get('goal') || 100)) break; }
 if (q.has('joy')) v.stadium.update(3, +q.get('joy'), null);

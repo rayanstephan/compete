@@ -35,8 +35,8 @@ const extra = {
     const keeper = [...team.squad].sort((a, b) => b.ratings.gk - a.ratings.gk)[0], mate = team.squad.filter((p) => p.pos !== 'GK').sort((a, b) => b.overall - a.overall)[0], lineups = [[star], [keeper], [mate]];
     const m = createPractice({ player: plain(star), keeper: plain(keeper), mate: plain(mate), difficulty: this.opts.difficulty, seed: (Math.random() * 2 ** 31) | 0 });
     this.view?.dispose(); this.game = { match: m, team: 0, online: false }; this.match = m; this.lineups = lineups; this.sides = [team, team]; this.slowT = 0; this.roster = new Map(lineups.flat().map((p) => [p.id, p]));
-    this.view = new MatchView(this.r, { match: m, lineups, kits: [kit, kit], teams: this.sides, quality: this.quality }); this.view.tape = new Tape(this.view); this.view.stadium.empty(); addBoards(this.view.scene, m.practice.boards, kit);
-    this.trainHud ??= new PracticeHud($('hud'), () => this.pause(), (what) => this.practiceDo(what), (id) => this.drill(id)); this.trainHud.start(this.sides, [kit, kit], (i) => this.infoOf(i)); this.trainHud.moves(this.practiceOpts().moves);
+    this.view = new MatchView(this.r, { match: m, lineups, kits: [kit, kit], teams: this.sides, quality: this.quality }); this.view.tape = new Tape(this.view); this.look(); this.view.stadium.empty(); addBoards(this.view.scene, m.practice.boards, kit);
+    this.trainHud ??= new PracticeHud($('hud'), () => this.pause(), (what) => this.practiceDo(what), (id) => this.drill(id), () => this.changeView()); this.trainHud.start(this.sides, [kit, kit], (i) => this.infoOf(i)); this.trainHud.moves(this.practiceOpts().moves);
     this.practiceKeys ??= addEventListener('keydown', (e) => { if (e.repeat || e.metaKey || e.ctrlKey || this.mode !== 'match' || !this.match.practice) return; const w = CODES[e.code], d = DRILLS[/^Digit\d$/.test(e.code) ? e.code[5] - 1 : -1]; if (d) this.drill(d[0]); else if (w && !this.match.shootout) this.practiceDo(w); }) ?? true;
     this.mode = 'match'; this.music.stop(); this.acc = 0; this.resize(); $('menu').className = ''; this.input.setActive(true); document.activeElement?.blur();
   },
@@ -51,7 +51,7 @@ const extra = {
     const m = this.match, v = this.view, evs = [];
     if (this.mode === 'match') {
       this.acc = Math.min(this.acc + dt, 0.1);
-      while (this.acc >= DT) { this.acc -= DT; v.beforeStep(); stepPractice(m, [this.input.read()]); if (m.events.length) { evs.push(...m.events); v.onEvents(m.events); } }
+      while (this.acc >= DT) { this.acc -= DT; v.beforeStep(); stepPractice(m, [this.steer()]); if (m.events.length) { evs.push(...m.events); v.onEvents(m.events); } }
       const c = m.controllers[0]; this.input.power(c.charge >= 0 ? c.key : null, powerOf(m, c)); this.input.label(true, true); // you always attack here, and a through ball becomes a lob
       this.quietSounds(evs);
       this.trainHud.onEvents(evs, m); this.trainHud.update(m, dt, this.input.usedTouch);
