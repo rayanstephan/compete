@@ -90,7 +90,7 @@ export class Mover {
     const was = this.kick; this.kick = null;
     // Along the recording, a little faster or slower and with longer or shorter steps to fit the real speed.
     this.f += dt * FPS * this.rate; this.wait -= dt;
-    const c = D.clips[CLIP[min(floor(this.f), N - 1)]], end = this.f >= c.at + c.n - 5 || this.f < c.at;
+    const c = D.clips[CLIP[min(floor(this.f), N - 1)]], end = this.f >= c.at + c.n - 5 || this.f < c.at || (!OK[min(floor(this.f), N - 1)] && !was);
     const now = min(floor(this.f), N - 1), cl = D.R[now * 6 + 3] ** 2 + D.R[now * 6 + 4] ** 2, off = abs(slow(speed) - sqrt(cl) / 2000);
     if (was || end || this.wait <= 0 || (off > 1.1 && this.wait < 0.09)) this.search(dt, slow, speed, stand, was || end);
     this.sample(this.f, this.mir);

@@ -25,7 +25,7 @@ class Poser {
   }
 
   // s: { speed, forward, side, lean, act, holding, stamina, lookAt, idle } all in the player's own frame
-  update(dt, s) {
+  update(dt, s, again = false) { // again: the same movement started over
     this.t += dt;
     const W = this.want, size = this.m.size;
     for (const j of JOINTS) { W[j][0] = W[j][1] = W[j][2] = 0; }
@@ -43,7 +43,7 @@ class Poser {
     if (s.lookAt != null) { const a = clamp(s.lookAt, -1.1, 1.1); this.look = lerp(this.look, a, min(1, dt * 6)); W.head[1] += this.look * 0.5; W.neck[1] += this.look * 0.3; W.chest[1] += this.look * 0.12; }
 
     // Changing movement: start from the pose we are in and let the difference fade.
-    const doing = (s.act?.type ?? (s.holding ? 'hold' : 'run')) + (s.act?.kind ?? ''), fresh = doing !== this.doing; if (fresh) this.free = 0; this.doing = doing;
+    const doing = (s.act?.type ?? (s.holding ? 'hold' : 'run')) + (s.act?.kind ?? ''), fresh = doing !== this.doing || again; if (fresh) this.free = 0; this.doing = doing;
     const keep = Math.exp(-dt * snap);
     for (const j of JOINTS) {
       const c = this.cur[j], w = W[j], g = this.gap[j];
@@ -157,7 +157,7 @@ class Poser {
       case 'down': {
         const deep = a.fall ? 1 : 0.35, k = key(t, [[0, 0], [0.2, 1], [a.dur * 0.6, 1], [a.dur, 0]]) * deep;
         W.hips[0] = 1.35 * k; W.spine[0] = 0.12; W.head[0] = -0.5 * k; this.wantOff[1] = -0.78 * k; this.wantOff[2] = 0.15 * k;
-        set('armL', -1.9 * k, 0, 0.45); set('armR', -1.9 * k, 0, -0.45); W.foreL[0] = W.foreR[0] = -0.7;
+        set('armL', -2.35 * k, 0, 0.5); set('armR', -2.35 * k, 0, -0.5); W.foreL[0] = W.foreR[0] = -0.7 + 0.3 * k;
         set('legL', -0.15, 0, 0.12); set('legR', 0.12, 0, -0.12); W.shinL[0] = 0.5; W.shinR[0] = 0.9;
         return 20;
       }
@@ -215,7 +215,7 @@ class Poser {
         const k = key(t, [[0, 0.3], [0.1, 1], [0.24, 0.4], [a.dur, 0]]);
         this.wantOff[1] = 0.32 * sin(clamp(t / a.dur + 0.12, 0, 1) * PI);
         W.spine[0] = key(t, [[0, -0.35], [0.1, 0.4], [0.3, 0.1]]); W.neck[0] = W.head[0] = key(t, [[0, -0.3], [0.1, 0.4], [0.3, 0]]);
-        set('armL', 0.35, 0, 0.9 * k + 0.2); set('armR', 0.35, 0, -0.9 * k - 0.2); W.shinL[0] = W.shinR[0] = 0.85 * k;
+        set('armL', 0.35, 0, 0.9 * k + 0.2); set('armR', 0.35, 0, -0.9 * k - 0.2); { const f = key(t, [[0, 0.4], [0.1, 1], [a.dur, 0.25]]); set('legL', 0.22 * f, 0, 0.08); set('legR', -0.3 * f, 0, -0.08); W.shinL[0] = 1.0 * f; W.shinR[0] = 0.75 * f; W.footL[0] = W.footR[0] = 0.45 * f; }
         return 28;
       }
       case 'throw': {
@@ -255,9 +255,10 @@ export class Animator {
     this.feet.move(dt, s.side / size, s.forward / size, w);
     M.update(dt, s.side / u, s.forward / u, w, { stand: !!s.idle, kick: kick ? s.act : null, left: !!s.left });
     let jump = M.jumped, half = kick ? 0.05 : 0.085; q.set(M.q); h[0] = M.o[0] * this.leg; h[1] = M.o[1] * this.leg; h[2] = M.o[2] * this.leg;
-    const src = full || part ? type ?? 'hold' : 'real'; if (src !== this.src) { jump = true; half = full ? 0.045 : 0.09; if (full || part) this.hand.high = null; }
+    const src = full || part ? type ?? 'hold' : 'real', again = s.act && type === this.last && s.act.t < this.when - 0.001; this.last = type; this.when = s.act?.t ?? 0;
+    if (src !== this.src || again) { jump = true; half = full ? 0.065 : 0.09; if (full || part) this.hand.high = null; }
     if (full || part) {
-      this.hand.update(dt, { ...s, lookAt: full ? s.lookAt : null }); const c = this.hand.cur;
+      this.hand.update(dt, { ...s, lookAt: full ? s.lookAt : null }, again); const c = this.hand.cur;
       for (const j of part ?? ORDER) euler(q, ORDER.indexOf(j) * 4, c[j]);
       if (full) for (let i = 0; i < 3; i++) h[i] = this.hand.at[i]; else if (type === 'celebrate') { h[1] += this.hand.off[1]; if (this.hand.off[1] > 0.01) for (const j of ['shinL', 'shinR']) euler(q, ORDER.indexOf(j) * 4, c[j]); }
     } else this.look = this.hand.look;
