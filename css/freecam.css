@@ -1,0 +1,14 @@
+/* Free camera: the picture fills the screen, controls sit at the edges */
+.freecam #hud { display: none; }
+#menu.camera.show { display: block; padding: 0; touch-action: none; }
+.campad { position: absolute; inset: 0; touch-action: none; cursor: move; }
+.camera.keys .stick, .camera.keys .lifts { display: none; }
+.camtop { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 10px; align-items: center; } .camtop button { min-height: 48px; }
+.camtop .mid { background: rgba(9, 15, 33, .78); color: var(--ink); }
+.lifts { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+.lift { width: 84px; height: 72px; border-radius: 12px; background: rgba(9, 15, 33, .7); border: 2px solid rgba(255, 255, 255, .45); font: 800 23px/1 var(--narrow); touch-action: none; } .lift.down { background: var(--gold); color: #17130a; }
+.camhint { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 28px); background: rgba(9, 15, 33, .78); border-radius: 9px; padding: 7px 14px; font-weight: 700; font-size: 15px; text-align: center; pointer-events: none; animation: camhint .6s 7s forwards; }
+@keyframes camhint { to { opacity: 0; } }
+@media (max-width: 620px) { .camhint { bottom: 200px; } }
+/* The pause menu has one more button now: two columns on a phone on its side, so all of them show */
+@media (max-height: 480px) { #menu.pause .panel { width: min(480px, 100%); display: grid; grid-template-columns: 1fr 1fr; } #menu.pause .panel > :is(h2, .big, .note, :last-child:nth-child(odd)) { grid-column: 1 / -1; } }
