@@ -219,6 +219,12 @@ class Poser {
         return 28;
       }
       case 'throw': {
+        if (a.in) { // a throw-in: both hands take the ball back behind the head, the back arches, then everything comes through and lets go above the forehead
+          const h = a.hit, e = a.dur, p = 0.6 + 0.4 * (a.power ?? 0.6), q = key(t, [[0, -2.85], [h * 0.55, -3.3 - 0.15 * p], [h, -2.75], [h + 0.12, -1.9], [e, -0.9]]);
+          set('armL', q, 0, -0.08); set('armR', q, 0, 0.08); W.foreL[0] = W.foreR[0] = key(t, [[0, -1.0], [h * 0.55, -1.75], [h, -0.35], [h + 0.12, -0.15], [e, -0.4]]); W.handL[0] = W.handR[0] = key(t, [[0, -0.2], [h, 0.1], [h + 0.1, 0.5], [e, 0.1]]);
+          W.spine[0] = key(t, [[0, -0.05], [h * 0.55, -0.26 * p], [h, 0.1], [h + 0.14, 0.34 * p], [e, 0.12]]); W.chest[0] = key(t, [[0, 0], [h * 0.55, -0.2 * p], [h, 0.08], [h + 0.14, 0.22 * p], [e, 0.06]]);
+          return 30;
+        }
         const q = key(t, [[0, -2.7], [a.hit, -1.5], [a.dur, -0.6]]);
         set('armL', q, 0, -0.05); set('armR', q, 0, 0.05); W.foreL[0] = W.foreR[0] = key(t, [[0, -1.0], [a.hit, -0.1], [a.dur, -0.3]]); W.spine[0] = key(t, [[0, -0.2], [a.hit, 0.28], [a.dur, 0.1]]);
         return 30;
