@@ -5,6 +5,7 @@ import { cleanCode, CODE_LENGTH, NICKS } from './protocol.js';
 import { server } from './config.js';
 import { Friends, SORRY } from './friends.js';
 import { GuestGame, HostGame } from './games.js';
+import { GuestShootout, HostShootout } from './shootout-games.js';
 import { buildMatch, cleanSettings, makeGo, packStar } from './setup.js';
 
 const link = (code) => { const u = new URL(location.href); if (code) u.searchParams.set('join', code); else u.searchParams.delete('join'); return u.href; };
@@ -17,14 +18,14 @@ const extra = {
   followLink() { const c = cleanCode(new URLSearchParams(location.search).get('join')); if (c.length === CODE_LENGTH && server()) this.joinRoom(c); },
 
   line2room() { return (this.friends = new Friends({ room: (r) => this.onRoom(r), frame: (b) => this.onFrame(b), end: (why) => this.roomEnded(why), link: (up) => { if (up && this.game instanceof GuestGame) this.game.newHost(); if (this.screen === 'room' && this.mode === 'menu') this.go('room'); } })); },
-  makeRoom() { this.go('joining'); this.line2room().make(packStar(this.star, this.opts.star), 0); },
+  makeRoom(play = 'match') { this.wants = play; this.go('joining'); this.line2room().make(packStar(this.star, this.opts.star), 0); },
   joinRoom(code) { this.go('joining'); this.line2room().join(code, packStar(this.star, this.opts.star), Math.floor(Math.random() * (NICKS.length - 1)) + 1); },
   leaveRoom() { this.friends?.leave(); this.friends = null; this.playing = null; this.early = []; remember(null); if (this.mode !== 'menu') this.leave(); this.go('online'); },
   roomEnded(why) { this.friends = null; this.playing = null; this.early = []; remember(null); if (this.mode !== 'menu') this.leave(); this.go('online', SORRY[why]); },
   toRoom() { this.leave(); this.screen = 'room'; if (this.friends?.room) this.onRoom(this.friends.room); else this.go('online'); },
 
   // --- the lobby
-  roomSettings() { const o = this.opts; return cleanSettings(this.friends?.room?.settings ?? { format: this.format, half: o.half, difficulty: o.difficulty, clubs: [this.teams[0].id, this.teams[1].id] }); },
+  roomSettings() { const o = this.opts; return cleanSettings(this.friends?.room?.settings ?? { play: this.wants, format: this.format, half: o.half, difficulty: o.difficulty, clubs: [this.teams[0].id, this.teams[1].id] }); },
   setRoom({ club, ...o }) { const s = { ...this.roomSettings(), ...o }; if (club) s.clubs = s.clubs.map((c, i) => (i === club[0] ? club[1] : c)); this.friends.room.settings = s; this.friends.say({ t: 'settings', settings: s }); },
   setNick(n) { document.activeElement?.blur(); this.friends.say({ t: 'nick', nick: n }); },
   tellStar() { this.friends.say({ t: 'me', me: packStar(this.star, this.opts.star) }); },
@@ -47,7 +48,8 @@ const extra = {
     const f = this.friends; this.playing = go.seed; this.early = []; this.building = true; let b;
     try { b = await buildMatch(go); } catch (e) { console.error(e); this.building = false; f.leave(); return this.roomEnded('net'); }
     this.building = false; if (this.friends !== f || this.playing !== go.seed) return;
-    this.begin({ ...b, game: f.host ? new HostGame(f, b.match) : new GuestGame(f, b.match) }); this.epoch = f.room.epoch;
+    const so = !!b.match.shootout, Host = so ? HostShootout : HostGame, Guest = so ? GuestShootout : GuestGame, all = { ...b, game: f.host ? new Host(f, b.match) : new Guest(f, b.match) };
+    if (so) this.beginShootout(all); else this.begin(all); this.epoch = f.room.epoch;
     for (const x of this.early) this.game.onFrame(x); this.early = [];
   },
   onFrame(b) { if (this.building) { if (this.early.length < 400) this.early.push(b); } else if (this.mode === 'match' && this.game.online) this.game.onFrame(b); },
@@ -56,7 +58,7 @@ const extra = {
   roles() {
     const f = this.friends, g = this.game; if (this.building || this.mode !== 'match' || !g?.online) return;
     if (g instanceof GuestGame && f.host) this.game = g.toHost();
-    else if (g instanceof HostGame && !f.host) this.game = new GuestGame(f, g.real);
+    else if (g instanceof HostGame && !f.host) this.game = g.toGuest();
     else if (g instanceof GuestGame && this.epoch !== f.room.epoch) g.newHost();
     this.epoch = f.room.epoch; this.match = this.view.m = this.game.match; this.game.people();
   },
