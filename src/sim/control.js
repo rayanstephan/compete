@@ -1,3 +1,4 @@
+import { canCross, fillBox } from './cross.js';
 import { ARCADE, DT, HELP, HOLD } from './constants.js';
 import { clamp, dist, hyp, wrap } from './util.js';
 import { aimAt, dirOf, kickOffMate, pickReceiver } from './kicks.js';
@@ -9,7 +10,7 @@ import { SPINS } from './spins.js';
 
 // What one person's device sends each tick. Directions are pitch directions: +x is screen right,
 // +z is towards the camera. This small object is also all that online play needs to send.
-export const emptyInput = () => ({ x: 0, z: 0, sprint: false, pass: false, through: false, shoot: false, skill: false, set: 0 });
+export const emptyInput = () => ({ x: 0, z: 0, sprint: false, pass: false, through: false, shoot: false, skill: false, cross: false, set: 0 });
 
 export const newController = (team, name = '') => ({
   team, name, player: -1, prev: emptyInput(), charge: -1, key: null, style: null, tapT: 9, buffer: null, switchT: 0,
@@ -86,8 +87,8 @@ export function readController(m, c, inp) {
     if (down('through')) c.style = 'chip';
     if (down('skill')) c.style = 'curl';
   } else {
-    for (const k of ['pass', 'through', 'skill', 'shoot']) {
-      if (!down(k)) continue;
+    for (const k of ['pass', 'through', 'skill', 'shoot', 'cross']) {
+      if (!down(k) || (k === 'cross' && !canCross(m, p))) continue;
       if (!attacking && k === 'pass') {
         const i = bestDefender(m, c, (j) => m.controllers.some((o) => o !== c && o.player === j), p.i);
         if (i >= 0) setPlayer(c, i);
@@ -101,12 +102,14 @@ export function readController(m, c, inp) {
       c.charge = 0; c.key = k; c.style = null; c.from = c.head; c.pace = Math.max(c.run, hyp(p.vx, p.vz));
     }
   }
+  if (canCross(m, p)) fillBox(m, p);
   if (c.charge < 0) return;
   c.charge += DT;
   if (inp[c.key]) return; // still holding: it goes when they let go
   const key = c.key, power = powerOf(m, c);
   stop();
   if (!attacking) return startTackle(m, p, key !== 'shoot' || (m.arcade && inp.sprint), power);
+  if (key === 'cross') return has ? orderKick(m, p, { type: 'pass', cross: true, power, err: 0.7 }) : undefined;
   if (key === 'skill') return has ? orderKick(m, p, { type: 'skill', x: inp.x, z: inp.z, power, from: c.from, pace: c.pace }) : undefined;
   if (key === 'shoot' && !(m.phase === 'set' && b.held)) {
     // From your own half a "shot" is a long clearance. A keeper kicks long too.

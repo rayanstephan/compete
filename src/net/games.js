@@ -20,9 +20,9 @@ export class SoloGame {
 }
 
 // --- controls as three bytes a tick
-export const pack = (i) => [Math.round(Math.max(-1, Math.min(1, i.x)) * 100) + 100, Math.round(Math.max(-1, Math.min(1, i.z)) * 100) + 100, BUTTONS.reduce((n, k, b) => n | (i[k] ? 1 << b : 0), 0) | (i.set ?? 0) << 5];
-export const unpack = (a, at = 0) => { const o = emptyInput(); o.x = Math.max(-1, Math.min(1, (a[at] - 100) / 100)); o.z = Math.max(-1, Math.min(1, (a[at + 1] - 100) / 100)); BUTTONS.forEach((k, b) => { o[k] = !!(a[at + 2] & (1 << b)); }); o.set = (a[at + 2] >> 5) & 3; return o; };
-const merge = (a, b) => { const o = { ...b }; for (const k of BUTTONS) o[k] = a[k] || b[k]; return o; };
+export const pack = (i) => [Math.round(Math.max(-1, Math.min(1, i.x)) * 100) + 100, Math.round(Math.max(-1, Math.min(1, i.z)) * 100) + 100, BUTTONS.reduce((n, k, b) => n | (i[k] ? 1 << b : 0), 0) | (i.set ?? 0) << 5 | (i.cross ? 128 : 0)];
+export const unpack = (a, at = 0) => { const o = emptyInput(); o.x = Math.max(-1, Math.min(1, (a[at] - 100) / 100)); o.z = Math.max(-1, Math.min(1, (a[at + 1] - 100) / 100)); BUTTONS.forEach((k, b) => { o[k] = !!(a[at + 2] & (1 << b)); }); o.set = (a[at + 2] >> 5) & 3; o.cross = !!(a[at + 2] & 128); return o; };
+const merge = (a, b) => { const o = { ...b }; for (const k of BUTTONS) o[k] = a[k] || b[k]; o.cross = a.cross || b.cross; return o; };
 const id = (n) => 'p' + n;
 const EMPTY = Array.from({ length: MAX_PEOPLE }, () => ({ team: -1, name: '', player: -1, charge: -1 }));
 // Screens treat the first controller as "you", and there is always room for everyone.
