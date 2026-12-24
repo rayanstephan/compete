@@ -107,11 +107,11 @@ class App {
       const slow = m.arcade && !this.game.online; if (slow) dt *= this.pace(dt);
       this.acc = Math.min(this.acc + dt, 0.1);
       while (this.acc >= DT) {
-        this.acc -= DT; this.view.beforeStep(); const ev = this.game.step(this.input.read());
+        this.acc -= DT; this.view.beforeStep(); const ev = this.game.step(this.hud.press(m, this.input.read()));
         if (ev.length) { evs.push(...ev); this.onSubs(ev); if (slow) this.onBig(ev); this.view.onEvents(ev); }
       }
-      const b = m.ball, own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === this.game.team, m.arcade);
-      this.sound.onEvents(evs, m); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt, m); this.hud.update(m, dt); this.sound.level(this.view.joy);
+      const b = m.ball, own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === this.game.team, m.arcade, !!(m.phase === 'set' && m.restart?.aim));
+      this.sound.onEvents(evs, m); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt, m); this.hud.update(m, dt, this.input.usedTouch); this.sound.level(this.view.joy);
       if (m.phase === 'full' && m.phaseT > 3) this.endMatch();
     }
     this.view.draw(this.mode === 'paused' ? 0 : dt, this.acc / DT);

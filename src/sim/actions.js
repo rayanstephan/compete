@@ -216,7 +216,7 @@ export function meetBall(m, prev, buffered) {
   if (b.shot && b.shot.team !== p.team) {
     if (b.y > 1.9) return; // a block does not put an offside player onside
     if (b.hot === 2) { p.act = { type: 'flung', t: 0, dur: 1.2, lock: true, a: Math.atan2(b.vx, b.vz), spin: 1 }; p.vx = b.vx * 0.2; p.vz = b.vz * 0.2; p.safe = 3; }
-    b.vx *= -0.15 - rnd(m) * 0.25; b.vz = b.vz * 0.3 + (rnd(m) - 0.5) * 7; b.vy = 1 + rnd(m) * 3;
+    b.kn = 0; b.vx *= -0.15 - rnd(m) * 0.25; b.vz = b.vz * 0.3 + (rnd(m) - 0.5) * 7; b.vy = 1 + rnd(m) * 3;
     b.shot = null; b.last = p.i; b.lastTeam = p.team; b.block = p.i; b.blockT = 0.2; b.target = -1; b.hot = 0; m.predT = 0;
     m.events.push({ type: 'block', p: p.i });
     return;

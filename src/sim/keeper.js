@@ -44,7 +44,7 @@ export function runKeeper(m, p, steered) {
       const set = m.once >= 0;
       if (Math.abs(dz) > 0.75 && shot.t < (set ? (P.goalW > 7 ? 0.5 : 0.36) : P.goalW > 7 ? 0.75 : 0.62)) {
         const speed = clamp((Math.abs(dz) - (set ? 0.85 : 0)) / Math.max(shot.t, 0.12), set ? 0.8 : 2, 6.2 * lv.reach * (0.7 + p.r.gk / 280) * (m.arcade ? 1.55 : P.goalW > 7 ? 1.35 : 1));
-        p.act = { type: 'dive', t: 0, dur: 0.95, lock: true, dir: Math.sign(dz), high: clamp(shot.y / P.goalH, 0, 1), speed, reach: Math.abs(dz) };
+        p.act = { type: 'dive', t: 0, dur: 0.95, lock: true, dir: Math.sign(dz), high: clamp((shot.y + (b.shot?.rise ?? 0) * 0.4) / P.goalH, 0, 1), speed, reach: Math.abs(dz) };
         p.vx *= 0.2; p.vz = Math.sign(dz) * speed;
         return;
       }

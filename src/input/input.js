@@ -56,9 +56,9 @@ export class Input {
     addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') this.setTouch(true); }, true);
     this.label(true);
   }
-  label(attack, arcade = false) {
-    if (this.attack === attack && this.arcade === arcade) return; this.attack = attack; this.arcade = arcade;
-    const t = attack ? { pass: 'Pass', through: arcade ? 'Lob' : 'Through', shoot: 'Shoot', skill: 'Skill' } : { pass: 'Switch', through: arcade ? 'Smash' : 'Slide', shoot: 'Tackle', skill: arcade ? 'Smash' : 'Slide' };
+  label(attack, arcade = false, lining = false) {
+    if (this.attack === attack && this.arcade === arcade && this.lining === lining) return; this.attack = attack; this.arcade = arcade; this.lining = lining;
+    const t = attack ? { pass: 'Pass', through: arcade ? 'Lob' : 'Through', shoot: 'Shoot', skill: lining ? 'Spin' : 'Skill' } : { pass: 'Switch', through: arcade ? 'Smash' : 'Slide', shoot: 'Tackle', skill: arcade ? 'Smash' : 'Slide' };
     for (const k of BUTTONS) this.btns[k].firstChild.textContent = t[k];
     this.layer.classList.toggle('defend', !attack);
   }
