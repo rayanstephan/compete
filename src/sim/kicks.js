@@ -122,10 +122,10 @@ export function doPass(m, p, { to, through = false, lob = false, aim = null, ben
 
 // power 0..1, aimZ -1..1 across the goal (null picks the side away from the goalkeeper).
 // style: 'chip' floats it over the keeper, 'curl' bends it round them, null is a straight strike.
-export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over = false, style = null, setPiece = null, aim = null }) {
+export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over = false, style = null, setPiece = null, aim = null, first = false }) {
   if (aim) return doAimed(m, p, aim, power);
   const b = m.ball, P = m.pitch, d = dirOf(m, p.team), arc = m.arcade, fire = arc && m.fire === p.team;
-  const gx = d * P.length / 2, half = P.goalW / 2;
+  const gx = d * P.length / 2, half = P.goalW / 2, volley = first && b.y > 0.3;
   const L = hyp(gx - b.x, b.z);
   if (aimZ === null) {
     const k = m.players.find((q) => q.gk && q.team !== p.team);
@@ -164,7 +164,7 @@ export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over
   b.over = over; b.hot = big ? 2 : 0;
   m.stats[p.team].shots++;
   if (big) m.events.push({ type: 'super', p: p.i });
-  m.events.push({ type: 'shot', p: p.i, power: over ? 1 : power, header, dist: L, over, style });
+  m.events.push({ type: 'shot', p: p.i, power: over ? 1 : power, header, dist: L, over, style, volley });
 }
 
 // A free kick or penalty someone lined up. side, bend: -1..1 along z. up: 0..1. spin: see spins.js. Returns how the

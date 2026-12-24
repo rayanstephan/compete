@@ -36,11 +36,12 @@ const SIGHT = 0.3, HEAVY = 0.6; // free kicks: seconds the wall hides the ball f
  * @param {string} o.difficulty    easy | medium | hard | extreme
  * @param {object[][]} o.lineups   for each team, the goalkeeper then five kickers in order
  * @param {number[]} o.humans      teams steered by a person, such as [0]
+ * @param {boolean} o.practice    only the first team kicks, for as long as it likes, and nobody wins
  * @param {number[]} o.takers      for each team, how many of the five take turns (1: the first one takes every kick)
  */
 export function createShootout(o) {
   const s = {
-    shootout: true, kind: o.kind ?? 'pens', difficulty: o.difficulty ?? 'easy', format: SQUAD, pitch: PITCH, seed: o.seed ?? 1,
+    shootout: true, practice: !!o.practice, kind: o.kind ?? 'pens', difficulty: o.difficulty ?? 'easy', format: SQUAD, pitch: PITCH, seed: o.seed ?? 1,
     humans: o.humans ?? [0], takers: o.takers ?? [5, 5], players: [], ball: newBall(), score: [0, 0], kicks: [[], []], turn: 0, winner: -1,
     phase: 'set', phaseT: 0, tick: 0, cut: 0, net: null, events: [], spot: null, kicker: -1, keeper: -1, wall: [], from: null, shot: null, plan: null, asked: null, dive: null, sides: [0, 0],
     controllers: [], pred: [], scorers: [], bench: [[], []], subsUsed: [0, 0], subQueue: [], arcade: false, restart: null, // what the match view and menus look for
@@ -79,7 +80,7 @@ function setUp(s) {
     for (const p of s.players) if (!p.gk && p.off && !seen.has(p.id)) { seen.add(p.id); Object.assign(p, { off: false, x: GOAL - 33, z: (p.team ? 1 : -1) * (2.2 + i[p.team]++ * 0.8) }); p.face = Math.PI / 2; }
   }
   s.shot = s.plan = s.asked = s.dive = s.net = null; s.phase = 'set'; s.phaseT = 0; s.cut++;
-  s.events.push({ type: 'so_turn', p: s.kicker, k: s.keeper, team: s.turn, first: !s.kicks[0].length && !s.kicks[1].length, sudden: n >= BEST_OF && s.turn === 0, chance: chanceNow(s) });
+  s.events.push({ type: 'so_turn', p: s.kicker, k: s.keeper, team: s.turn, first: !s.kicks[0].length && !s.kicks[1].length, sudden: !s.practice && n >= BEST_OF && s.turn === 0, chance: s.practice ? null : chanceNow(s) });
 }
 
 // --- The kick --------------------------------------------------------------------------------------
@@ -182,7 +183,7 @@ function settle(s, how) {
   s.kicks[s.turn].push({ ok, how, by: s.kicker, id: k.id });
   if (ok) { s.score[s.turn]++; s.scorers.push({ team: s.turn, by: s.kicker, id: k.id, own: false, assist: -1, minute: 0 }); }
   s.sides[s.turn] = clamp(s.sides[s.turn] * 0.6 + Math.sign(s.shot.z), -3, 3);
-  s.winner = decided(s); s.phase = ok ? 'goal' : 'dead'; s.phaseT = 0; s.shot.how = how;
+  s.winner = s.practice ? -1 : decided(s); s.phase = ok ? 'goal' : 'dead'; s.phaseT = 0; s.shot.how = how;
   s.events.push({ type: 'so_result', how, p: s.kicker, k: s.keeper, team: s.turn, winner: s.winner, score: [...s.score] });
 }
 
@@ -209,7 +210,7 @@ export function stepShootout(s, inputs = []) {
   for (const p of s.players) if (p !== g && p.act && (p.act.t += DT) >= p.act.dur) p.act = null;
 
   if (s.phase === 'set') {
-    if (human(s, s.turn)) { const kick = of(s.turn).kick; if (kick) startRun(s, kick); else if (s.phaseT > 45) startRun(s, { z: rndN(s) * 2, y: 0.8, power: 0.3, curl: 0 }); }
+    if (human(s, s.turn)) { const kick = of(s.turn).kick; if (kick) startRun(s, kick); else if (s.phaseT > 45 && !s.practice) startRun(s, { z: rndN(s) * 2, y: 0.8, power: 0.3, curl: 0 }); }
     else if (s.phaseT > 1.9) startRun(s, kickerIdea(s));
     return s;
   }
@@ -268,9 +269,9 @@ export function stepShootout(s, inputs = []) {
   // Aftermath: a goalkeeper who saved it gets up and celebrates.
   if (s.shot.how === 'save' && s.phaseT > 1.15 && !s.shot.up) { s.shot.up = true; g.act = b.held ? null : { type: 'celebrate', t: 0, dur: 4, lock: false }; s.dive = null; g.vz = 0; } // or stands there holding it
   if (g.act?.type === 'celebrate') g.act.t += DT;
-  if (s.phaseT > (s.winner >= 0 ? 3.4 : 2.9)) {
+  if (s.phaseT > (s.winner >= 0 ? 3.4 : s.practice ? 2 : 2.9)) {
     if (s.winner >= 0) { s.phase = 'full'; s.phaseT = 0; s.events.push({ type: 'full', score: [...s.score], winner: s.winner }); return s; }
-    s.turn = s.kicks[0].length > s.kicks[1].length ? 1 : 0; setUp(s);
+    s.turn = !s.practice && s.kicks[0].length > s.kicks[1].length ? 1 : 0; setUp(s);
   }
   return s;
 }

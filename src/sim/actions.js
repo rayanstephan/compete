@@ -1,4 +1,4 @@
-import { ARCADE, DT, HELP, HOLD, REF } from './constants.js';
+import { ARCADE, BICYCLE, DT, HELP, HOLD, REF } from './constants.js';
 import { clamp, dist, hyp, rnd, segDist, wrap } from './util.js';
 import { flyBall, solveKick } from './ball.js';
 import { dirOf, doClear, doPass, doShot, release } from './kicks.js';
@@ -88,6 +88,7 @@ export function runAction(m, p) {
   const a = p.act;
   if (!a) return;
   a.t += DT;
+  if (a.type === 'overhead' && a.at) return ride(m, p, a);
   if (a.order && a.t >= a.hit) {
     if (m.ball.owner === p.i && !m.ball.held && dist(m.ball, p) > 1.15 && a.late < 0.3) { a.t -= DT; a.late += DT; } // stretch for a ball that has run ahead
     else {
@@ -201,9 +202,10 @@ function smash(m, p, a) {
 
 export function meetBall(m, prev, buffered) {
   const b = m.ball;
+  if (!m.arcade) bicycle(m, buffered);
   let who = null, bd = 9;
   for (const p of m.players) {
-    if (m.once === p.i || p.act?.lock || (p.act && p.act.type !== 'skill' && p.act.t < 0.2)) continue;
+    if (m.once === p.i || p.off || p.feeder || p.act?.lock || (p.act && p.act.type !== 'skill' && p.act.t < 0.2)) continue;
     const s = segDist(p, prev, b);
     if (m.arcade && !p.gk && !(b.shot && b.shot.team !== p.team) && canFly(m, p, s.d, buffered)) return overhead(m, p, buffered(p));
     if (b.block === p.i && b.blockT > 0) continue;
@@ -259,6 +261,40 @@ export function meetBall(m, prev, buffered) {
   Object.assign(b, { tT: T, tt: 0, ux, uz, tv: p.vx * ux + p.vz * uz, lead: clamp(err, 0.1, 1.9) });
   b.fix = (0.48 - (b.x - p.x) * ux - (b.z - p.z) * uz) / T; b.slip = -((b.x - p.x) * uz - (b.z - p.z) * ux) / T; b.vy = Math.min(0, b.vy * 0.2);
   if (err > 1.25) m.events.push({ type: 'miscontrol', p: p.i });
+}
+
+// ---- Bicycle kicks --------------------------------------------------------------------------------
+
+// With your back to goal, a high ball dropping on you from a teammate and a shot asked for: jump early enough to meet it in the
+// air. The ball flies on by itself, so someone else can still get there first.
+function bicycle(m, buffered) {
+  const b = m.ball; let q = null; if (b.y < 1.2 || b.freeT < 0.15 || b.held) return;
+  for (const p of m.players) {
+    if (p.gk || p.off || p.feeder || p.act || p.stun > 0 || m.once === p.i || p.team !== b.lastTeam || dist(p, b) > 12) continue;
+    const human = m.steered[p.i], want = human && buffered(p); if (human ? want?.type !== 'shot' : b.target !== p.i) continue;
+    const drill = m.practice?.feed, gx = dirOf(m, p.team) * m.pitch.length / 2 - p.x;
+    if (drill ? drill !== 'bicycle' : hyp(gx, p.z) > m.pitch.boxDepth + BICYCLE.range || Math.cos(wrap(p.face - Math.atan2(gx, -p.z))) > BICYCLE.back) continue;
+    if (!q) { q = { ...b }; for (let t = 0; t < BICYCLE.hang - DT / 2; t += DT) flyBall(q, DT); if (q.vy > 0 || q.y > BICYCLE.high || q.y < BICYCLE.low) return; }
+    if (hyp(q.x - p.x - p.vx * 0.2, q.z - p.z - p.vz * 0.2) > BICYCLE.reach) continue;
+    if (!human && (q.y - q.vy * DT <= BICYCLE.high || rnd(m) > BICYCLE.dare)) continue; // the computer makes up its mind once
+    const lv = levelOf(m, p.team), a = wrap(Math.atan2(gx, -p.z) + Math.PI);
+    p.act = { type: 'overhead', t: 0, dur: BICYCLE.hang + 0.75, hit: BICYCLE.hang, lock: true, late: 9, at: { x: q.x + Math.sin(a) * 0.25, z: q.z + Math.cos(a) * 0.25 },
+      order: { type: 'shot', over: true, power: Math.max(BICYCLE.power, want?.power ?? 0), aimZ: want ? want.aimZ ?? null : (rnd(m) < 0.5 ? -1 : 1) * 0.8, err: (want ? HELP[m.difficulty].shot : lv.err) * BICYCLE.err } };
+    p.face = a; if (want) m.useBuffer(p);
+    m.events.push({ type: 'overhead', p: p.i }); return;
+  }
+}
+
+// In the air: drift under the ball, strike it if it is still there, then fall.
+function ride(m, p, a) {
+  const b = m.ball, left = a.hit - a.t;
+  if (left > 0) { const v = hyp(a.at.x - p.x, a.at.z - p.z) / left, k = Math.min(1, 3.5 / (v || 1)) / left; p.vx = (a.at.x - p.x) * k; p.vz = (a.at.z - p.z) * k; }
+  else {
+    p.vx *= 0.9; p.vz *= 0.9;
+    const o = a.order; a.order = null;
+    if (o && m.phase === 'play' && b.owner < 0 && dist(p, b) < 0.9 && b.y > 1.1 && b.y < 2.8) { if (isOffside(m, p)) return callOffside(m, p); takeBall(m, p); kick(m, p, o); }
+  }
+  if (a.t >= a.dur) p.act = null;
 }
 
 // ---- Arcade: overhead kicks ---------------------------------------------------------------------

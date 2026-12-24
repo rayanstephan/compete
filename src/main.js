@@ -90,7 +90,7 @@ class App {
   pause() { if (this.mode !== 'match' || this.match.phase === 'full') return; if (this.game.online) { this.input.setActive(false); return this.go('pause'); } this.mode = 'paused'; this.input.setActive(false); this.sound.quiet(); this.talk.stop(); this.go('pause'); }
   resume() { this.mode = 'match'; $('menu').className = ''; this.input.setActive(true); this.prev = performance.now(); }
   endMatch() { this.mode = 'result'; this.tags.clear(); this.matchOver?.(); this.input.setActive(false); this.hud.hide(); this.go('result'); }
-  quit() { this.leave(); if (this.friends) this.leaveRoom(); else this.go(this.match?.shootout ? 'shootout' : this.match?.practice ? 'home' : 'setup'); }
+  quit() { this.leave(); if (this.friends) this.leaveRoom(); else this.go(this.match?.practice ? 'home' : this.match?.shootout ? 'shootout' : 'setup'); }
   leave() { if (this.match?.shootout && this.mode !== 'menu') this.endShootout(); if (this.match?.practice && this.mode !== 'menu') this.endPractice(); this.mode = 'menu'; this.tags.clear(); this.view?.dispose(); this.view = null; this.hud.hide(); this.input.setActive(false); this.sound.quiet(); this.talk.end(); }
 
   // Upright screens: tell the title page where the gap between the logo and the buttons is.

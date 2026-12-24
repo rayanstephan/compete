@@ -1,7 +1,7 @@
 // Practice: alone with a ball. Nothing may stop play, and there must always be a ball to play with.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPractice, stepPractice, freshBall, useKeeper, emptyInput, FORMATS } from '../src/sim/index.js';
+import { createPractice, stepPractice, freshBall, useKeeper, setFeed, feedCue, createMatch, step, createShootout, stepShootout, emptyInput, FORMATS } from '../src/sim/index.js';
 
 const one = (id, gk = 10) => ({ id, height: 170, foot: 'R', ratings: { pac: 85, sho: 85, pas: 80, dri: 88, def: 50, phy: 60, gk } });
 const make = (seed = 1, difficulty = 'easy') => createPractice({ player: one('peter'), keeper: one('keeper', 82), difficulty, seed });
@@ -70,4 +70,46 @@ test('a skill move goes the way you point, however long the tap', () => {
 test('a new ball comes to your feet from anywhere', () => {
   const m = make(), P = FORMATS[7], p = m.players[0]; p.x = -P.length / 2 - 2; p.z = P.width / 2 + 2; freshBall(m);
   assert.ok(Math.abs(m.ball.x) < P.length / 2 && Math.abs(m.ball.z) < P.width / 2); run(m, 200); assert.equal(m.ball.owner, 0);
+});
+
+// A minute of a drill, pressing Shoot a third of a second after being told to.
+const drill = (kind, seed, press = true) => {
+  const m = make(seed), seen = []; setFeed(m, kind); let on = 0;
+  for (let i = 0; i < 3600; i++) { on = feedCue(m) ? on + 1 : 0; stepPractice(m, [{ ...emptyInput(), shoot: press && on > 20 && on < 32 }]); seen.push(...m.events.map((e) => ({ ...e }))); }
+  return { m, seen, shots: seen.filter((e) => e.type === 'shot') };
+};
+test('a teammate sets you up for headers, bicycle kicks and volleys, again and again', () => {
+  for (const [kind, is] of [['header', (e) => e.header], ['bicycle', (e) => e.over], ['volley', (e) => e.volley]]) for (const seed of [1, 2]) {
+    const { m, shots } = drill(kind, seed), good = shots.filter(is).length;
+    assert.ok(m.practice.tries >= 9, `${kind}: only ${m.practice.tries} balls in a minute`); assert.ok(good >= m.practice.tries * 0.75, `${kind}: ${good} from ${m.practice.tries}`); assert.ok(m.practice.goals >= good * 0.5 && m.practice.goals <= m.practice.tries);
+    setFeed(m, null); assert.equal(m.players[2].off, true); run(m, 60); assert.equal(m.ball.owner, 0);
+  }
+});
+test('holding Shoot down until the ball arrives works too, and not pressing it does nothing', () => {
+  for (const kind of ['header', 'bicycle', 'volley']) {
+    const m = make(4); setFeed(m, kind); assert.ok(run(m, 300, () => ({ shoot: !!m.practice.at })).some((e) => e.type === 'shot'), kind);
+    assert.equal(drill(kind, 3, false).shots.length, 0);
+  }
+});
+test('in a match, a high ball with your back to goal and Shoot is a bicycle kick, and a header when you face it', () => {
+  const eleven = (k) => Array.from({ length: 5 }, (_, i) => ({ ...one(k + i, i ? 10 : 80) }));
+  const go = (face, seed) => {
+    const m = createMatch({ format: 5, difficulty: 'easy', seed, half: 120, humans: [{ team: 0 }], lineups: [eleven('a'), eleven('b')] }), p = m.players[4], X = m.pitch.length / 2, seen = [];
+    m.phase = 'play'; m.restart = null; for (const q of m.players) if (q !== p && !q.gk) { q.x = -15; q.z = q.i * 2 - 10; }
+    Object.assign(p, { x: X - 8, z: 0, vx: 0, vz: 0, act: null, face }); const T = 1, b = m.ball;
+    Object.assign(b, { x: X - 14, y: 2, z: 0, vx: 6.1, vy: 4.9, vz: 0, owner: -1, last: 3, lastTeam: 0, target: 4, shot: null, freeT: 0, held: false, block: -1 }); m.controllers[0].player = 4; m.predT = 0;
+    for (let i = 0; i < 75; i++) { p.face = p.act ? p.face : face; step(m, [{ ...emptyInput(), shoot: i > 5 && i < 25 }]); seen.push(...m.events.map((e) => ({ ...e }))); }
+    return seen.filter((e) => e.type === 'shot' && e.p === 4);
+  };
+  let over = 0, head = 0; for (let s = 1; s <= 6; s++) { over += go(-Math.PI / 2, s).some((e) => e.over); head += go(Math.PI / 2, s).some((e) => e.header); }
+  assert.ok(over >= 4, `${over} bicycle kicks of 6`); assert.ok(head >= 4, `${head} headers of 6`);
+});
+test('free kick and penalty practice: only you kick, it counts goals and never ends', () => {
+  const six = (k) => Array.from({ length: 6 }, (_, i) => one(k + i, i ? 10 : 80));
+  for (const kind of ['free', 'pens']) {
+    const s = createShootout({ practice: true, kind, seed: 5, humans: [0], takers: [1, 5], lineups: [six('a'), six('b')] }); let wait = 0;
+    for (let i = 0; i < 60 * 50; i++) { stepShootout(s, [{}]); assert.equal(s.phase, 'set'); } // it waits for you
+    for (let i = 0; i < 60 * 80; i++) { wait = s.phase === 'set' ? wait + 1 : 0; stepShootout(s, [wait > 20 ? { kick: { z: 2.5, y: 1.4, power: 0.6, curl: 0, spin: 'straight' } } : {}]); assert.equal(s.turn, 0); assert.notEqual(s.phase, 'full'); }
+    assert.ok(s.kicks[0].length > 12); assert.equal(s.kicks[1].length, 0); assert.equal(s.score[0], s.kicks[0].filter((k) => k.ok).length); assert.equal(s.winner, -1);
+  }
 });

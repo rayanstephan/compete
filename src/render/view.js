@@ -34,7 +34,7 @@ export class MatchView {
     this.blast = new Blast(s, P, { low: quality === 'low', arcade: match.arcade, seats: this.stadium.seats }); this.colours = kits.map((k) => [k.shirt, k.shirt2, k.number]);
 
     this.players = match.players.map((p, i) => {
-      const info = lineups[p.team][i % match.format];
+      const info = lineups[Math.floor(i / match.format)][i % match.format];
       const mesh = makePlayerMesh(info, p.gk ? this.keeperKits[p.team] : kits[p.team], { keeper: p.gk, detail: info.star ? 1024 : 512 });
       s.add(mesh.group);
       return { mesh, anim: new Animator(mesh, (i * 0.37) % 1), prev: { x: p.x, z: p.z, face: p.face }, info };
@@ -150,8 +150,8 @@ export class MatchView {
     this.tri.visible = !!lead;
     if (lead) { this.tri.position.set(lead[1].x, (lead[0].height / 100) * 1.0 + 0.42 + Math.sin(performance.now() / 260) * 0.04, lead[1].z); this.tri.rotation.y += dt * 2; }
     // Landing spot of a high ball
-    const high = b.owner < 0 && by > 1.6 && m.phase === 'play' && m.pred.length;
-    this.drop.visible = !!high; if (high) { const s = m.pred.find((q) => q.t > 0.05 && q.y < 0.4) ?? m.pred[m.pred.length - 1]; this.drop.position.set(s.x, 0.03, s.z); }
+    const at = m.practice?.at, high = at || (b.owner < 0 && by > 1.6 && m.phase === 'play' && m.pred.length);
+    this.drop.visible = !!high; if (high) { const s = at ?? m.pred.find((q) => q.t > 0.05 && q.y < 0.4) ?? m.pred[m.pred.length - 1]; this.drop.position.set(s.x, 0.03, s.z); }
 
     const behind = this.aim.update(m, dt) && !this.free, turn = behind !== this.behind; this.behind = behind;
     if (this.free) { this.free.place(this); this.aim.group.visible = false; } // render/freecam.js, while paused
@@ -169,6 +169,7 @@ export class MatchView {
     if (m.phase !== 'goal') this.star(-1);
     let tx = bx + clamp(b.vx * 0.22, -3.5, 3.5), tz = bz * 0.62, near = 1, low = 0;
     if (m.practice) tx += 5 * clamp(bx / 12, 0, 1); // alone on the pitch: leave room to see the goal
+    if (m.practice?.feed) { const p = m.players[0]; tx = lerp(bx, p.x, 0.65) + 3; tz = lerp(bz, p.z, 0.6) * 0.8; near = 0.8; } // someone sets the ball up: closer, and on you
     if (m.phase === 'goal') {
       const h = m.scorers[m.scorers.length - 1], s = m.players[h.by], go = this.sign ? SIGN : 1.5;
       // Stay on the goal while it blows up, then go to the scorer.
@@ -176,7 +177,7 @@ export class MatchView {
     } else if (m.phase === 'out' && ['freekick', 'penalty'].includes(m.restart.type) && this.foul !== null && m.phaseT > 0.25) { const s = m.players[this.foul]; tx = s.x; tz = s.z; near = 0.5; low = 0.45; } // a closer look at the foul
     else if (m.phase === 'full' || m.phase === 'half') near = 0.85;
     const half = (this.dist * Math.tan((this.cam.fov * Math.PI) / 360) * this.cam.aspect), lim = Math.max(0, P.length / 2 + 3.5 - half * 0.95);
-    if (near === 1) tx = clamp(tx, -lim, lim);
+    if (near === 1 || m.practice) tx = clamp(tx, -lim, lim);
     tz = clamp(tz, -P.width / 2 + 5, P.width / 2 - 5);
     const k = jump ? 1 : 1 - Math.exp(-dt * (near < 0.6 ? 3 : 4.2));
     this.focus.x += (tx - this.focus.x) * k; this.focus.z += (tz - this.focus.z) * k; this.zoom += (near - this.zoom) * (jump ? 1 : 1 - Math.exp(-dt * 2.2));
