@@ -59,7 +59,7 @@ class App {
 
   // --- choices
   get format() { return this.opts.mode === 'arcade' ? 4 : this.opts.format; } // arcade is always three a side plus keepers
-  set(o) { Object.assign(this.opts, o); if ('format' in o || 'mode' in o || 'mine' in o) this.line = null; try { localStorage.setItem(SAVE, JSON.stringify(this.opts)); } catch { /* fine */ } }
+  set(o) { Object.assign(this.opts, o); if ('format' in o || 'mode' in o || 'mine' in o || 'star' in o) this.line = null; try { localStorage.setItem(SAVE, JSON.stringify(this.opts)); } catch { /* fine */ } }
   setTeam(side, t) { this.teams[side] = t; this.set(side ? { theirs: t.id } : { mine: t.id }); if (!side) this.dress(); }
   starInfo() { return (this._star ??= starPlayer(this.star)); }
   setStar(o, look) { this.star = { ...this.star, ...o, look: { ...this.star.look, ...look } }; this._star = null; if (this.line) this.line = this.line.map((p) => (p.star ? this.starInfo() : p)); saveStar(this.star); clearTimeout(this.dt); this.dt = setTimeout(() => this.dress(), 60); }
