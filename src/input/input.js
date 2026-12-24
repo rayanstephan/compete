@@ -6,7 +6,7 @@ export const KEYS = {
   ShiftLeft: 'sprint', ShiftRight: 'sprint',
   KeyJ: 'pass', KeyZ: 'pass', KeyK: 'shoot', KeyX: 'shoot', Space: 'shoot', KeyL: 'through', KeyC: 'through', KeyI: 'skill', KeyV: 'skill', KeyU: 'cross', KeyB: 'cross',
 };
-const BUTTONS = ['pass', 'through', 'shoot', 'skill', 'cross'];
+const BUTTONS = ['pass', 'through', 'shoot', 'skill', 'cross', 'sprint'];
 
 export class Input {
   constructor(layer) {
@@ -23,7 +23,7 @@ export class Input {
   }
   setTouch(on) { if (this.usedTouch !== on) { this.usedTouch = on; this.layer.classList.toggle('show', on && this.active); } }
   setActive(on) { this.active = on; this.clear(); this.layer.classList.toggle('show', on && this.usedTouch); }
-  clear() { this.held = {}; this.tapped = {}; this.touch = {}; this.stick = { x: 0, z: 0, far: false }; this.stickId = null; this.base?.classList.remove('on'); this.btns && Object.values(this.btns).forEach((b) => b.classList.remove('down')); }
+  clear() { this.held = {}; this.tapped = {}; this.touch = {}; this.rolled = null; this.stick = { x: 0, z: 0, far: false }; this.stickId = null; this.base?.classList.remove('on'); this.btns && Object.values(this.btns).forEach((b) => b.classList.remove('down')); }
 
   buildTouch() {
     const L = this.layer;
@@ -49,12 +49,20 @@ export class Input {
       const b = document.createElement('div'); b.className = 'pad ' + k; b.innerHTML = '<b></b>'; pads.append(b); this.btns[k] = b;
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); this.touch[k] = true; this.tapped[k] = true; b.classList.add('down'); });
       // Slide the thumb from Shoot on to Skill, Through or Pass to change the shot while it charges.
-      if (k === 'shoot') b.addEventListener('pointermove', (e) => { if (!this.touch.shoot) return; const o = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.pad'), q = BUTTONS.find((n) => this.btns[n] === o); if (q && q !== 'shoot' && q !== 'cross' && this.slid !== q) { this.slid = q; this.tapped[q] = true; o.classList.add('down'); setTimeout(() => o.classList.remove('down'), 160); } });
-      const up = (e) => { e.preventDefault(); this.touch[k] = false; if (k === 'shoot') this.slid = null; b.classList.remove('down'); };
+      if (k === 'shoot') b.addEventListener('pointermove', (e) => { if (!this.touch.shoot) return; const o = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.pad'), q = BUTTONS.find((n) => this.btns[n] === o); if (q && q !== 'shoot' && q !== 'cross' && q !== 'sprint' && this.slid !== q) { this.slid = q; this.tapped[q] = true; o.classList.add('down'); setTimeout(() => o.classList.remove('down'), 160); } });
+      // One thumb can sprint and shoot: slide it from Sprint on to another button and that one is held too, until the thumb leaves it.
+      if (k === 'sprint') b.addEventListener('pointermove', (e) => { if (!this.touch.sprint) return; const o = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.pad'); this.roll(BUTTONS.find((n) => n !== 'sprint' && this.btns[n] === o) ?? null); });
+      const up = (e) => { e.preventDefault(); this.touch[k] = false; if (k === 'shoot') this.slid = null; if (k === 'sprint') this.roll(null); b.classList.remove('down'); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     }
     addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') this.setTouch(true); }, true);
     this.label(true);
+  }
+  // The button the sprinting thumb has slid on to, or null.
+  roll(k) {
+    if (this.rolled === k) return; const was = this.rolled; this.rolled = k;
+    if (was) { this.touch[was] = false; this.btns[was].classList.remove('down'); }
+    if (k) { this.touch[k] = true; this.tapped[k] = true; this.btns[k].classList.add('down'); }
   }
   // A ring round the button being held fills up with its strength.
   power(key, v) {
@@ -65,7 +73,7 @@ export class Input {
   crossing(on) { if (this.wide === on) return; this.wide = on; this.layer.classList.toggle('wide', on); if (!on) { this.touch.cross = false; this.btns.cross.classList.remove('down'); } }
   label(attack, arcade = false) {
     if (this.attack === attack && this.arcade === arcade) return; this.attack = attack; this.arcade = arcade;
-    const t = attack ? { pass: 'Pass', through: arcade ? 'Lob' : 'Through', shoot: 'Shoot', skill: 'Skill', cross: 'Cross' } : { cross: 'Cross', pass: 'Switch', through: arcade ? 'Smash' : 'Slide', shoot: 'Tackle', skill: arcade ? 'Smash' : 'Slide' };
+    const t = attack ? { pass: 'Pass', through: arcade ? 'Lob' : 'Through', shoot: 'Shoot', skill: 'Skill', cross: 'Cross', sprint: 'Sprint' } : { cross: 'Cross', sprint: 'Sprint', pass: 'Switch', through: arcade ? 'Smash' : 'Slide', shoot: 'Tackle', skill: arcade ? 'Smash' : 'Slide' };
     for (const k of BUTTONS) this.btns[k].firstChild.textContent = t[k];
     this.layer.classList.toggle('defend', !attack);
   }
@@ -76,7 +84,7 @@ export class Input {
     if (o.x && o.z) { o.x *= Math.SQRT1_2; o.z *= Math.SQRT1_2; }
     if (this.stickId != null) { o.x = this.stick.x; o.z = this.stick.z; }
     o.sprint = !!h.sprint || this.stick.far;
-    for (const k of BUTTONS) o[k] = !!h[k] || !!this.touch[k];
+    for (const k of BUTTONS) o[k] ||= !!h[k] || !!this.touch[k];
     const g = navigator.getGamepads?.().find?.((p) => p?.connected && p.mapping === 'standard');
     if (g) {
       if (Math.hypot(g.axes[0], g.axes[1]) > 0.2) { o.x = g.axes[0]; o.z = g.axes[1]; }
