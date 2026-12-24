@@ -64,6 +64,9 @@ export const ARCADE = {
   helpPerGoal: 0.05, helpMax: 0.15, // the side behind gets a little more accurate
 };
 
+// A header: seconds from leaving the ground to meeting the ball, lowest ball worth jumping for, and how far above their own height a player gets, m.
+export const HEADER = { jump: 0.25, low: 1.5, rise: 0.4 };
+
 // Bicycle kicks outside arcade. hang: seconds from leaving the ground to the strike.  low, high: height of the ball, m, when it is struck.
 // reach: metres from the player the ball may come down.  back: how far you must face away from goal (cosine, -1 is exactly).
 // err: how much wilder than a normal shot.  power: at least this hard.  dare: how often a computer player with the chance goes for it.

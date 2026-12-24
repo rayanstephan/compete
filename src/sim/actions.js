@@ -1,4 +1,4 @@
-import { ARCADE, BICYCLE, DT, HELP, HOLD, REF } from './constants.js';
+import { ARCADE, BICYCLE, DT, HEADER, HELP, HOLD, REF } from './constants.js';
 import { clamp, dist, hyp, rnd, segDist, wrap } from './util.js';
 import { flyBall, solveKick } from './ball.js';
 import { dirOf, doClear, doPass, doShot, release } from './kicks.js';
@@ -202,10 +202,10 @@ function smash(m, p, a) {
 
 export function meetBall(m, prev, buffered) {
   const b = m.ball;
-  if (!m.arcade) bicycle(m, buffered);
+  bicycle(m, buffered); jump(m);
   let who = null, bd = 9;
   for (const p of m.players) {
-    if (m.once === p.i || p.off || p.feeder || p.act?.lock || (p.act && p.act.type !== 'skill' && p.act.t < 0.2)) continue;
+    if (m.once === p.i || p.off || p.feeder || (p.act?.type === 'header' && p.act.t < p.act.hit - DT) || p.act?.lock || (p.act && p.act.type !== 'skill' && p.act.type !== 'header' && p.act.t < 0.2)) continue;
     const s = segDist(p, prev, b);
     if (m.arcade && !p.gk && !(b.shot && b.shot.team !== p.team) && canFly(m, p, s.d, buffered)) return overhead(m, p, buffered(p));
     if (b.block === p.i && b.blockT > 0) continue;
@@ -231,7 +231,7 @@ export function meetBall(m, prev, buffered) {
   if (b.y > 1.25) {
     // In the air: head it.
     const L = hyp((d * P.length) / 2 - p.x, p.z);
-    const setAct = () => { p.act = { type: 'header', t: 0, dur: 0.5 }; p.face = Math.atan2(b.vx, b.vz); };
+    const setAct = () => { if (p.act?.type !== 'header') p.act = { type: 'header', t: 0, dur: 0.5 }; p.face = Math.atan2(b.vx, b.vz); };
     if ((want?.type === 'shot' || !human) && L < P.boxDepth + 2 && (b.lastTeam === p.team || rnd(m) < 0.5)) {
       p.face = Math.atan2(d, 0);
       doShot(m, p, { power: want?.power ?? 0.35 + rnd(m) * 0.35, aimZ: want?.aimZ ?? (rnd(m) - 0.5) * 2, header: true, err: human ? 1 : lv.err });
@@ -263,12 +263,27 @@ export function meetBall(m, prev, buffered) {
   if (err > 1.25) m.events.push({ type: 'miscontrol', p: p.i });
 }
 
+// ---- In the air -----------------------------------------------------------------------------------
+
+// A high ball will be in reach in a moment: leave the ground now, so that the head meets it at the top of the jump.
+function jump(m) {
+  const b = m.ball; if (b.shot || b.y < 1.2 || hyp(b.vx, b.vz) < 3) return;
+  let q = null;
+  for (const p of m.players) {
+    if (p.gk || p.off || p.feeder || p.act || p.stun > 0 || m.once === p.i || (b.block === p.i && b.blockT > HEADER.jump) || dist(p, b) > 9) continue;
+    if (!q) { q = { ...b }; for (let t = 0; t < HEADER.jump - DT / 2; t += DT) flyBall(q, DT); if (q.y < HEADER.low) return; }
+    const gx = q.x - p.x - p.vx * HEADER.jump, gz = q.z - p.z - p.vz * HEADER.jump, gap = hyp(gx, gz), away = gx * (q.vx - p.vx) + gz * (q.vz - p.vz) > 0;
+    // Wait for the moment that brings it right on to the head, or as near as it will come.
+    if (q.y < p.height / 100 + HEADER.rise && gap < (b.target === p.i ? 0.9 : 0.7) && (gap < 0.25 || away)) p.act = { type: 'header', t: 0, dur: HEADER.jump + 0.4, hit: HEADER.jump };
+  }
+}
+
 // ---- Bicycle kicks --------------------------------------------------------------------------------
 
 // With your back to goal, a high ball dropping on you from a teammate and a shot asked for: jump early enough to meet it in the
 // air. The ball flies on by itself, so someone else can still get there first.
 function bicycle(m, buffered) {
-  const b = m.ball; let q = null; if (b.y < 1.2 || b.freeT < 0.15 || b.held) return;
+  const b = m.ball; let q = null; if (m.arcade || b.y < 1.2 || b.freeT < 0.15 || b.held) return;
   for (const p of m.players) {
     if (p.gk || p.off || p.feeder || p.act || p.stun > 0 || m.once === p.i || p.team !== b.lastTeam || dist(p, b) > 12) continue;
     const human = m.steered[p.i], want = human && buffered(p); if (human ? want?.type !== 'shot' : b.target !== p.i) continue;

@@ -82,7 +82,7 @@ test('a teammate sets you up for headers, bicycle kicks and volleys, again and a
   for (const [kind, is] of [['header', (e) => e.header], ['bicycle', (e) => e.over], ['volley', (e) => e.volley]]) for (const seed of [1, 2]) {
     const { m, shots } = drill(kind, seed), good = shots.filter(is).length;
     assert.ok(m.practice.tries >= 9, `${kind}: only ${m.practice.tries} balls in a minute`); assert.ok(good >= m.practice.tries * 0.75, `${kind}: ${good} from ${m.practice.tries}`); assert.ok(m.practice.goals >= good * 0.5 && m.practice.goals <= m.practice.tries);
-    setFeed(m, null); assert.equal(m.players[2].off, true); run(m, 60); assert.equal(m.ball.owner, 0);
+    run(m, 1); setFeed(m, null); m.controllers[0].buffer = null; assert.equal(m.players[2].off, true); run(m, 60); assert.equal(m.ball.owner, 0);
   }
 });
 test('holding Shoot down until the ball arrives works too, and not pressing it does nothing', () => {

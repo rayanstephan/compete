@@ -19,9 +19,9 @@ const BOARD = { x: 17, length: 11, h: 1, thick: 0.3, edge: 1.4 };
 // from: where they stand, you: where you start, both as metres out from the goal line and metres across.
 // y: height of the ball when it gets to you.  T: seconds it takes.  press: Shoot has to come this many seconds before that.
 export const FEEDS = {
-  header: { from: [7, -15], you: [8, 0], y: 1.9, T: 1.4, press: 0.05 },
+  header: { from: [7, -15], you: [8, 0], y: 1.8, T: 1.4, press: 0.05 },
   bicycle: { from: [23, -5], you: [9, 0], y: 1.95, T: 1.65, press: 0.42 },
-  volley: { from: [15, -14], you: [11, 0], y: 0.75, T: 1.3, press: 0.05 },
+  volley: { from: [15, -14], you: [11, 0], y: 0.5, T: 1.3, press: 0.05 },
 };
 const FEED = { ready: 1.1, swing: 0.12, again: 2.6, loose: 3.2, cue: 1.15, stray: { easy: 0.1, medium: 0.4, hard: 0.8, extreme: 1 } }; // stray: metres they may be out by
 
@@ -77,7 +77,9 @@ function feed(m) {
     if (!f.act && w.t >= FEED.ready - FEED.swing) f.act = { type: 'pass', t: 0, dur: 0.45, hit: FEED.swing, power: 0.7 };
     if (w.t < FEED.ready) return;
     // To where you are now, as long as that is near the goal.
-    const s = FEED.stray[m.difficulty], a = rnd(m) * 2 * Math.PI, r = s * rnd(m); w.at = { x: clamp(p.x + p.vx * 0.3, X - 16, X - 5) + Math.cos(a) * r, z: clamp(p.z + p.vz * 0.3, -8, 8) + Math.sin(a) * r };
+    const s = FEED.stray[m.difficulty], a = rnd(m) * 2 * Math.PI, r = s * rnd(m), tx = p.x + p.vx * 0.3, tz = p.z + p.vz * 0.3;
+    const hx = X - k.you[0] - tx, hz = k.you[1] - tz, back = Math.min(0.3, 0.5 / (hyp(hx, hz) || 1)); // and a little back towards the best place
+    w.at = { x: clamp(tx + hx * back, X - 16, X - 5) + Math.cos(a) * r, z: clamp(tz + hz * back, -8, 8) + Math.sin(a) * r };
     const spin = { sx: 0, sy: 0, sz: 0 };
     Object.assign(b, solveKick(b, { ...w.at, y: k.y }, k.T, spin), spin, { owner: -1, last: 2, lastTeam: 0, target: -1, block: 2, blockT: 0.6, freeT: 0, shot: null }); m.predT = 0;
     w.stage = 'air'; w.t = 0; w.tries++; w.counted = false; m.events.push({ type: 'pass', p: 2, power: 0.7, lob: true });
