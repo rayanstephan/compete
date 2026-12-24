@@ -2,6 +2,7 @@
   python3 tools/photos/crop.py list.json originals cutouts"""
 import json, re, sys, unicodedata
 from pathlib import Path
+import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 from mtcnn_ort import MTCNN
@@ -28,6 +29,7 @@ for team, players in todo.items():
         if key in skip or not orig or not cut.exists(): continue
         rgb = np.array(Image.open(orig).convert('RGB')); im = Image.open(cut).convert('RGBA')
         faces = sorted((f for f in find.detect_faces(rgb) if f['confidence'] > .9), key=lambda f: -f['box'][3])
+        alpha = np.array(im)[..., 3]; faces = [f for f in faces if (alpha[max(f['box'][1], 0):f['box'][1] + f['box'][3], max(f['box'][0], 0):f['box'][0] + f['box'][2]] > 128).mean() > .5]  # people the cut-out already removed don't count
         if not faces: notes.append(f'no face: {key}'); continue
         if len(faces) > 1 and faces[1]['box'][3] > .6 * faces[0]['box'][3]: notes.append(f'more than one person: {key}'); continue
         f = faces[0]; fh = f['box'][3]
@@ -37,6 +39,9 @@ for team, players in todo.items():
         if room < h: h = max(room, fh / .52)
         w = h * W / H; x0, y0 = ex - w / 2, ey - h * EYE; s = H / h
         out = np.array(im.transform((W, H), Image.AFFINE, (w / W, 0, x0, 0, h / H, y0), Image.BICUBIC if s > 1 else Image.BOX)) if s > 1 else np.array(im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS).transform((W, H), Image.AFFINE, (1, 0, x0 * s, 0, 1, y0 * s), Image.NEAREST))
+        # Keep only the piece the face belongs to, so no scrap of someone else floats beside the player.
+        _, parts = cv2.connectedComponents((out[..., 3] > 90).astype('uint8')); mine = parts[int(H * (EYE + .06)), W // 2]
+        if mine: out[cv2.dilate((parts == mine).astype('uint8'), np.ones((9, 9))) == 0] = 0
         # Soften the places where the original picture ends, so no shoulder stops at a hard line.
         l, r, b = -x0 * s, (im.width - x0) * s, (im.height - y0) * s
         a = out[..., 3] * ramp(W, l if l > -2 else None, r if r < W + 2 else None, 46)[None, :] * ramp(H, None, b if b < H - 1 else None, 60)[:, None]
