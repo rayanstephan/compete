@@ -62,7 +62,7 @@ export class Commentary {
   }
 
   onEvents(ev, info, dt, m) {
-    this.info = info; this.busy -= dt; this.wait -= dt; this.idle += dt;
+    this.info = info; this.busy -= dt; this.wait -= dt; this.idle = this.quiet ? this.idle + dt : 0; // idle: seconds of silence
     for (const e of ev) this.on(e, info(e.p), m);
     if (this.after && this.quiet && (this.after.t += dt) > 0.35) { const { parts } = this.after; this.after = null; this.call(parts, 2); }
     if (this.phase === 'half' && m.phase !== 'half') this.call(['second'], 2);
