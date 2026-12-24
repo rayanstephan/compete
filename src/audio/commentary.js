@@ -1,6 +1,7 @@
 // The commentator. Turns match events into recorded speech and a caption with the same words.
 // The recordings are in data/voice: one file with every line, and one file per club with its players' names.
 // A call is a list of parts played one after another, such as a goal shout, the scorer's name and a line about the finish.
+// A club without a recording gets the same match, only without its names.
 // To change what is said or how a name sounds, see tools/voice/README.md.
 import { clockMinute, dirOf } from '../sim/index.js';
 import { Voice } from './voice.js';
@@ -18,7 +19,7 @@ export class Commentary {
   async start(teams, lineups) {
     this.reset(); this.voice.stop(); this.teams = teams; const run = (this.run = {});
     await this.voice.load(teams.map((t) => t.id)); if (run !== this.run || !this.quiet) return;
-    this.call([lineups.flat().some(isPeter) ? 'star_intro' : 'welcome', this.team(0, 'name'), 'against', this.team(1, 'name')], 1);
+    this.call([lineups.flat().some(isPeter) ? 'star_intro' : 'welcome', ...(this.team(1, 'name') ? [this.team(0, 'name'), 'against', this.team(1, 'name')] : [])], 1);
   }
   get quiet() { return this.busy <= 0; }
   stop() { this.voice.stop(); this.busy = 0; }
@@ -88,7 +89,7 @@ export class Commentary {
       case 'card': return this.call([e.colour === 'red' ? 'red' : 'yellow', this.name(p, false)], 7);
       case 'offside': return this.call(['offside'], 5);
       case 'penalty': return this.call(['penalty'], 8);
-      case 'sub': return this.call(['sub', isPeter(p) ? 'star_ball' : this.name(p, false)], 4);
+      case 'sub': { const who = isPeter(p) ? 'star_ball' : this.name(p, false); return who && this.call(['sub', who], 4); }
       case 'out': return e.kind === 'corner' ? this.call(['corner'], 3) : e.kind === 'freekick' && chance(0.5) && this.call(['freekick'], 3);
       case 'half': this.after = null; return this.call(['half', scoreline(m.score)], 8);
       case 'full': return this.full(m);

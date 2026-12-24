@@ -21,4 +21,4 @@ All of them were shortened, filtered or mixed by `tools/voice/sounds.py` and `to
 | `post`, `net` | `metal-hammer-hit-1`, `fast-cloth-swish` and `bright-cloth-swish` from [SoundKit](https://github.com/soundza/soundkit) | Soundza | CC0 |
 | `chant` | Made: clapping in code, shouts from many layered [Kokoro](https://github.com/hexgrad/kokoro) voices | | Kokoro: Apache 2.0 |
 
-The commentary in `data/voice` is an AI voice, Kokoro's `bm_george` (Apache 2.0). It is not a copy of any real commentator.
+The commentary in `data/voice` is an AI voice, invented from a description with [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache 2.0). It is not a copy of any real commentator.

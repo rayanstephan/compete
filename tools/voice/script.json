@@ -1,6 +1,7 @@
 {
-  "about": "Every line the commentator can say. The style sets how excited it sounds: calm, mid, up, goal. Lines never name a player except the star_ ones; names are recorded one by one and played before or after.",
+  "about": "Every line the commentator can say. The style sets how excited it is: for up and goal, the most excited of three takes is kept. say holds the sounds of words that are not in the dictionary, and shout holds lines that are spelled another way for the voice. Lines never name a player except the star_ ones; names are recorded one by one and played before or after.",
   "say": { "ComPete": "kəmpˈiːt", "Peter": "pˈiːtɜː" },
+  "shout": { "Goal! Goal! Goal!": "GOOOOAL! GOAL! GOAL!", "Goal! Goal!": "GOOOOAL! GOAL!", "Yes! Goal!": "YES! GOOOOAL!", "It's in! It's in! Goal!": "It's in! It's in! GOOOOAL!", "Goal! What a goal!": "GOOOOAL! What a goal!" },
   "lines": {
     "welcome": { "style": "calm", "say": ["Hello, and welcome to ComPete!", "Good evening, everybody! It's time to ComPete.", "The players are out, and the crowd is ready."] },
     "against": { "style": "calm", "say": ["Up against:", "They're taking on:"] },
@@ -10,7 +11,7 @@
     "full": { "style": "up", "say": ["And there's the final whistle!", "It's all over!", "What a game! What a game that was!"] },
     "draw": { "style": "calm", "say": ["Honours even. Nothing between them today.", "A draw. Both sides gave it everything."] },
     "late": { "style": "mid", "say": ["Not long left now!", "We're into the closing stages."] },
-    "goal": { "style": "goal", "say": ["Goal!", "Goal!", "Goal!", "It's in!", "Goal! Goal! Goal!", "Yes! Goal!"] },
+    "goal": { "style": "goal", "say": ["Goal! Goal! Goal!", "It's a goal! What a goal!", "Goal! Goal!", "Yes! Goal!", "It's in! It's in! Goal!", "Goal! What a goal!"] },
     "goal_after": { "style": "up", "say": ["Oh, what a finish! That is unbelievable!", "What a strike! The keeper had no chance!", "Brilliant! Absolutely brilliant!", "Clinical! You don't give away chances like that!", "Oh, that is beautiful football!", "The crowd are on their feet!", "Right in the corner! You can't save those!", "Cool as you like! What a goal!", "They have waited for that, and it's worth it!", "Look at the celebrations! They love that one!", "Oh my word! Have you ever seen anything like it?", "Get in! What a moment!", "Listen to this place! It has gone absolutely wild!", "That is sensational! Simply sensational!", "Oh, that is smashed in!", "Unstoppable! Absolutely unstoppable!"] },
     "goal_long": { "style": "up", "say": ["From miles out! That is ridiculous!", "What a hit! You will not see many better than that!", "Why not shoot from there? Why not indeed!", "From another postcode! Oh my word!"] },
     "goal_over": { "style": "up", "say": ["An overhead kick! I don't believe what I've just seen!", "Upside down, and into the net! Sensational!"] },
