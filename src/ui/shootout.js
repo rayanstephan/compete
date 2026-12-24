@@ -4,13 +4,13 @@ import { badge } from './badge.js';
 import { Hud } from './hud.js';
 import { seg } from './menus.js';
 import { duel } from './pick.js';
-import { BEST_OF } from '../sim/index.js';
+import { BEST_OF, LEVEL_NAMES } from '../sim/index.js';
 
 export function shootout(app, el) {
   const o = app.shootOpts(), set = (k) => (v) => { app.setShoot({ [k]: v }); }, name = app.star.name;
   duel(app, el, 'shootout', 'Shootout', [
     seg('Kicks', [['pens', 'Penalties'], ['free', 'Free kicks']], o.kind, set('kind')),
-    seg('Difficulty', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']], app.opts.difficulty, (v) => app.set({ difficulty: v })),
+    seg('Difficulty', Object.entries(LEVEL_NAMES), app.opts.difficulty, (v) => app.set({ difficulty: v })),
     seg('Who shoots', [['star', name], ['team', 'Whole team']], o.kicker, set('kicker')),
     seg('Who is in goal', [['star', name], ['team', 'Club keeper']], o.keeper, set('keeper')),
     h('div.go', h('button.big', { onclick: () => app.playShootout() }, 'Start'))]);

@@ -1,5 +1,5 @@
-"""Step 6: things seen from afar, ray traced once and used as pictures: a tile of real grass blades and a sheet
-of spectators. scene.py grass | scene.py crowd <first> <last> | scene.py sheet"""
+"""Step 6: things seen from afar, ray traced once and used as a picture: a tile of real grass blades.
+scene.py grass. The spectators are in fans.py"""
 import os, sys, math
 import numpy as np
 import bpy
@@ -53,17 +53,7 @@ def grass():
     im = Image.open(OUT + '/grass.png').convert('RGB'); print(np.array(im).reshape(-1, 3).mean(0)); im.save(REPO + '/assets/grass.jpg', quality=84)
 
 
-# --- spectators
-CW, CH, PEOPLE = 80, 128, 24
-def person(i):
-    r = np.random.default_rng(100 + i); g = 'female' if i % 3 == 0 else 'male'; age = {'young': 1} if i % 5 else ({'child': .9, 'young': .1} if i % 2 else {'old': .6, 'young': .4}); wt = r.random(); race = np.array(r.dirichlet((.6, .5, .4)))
-    t = {}
-    for a, wa in age.items():
-        for k, w in zip(('caucasian', 'african', 'asian'), race): t[f'macrodetails/{k}-{g}-{a}'] = wa * w
-        t[f'macrodetails/universal-{g}-{a}-averagemuscle-averageweight'] = wa * (1 - wt * .8); t[f'macrodetails/universal-{g}-{a}-averagemuscle-maxweight'] = wa * wt * .8
-    v = mh.morph(S.RAW, t); v = v - [0, v[:S.NB, 1].min(), 0]; k = .1; return v * k, S.bones(v, k), race, g, r
-
-
+# --- used by fans.py
 def pose(v, J, ang):
     M = {}
     for n in S.ORDER:
@@ -72,42 +62,4 @@ def pose(v, J, ang):
     A = np.stack([M[n] for n in S.ORDER]); h = np.concatenate([v, np.ones((len(v), 1))], 1); return np.einsum('vb,bij,vj->vi', S.W19, A, h)[:, :3]
 
 
-def crowd(lo, hi):
-    skin = [np.array(c) for c in ((.62, .38, .27), (.11, .055, .033), (.5, .32, .2))]; hairc = [(.02, .013, .009), (.05, .028, .015), (.14, .08, .035), (.3, .3, .3), (.33, .22, .09)]; legs = [(.03, .045, .09), (.02, .02, .022), (.12, .1, .075), (.06, .08, .12)]
-    q = S.QUADS[(S.QUADS < S.NB).all(1)]
-    for i in range(lo, hi):
-        v0, J, race, g, r = person(i); w = S.W19[:S.NB]; O = S.ORDER.index; tall = v0[:S.NB, 1].max(); sleeve = r.random() < .65
-        for po in range(3):
-            j = lambda a: a + r.normal(0, .08); sit = {'legL': (-1.45, .12, 0), 'legR': (-1.45, -.12, 0), 'shinL': (1.5, 0, 0), 'shinR': (1.5, 0, 0)}
-            if po == 0: ang = {**sit, 'armL': (-.35, 0, -.55), 'armR': (-.35, 0, .55), 'foreL': (-.6, -.5, 0), 'foreR': (-.6, .5, 0), 'spine': (j(.05), j(0), 0), 'head': (j(0), j(0), j(0))}
-            elif po == 1: ang = {'armL': (-.5, 0, -.6), 'armR': (-.5, 0, .6), 'foreL': (-.75, -.9, 0), 'foreR': (-.75, .9, 0), 'head': (0, j(0), 0), 'legL': (0, 0, -.06), 'legR': (0, 0, .06)}
-            else: ang = {'armL': (0, 0, 1.75 + r.normal(0, .15)), 'armR': (0, 0, -1.75 + r.normal(0, .15)), 'foreL': (0, 0, .5), 'foreR': (0, 0, -.5), 'head': (-.18, j(0), 0), 'legL': (0, 0, -.05), 'legR': (0, 0, .05)}
-            v = pose(v0, J, ang)[:S.NB]
-            if po == 0: v = v - [0, v[w[:, O('hips')] > .8][:, 1].min() - .06, 0]
-            c = v0[q].mean(1); wq = w[q].mean(1); hd = wq[:, O('head')]; torso = wq[:, [O(n) for n in ('spine', 'chest', 'hips', 'clavL', 'clavR', 'armL', 'armR')]].sum(1); fore = wq[:, O('foreL')] + wq[:, O('foreR')]; leg = wq[:, [O(n) for n in ('legL', 'legR', 'shinL', 'shinR')]].sum(1); hipy = J['hips'][1][1]
-            m = np.zeros(len(q), int); m[(torso > .5) & (c[:, 1] > hipy - .02)] = 1
-            if sleeve: m[fore > .5] = 1
-            m[(leg > .5) | ((torso > .5) & (c[:, 1] <= hipy - .02))] = 2; ht = J['head'][1]; crown = (hd > .6) & (c[:, 1] > ht[1] + .045) & ((c[:, 2] < ht[2] + .02) | (c[:, 1] > ht[1] + .098)); m[crown] = 3
-            if g == 'female': m[(hd + wq[:, O('neck')] > .5) & (c[:, 2] < ht[2] + .012)] = 3
-            from assemble import normals, tri
-            nn = normals(v, tri(q)); off = np.zeros(S.NB); np.maximum.at(off, q[m == 1].ravel(), .018); np.maximum.at(off, q[m == 2].ravel(), .012); np.maximum.at(off, q[m == 3].ravel(), .02 if g == 'male' else .032); v2 = v + nn * off[:, None]
-            for ps in ('col', 'mask'):
-                s = reset(CW * 2, CH * 2, 20 if ps == 'col' else 6); s.render.film_transparent = True; me = bpy.data.meshes.new('p'); me.from_pydata([(a, -c_, b) for a, b, c_ in v2.tolist()], [], q.tolist()); me.update(); o = bpy.data.objects.new('p', me); s.collection.objects.link(o)
-                sk = sum(a * b for a, b in zip(skin, race)); rr = np.random.default_rng(i)
-                if ps == 'col': ms = [mat('s', sk), mat('t', (.62, .62, .62), .9), mat('l', legs[rr.integers(4)], .9), mat('h', hairc[3 if i % 10 == 0 else rr.integers(3) if race[0] < .7 else rr.integers(5)], .8)]
-                else: ms = [mat(str(k), (1, 1, 1) if k == 1 else (0, 0, 0), emit=True) for k in range(4)]
-                for x in ms: me.materials.append(x)
-                me.polygons.foreach_set('material_index', m.astype(np.int32)); me.polygons.foreach_set('use_smooth', np.ones(len(q), bool)); me.update(); world(s, (.6, .7, .9), .55); sun(s, 2.6, (.75, .15, .3)); sun(s, 1.2, (.9, 0, -.8))
-                cm = bpy.data.objects.new('c', bpy.data.cameras.new('c')); cm.data.type = 'ORTHO'; cm.data.ortho_scale = 2.24; cm.location = (0, -5, 1.05 + 5 * math.tan(.14)); cm.rotation_euler = (math.pi / 2 - .14, 0, 0); s.collection.objects.link(cm); s.camera = cm
-                s.render.filepath = f'{OUT}/fan_{i}_{po}_{ps}.png'; bpy.ops.render.render(write_still=True)
-
-
-def sheet():
-    A = Image.new('RGBA', (CW * PEOPLE, CH * 3)); M = Image.new('L', A.size)
-    for i in range(PEOPLE):
-        for p in range(3): a = Image.open(f'{OUT}/fan_{i}_{p}_col.png').convert('RGBA').resize((CW, CH), Image.LANCZOS); A.paste(a, (i * CW, p * CH)); M.paste(Image.open(f'{OUT}/fan_{i}_{p}_mask.png').convert('L').resize((CW, CH), Image.LANCZOS), (i * CW, p * CH))
-    A.save(REPO + '/assets/crowd.png'); M.save(REPO + '/assets/crowd-shirts.jpg', quality=85); b = Image.new('RGBA', A.size, (40, 60, 90, 255)); b.alpha_composite(A); b.convert('RGB').save('/tmp/crowd.jpg')
-
-
-if __name__ == '__main__':
-    {'grass': grass, 'crowd': lambda: crowd(int(sys.argv[2]), int(sys.argv[3])), 'sheet': sheet}[sys.argv[1]]()
+if __name__ == '__main__': grass()

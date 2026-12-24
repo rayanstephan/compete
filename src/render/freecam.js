@@ -38,14 +38,18 @@ export class FreeCam {
     this.v = view; const c = view.cam, s = view.sun.shadow.camera;
     this.was = { fov: c.fov, near: c.near, star: view.near, back: view.scene.background, sun: { left: s.left, right: s.right, top: s.top, bottom: s.bottom } };
     this.pos = c.position.clone(); const d = c.getWorldDirection(new T.Vector3()); this.yaw = Math.atan2(d.x, d.z); this.pitch = Math.asin(d.y);
-    this.zoom = 1; this.lens = c.fov; this.vel = new T.Vector3(); this.want = { x: 0, y: 0, z: 0 }; this.time = performance.now();
+    this.zoom = 1; this.follow = false; this.lens = c.fov; this.vel = new T.Vector3(); this.want = { x: 0, y: 0, z: 0 }; this.time = performance.now();
     view.stadium.fourthSide(true); view.scene.background = new T.Color('#1b2130'); view.free = this; this.findBall();
   }
 
   // x: right, z: forward, y: up, each -1..1, held until changed. fast: sprint.
   push(x, y, z, fast = false) { Object.assign(this.want, { x, y, z, fast }); if (x || y || z) this.fly = null; }
   // Turn by a drag, in pixels. Drag right to look right, as in most games. Zoomed in, the same drag turns less.
-  turn(dx, dy) { const k = (this.fov() * Math.PI) / 180 / this.v.h * 1.5; this.fly = null; this.yaw = wrap(this.yaw - dx * k); this.pitch = clamp(this.pitch - dy * k, -1.54, 1.3); }
+  turn(dx, dy) { const k = (this.fov() * Math.PI) / 180 / this.v.h * 1.5; this.fly = null;
+    if (this.follow && this.arm) { // swing round the ball
+      const o = this.arm, L = o.length(), yaw = Math.atan2(-o.x, -o.z) - dx * k * 1.6, up = clamp(Math.asin(clamp(o.y / L, -1, 1)) + dy * k * 1.6, 0.02, 1.45); o.set(-Math.sin(yaw) * Math.cos(up) * L, Math.sin(up) * L, -Math.cos(yaw) * Math.cos(up) * L); return;
+    }
+    this.yaw = wrap(this.yaw - dx * k); this.pitch = clamp(this.pitch - dy * k, -1.54, 1.3); }
   zoomBy(k) { this.zoom = clamp(this.zoom * k, ...ZOOM); }
   fov() { const base = this.v.cam.aspect < 1 ? 68 : 50; return (Math.atan(Math.tan((base * Math.PI) / 360) / this.zoom) * 360) / Math.PI; }
 
@@ -54,19 +58,25 @@ export class FreeCam {
     const b = this.v.ball.position, a = new T.Vector3(this.pos.x - b.x, 0, this.pos.z - b.z); if (a.length() < 0.5) a.set(0, 0, 1); a.normalize();
     const to = keepInside(new T.Vector3(b.x + a.x * 8.5, 2.7, b.z + a.z * 8.5), this.v.stadium.shape), dx = b.x - to.x, dz = b.z - to.z;
     this.fly = { t: 0, from: this.pos.clone(), to, yaw: this.yaw, dyaw: wrap(Math.atan2(dx, dz) - this.yaw), pitch: this.pitch, dpitch: Math.atan2(Math.max(b.y, 0.9) - to.y, Math.hypot(dx, dz)) - this.pitch, zoom: this.zoom };
-    this.vel.set(0, 0, 0);
+    this.vel.set(0, 0, 0); this.arm = null; this.ball = b.clone();
   }
 
   // Called by view.draw() in place of the match camera.
   place(v) {
     const now = performance.now(), dt = Math.min(0.1, (now - this.time) / 1000), S = v.stadium.shape, p = this.pos; this.time = now;
+    const b = v.ball.position, B = (this.ball ??= b.clone()), was = _c.copy(B); B.lerp(b, 1 - Math.exp(-dt * 7));
+    if (this.follow && this.fly) for (const q of [this.fly.from, this.fly.to]) { q.x += B.x - was.x; q.z += B.z - was.z; }
     if (this.fly) {
       const f = this.fly, e = (f.t = Math.min(1, f.t + dt / 0.8)), k = e * e * (3 - 2 * e);
       p.lerpVectors(f.from, f.to, k); this.yaw = wrap(f.yaw + f.dyaw * k); this.pitch = f.pitch + f.dpitch * k; this.zoom = f.zoom + (1 - f.zoom) * k; if (e === 1) this.fly = null;
     } else {
       const w = this.want, speed = (5 + clamp(p.y, 0, 40) * 0.45) * (w.fast ? 2.4 : 1), sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), k = 1 - Math.exp(-dt * 9);
       this.vel.x += ((sn * w.z - cs * w.x) * speed - this.vel.x) * k; this.vel.z += ((cs * w.z + sn * w.x) * speed - this.vel.z) * k; this.vel.y += (w.y * speed * 0.8 - this.vel.y) * k;
-      p.addScaledVector(this.vel, dt); this.dodge(); keepInside(p, S);
+      if (this.follow) { // travel with the ball and keep it in the middle
+        const o = (this.arm ??= p.clone().sub(B)); o.addScaledVector(this.vel, dt); o.y = Math.max(o.y, 0.3 - B.y); if (o.length() > 40) o.setLength(40); if (o.length() < 1.6) o.setLength(1.6); p.copy(B).add(o);
+      } else p.addScaledVector(this.vel, dt);
+      this.dodge(); keepInside(p, S);
+      if (this.follow) { const x = B.x - p.x, z = B.z - p.z; this.yaw = Math.atan2(x, z); this.pitch = Math.atan2(Math.max(B.y, 0.7) - p.y, Math.hypot(x, z)); }
     }
     const c = v.cam, fov = this.fov(); this.lens += (fov - this.lens) * (1 - Math.exp(-dt * 12)); c.fov = this.lens; c.near = 0.1; c.updateProjectionMatrix();
     const cp = Math.cos(this.pitch), dir = _d.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);
@@ -95,4 +105,4 @@ export class FreeCam {
     Object.assign(s, this.was.sun); s.updateProjectionMatrix(); v.star(this.was.star ?? -1); v.stadium.fourthSide(false);
   }
 }
-const BODY = [['head', 0.5], ['hips', 0.6], ['shinL', 0.42], ['shinR', 0.42]], _a = new T.Vector3(), _b = new T.Vector3(), _d = new T.Vector3();
+const BODY = [['head', 0.5], ['hips', 0.6], ['shinL', 0.42], ['shinR', 0.42]], _a = new T.Vector3(), _b = new T.Vector3(), _c = new T.Vector3(), _d = new T.Vector3();

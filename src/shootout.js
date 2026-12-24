@@ -2,6 +2,7 @@
 import { createShootout, stepShootout, tellOf, kickPath, SHOOTOUT_LEVELS, SQUAD, DT, SPINS, STRENGTHS, bendOf } from './sim/index.js';
 import { pickKits } from './data/teams.js';
 import { ShootoutView } from './render/shootout-view.js';
+import { Tape } from './render/tape.js';
 import { ShootoutHud } from './ui/shootout.js';
 import { KickPanel } from './ui/kickpanel.js';
 import { ShootoutTalk } from './audio/shootout-talk.js';
@@ -27,7 +28,7 @@ const extra = {
     const s = createShootout({ kind: o.kind, difficulty: this.opts.difficulty, seed: (Math.random() * 2 ** 31) | 0, humans: [0], takers: [o.kicker === 'star' ? 1 : 5, 5], lineups: lineups.map((l) => l.map(plain)) });
     const kits = pickKits(this.teams[0], this.teams[1]);
     this.view?.dispose(); this.game = { match: s, team: 0, online: false }; this.match = s; this.lineups = lineups; this.sides = [...this.teams]; this.slowT = 0; this.roster = new Map(lineups.flat().map((p) => [p.id, p]));
-    this.view = new ShootoutView(this.r, { match: s, lineups, kits, teams: this.teams, quality: this.quality, team: 0 });
+    this.view = new ShootoutView(this.r, { match: s, lineups, kits, teams: this.teams, quality: this.quality, team: 0 }); this.view.tape = new Tape(this.view);
     this.shootHud ??= new ShootoutHud(document.getElementById('hud'), () => this.pause()); this.shootTalk ??= new ShootoutTalk(this.talk); this.talk.show = (c) => this.shootHud.caption(c);
     this.shootHud.start(this.sides, kits, (i) => (i == null || i < 0 ? null : lineups[Math.floor(i / SQUAD)][i % SQUAD])); this.buildFinger();
     this.kicks = new KickPanel(document.getElementById('hud'), { onSpin: (id) => this.useSpin(id), onPower: (v) => { this.keyAim.on = false; this.setShoot({ power: Math.max(0.05, v) }); if (this.mark) this.mark.power = this._shoot.power; } });

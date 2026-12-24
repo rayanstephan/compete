@@ -1,13 +1,13 @@
 // The ground: pitch, goals, boards, stands, crowd, roof and floodlights.
 import * as T from '../../vendor/three.js';
+import { badgeImage } from '../ui/badge.js';
+import { makeCrowd, STEWARD, SEATED } from './crowd.js';
+import { Batch, canvas, makeStand, standArt, tex } from './stands.js';
 
-const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
-const tex = (c, o = {}) => Object.assign(new T.CanvasTexture(c), { colorSpace: T.SRGBColorSpace, anisotropy: 8 }, o);
 const asset = (f) => new URL('../../assets/' + f, import.meta.url).href;
 export const picture = (f, srgb = true, repeat = false) => new Promise((ok, no) => new T.TextureLoader().load(asset(f), (t) => { t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping; ok(t); }, undefined, () => no(new Error('Missing picture ' + f))));
-const [GRASS, FANS, SHIRTS, SKY] = await Promise.all([picture('grass.jpg', true, true), picture('crowd.png'), picture('crowd-shirts.jpg', false), picture('sky.jpg')]);
+const [GRASS, FANS, DYE, SKY, CONCRETE] = await Promise.all([picture('grass.jpg', true, true), picture('crowd.webp'), picture('crowd-dye.webp', false), picture('sky.jpg'), picture('concrete.jpg', true, true)]);
 export const grass = GRASS;
-const PEOPLE = 24, POSES = 3;
 
 // Red: painted lines. Green: patches of lighter and darker growth. Blue: worn earth in the goalmouths.
 function pitchMarks(P, W, H, size) {
@@ -37,35 +37,42 @@ function netTexture() {
   return Object.assign(new T.CanvasTexture(c), { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: 4 });
 }
 
-const FONT = '900 {}px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
-function boardTexture(home, away) {
-  const [c, g] = canvas(2048, 128), A = home.kits.home, B = away.kits.home, items = [['ComPete', '#0b1226', '#f6c62f'], [home.name, A.shirt, A.number], ['Play fair', '#0a4d33', '#ffffff'], [away.name, B.shirt, B.number]];
-  items.forEach(([t, bg, fg], i) => {
-    g.save(); g.beginPath(); g.rect(i * 512, 0, 512, 128); g.clip(); g.fillStyle = bg; g.fillRect(i * 512, 0, 512, 128);
-    g.globalAlpha = 0.13; g.fillStyle = fg; for (let j = 0; j < 4; j++) { g.beginPath(); const x = i * 512 + j * 26 + (i & 1 ? 390 : 0); g.moveTo(x, 128); g.lineTo(x + 60, 0); g.lineTo(x + 74, 0); g.lineTo(x + 14, 128); g.fill(); }
-    g.globalAlpha = 1; g.fillStyle = fg; g.font = FONT.replace('{}', 66); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.toUpperCase(), i * 512 + 256, 67, 420); g.restore();
-  });
-  g.fillStyle = 'rgba(0,0,0,.16)'; for (let x = 0; x < 2048; x += 4) g.fillRect(x, 0, 1, 128); for (let y = 0; y < 128; y += 4) g.fillRect(0, y, 2048, 1); // lamps of the screen
-  return tex(c, { wrapS: T.RepeatWrapping });
-}
-function screenTexture(home, away) {
-  const [c, g] = canvas(1024, 512), q = g.createLinearGradient(0, 0, 1024, 512); q.addColorStop(0, '#0d1a3c'); q.addColorStop(1, '#1c4170'); g.fillStyle = q; g.fillRect(0, 0, 1024, 512);
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f6c62f'; g.font = FONT.replace('{}', 120); g.fillText('COMPETE', 512, 120); g.fillStyle = home.kits.home.shirt; g.fillRect(90, 235, 380, 20); g.fillStyle = away.kits.home.shirt; g.fillRect(554, 235, 380, 20);
-  g.fillStyle = '#fff'; g.font = FONT.replace('{}', 76); g.fillText(home.name.toUpperCase(), 280, 330, 380); g.fillText(away.name.toUpperCase(), 744, 330, 380); g.font = FONT.replace('{}', 40); g.fillStyle = '#9fc0e8'; g.fillText('V', 512, 330); return tex(c);
-}
-// One 13 m block of terrace: rows of seats with a stairway down the middle. Top half: seat fronts. Bottom half: the floor.
-function seatTexture(color) {
-  const [c, g] = canvas(1024, 64); g.fillStyle = '#2c3037'; g.fillRect(0, 0, 1024, 64); const k = 1024 / 13, col = new T.Color(color); col.offsetHSL(0, -0.3, 0); col.multiplyScalar(0.42);
-  for (let x = 0.1; x < 13; x += 0.5) { g.fillStyle = `#${col.getHexString()}`; g.fillRect(x * k, 4, 0.42 * k, 28); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x * k, 25, 0.42 * k, 7); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x * k, 4, 0.42 * k, 3); }
-  g.fillStyle = '#4d525a'; g.fillRect(5.95 * k, 0, 1.1 * k, 64); g.fillStyle = '#8a7730'; g.fillRect(5.95 * k, 0, 1.1 * k, 4); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(5.95 * k, 4, 1.1 * k, 24);
-  return tex(c, { wrapS: T.RepeatWrapping });
-}
+const FONT = '900 {}px "Sofia Narrow", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+const shade = (hex, k) => `#${new T.Color(hex).multiplyScalar(k).getHexString()}`;
+const lum = (hex) => { const c = new T.Color(hex); return c.r * 0.3 + c.g * 0.59 + c.b * 0.11; };
+const fit = (g, p, x, y, w, h) => { if (!p) return; const a = p.naturalWidth || p.width, b = p.naturalHeight || p.height, k = Math.min(w / a, h / b); g.drawImage(p, x - (a * k) / 2, y - (b * k) / 2, a * k, b * k); };
 
-// The walkway behind the top row: doors, light strips and structure.
-function concourse(glow) {
-  const [c, g] = canvas(512, 256); g.fillStyle = glow ? '#05070a' : '#4a515c'; g.fillRect(0, 0, 512, 256);
-  for (let i = 0; i < 4; i++) { const x = i * 128; g.fillStyle = glow ? '#000' : '#252b34'; g.fillRect(x, 0, 12, 256); g.fillStyle = glow ? '#5e5138' : '#8a7b5c'; g.fillRect(x + 30, 130, 76, 110); g.fillStyle = glow ? '#e2cfa6' : '#fff'; g.fillRect(x + 34, 128, 68, 7); g.fillStyle = glow ? '#0c1017' : '#39404b'; for (let k = 0; k < 5; k++) g.fillRect(x + 12, 14 + k * 20, 116, 3); }
-  return tex(c, { wrapS: T.RepeatWrapping });
+// The screens round the pitch: long, dark adverts with a glow, and each club's name beside its badge.
+function paintBoards(c, home, away, badges) {
+  const g = c.getContext('2d'), A = home.kits.home, B = away.kits.home, items = [['ComPete', '#070b18', '#16244a', '#f2c230'], [home.name, shade(A.shirt, 0.16), shade(A.shirt, 0.72), lum(A.shirt) > 0.4 ? '#ffffff' : A.number, badges[0]], ['Play fair', '#04140e', '#0d4a32', '#e9f4ee'], [away.name, shade(B.shirt, 0.16), shade(B.shirt, 0.72), lum(B.shirt) > 0.4 ? '#ffffff' : B.number, badges[1]]];
+  items.forEach(([t, dark, bright, ink, badge], i) => {
+    const x = i * 512, q = g.createLinearGradient(x, 0, x + 512, 0); q.addColorStop(0, dark); q.addColorStop(0.5, bright); q.addColorStop(1, dark); g.save(); g.beginPath(); g.rect(x, 0, 512, 128); g.clip(); g.fillStyle = q; g.fillRect(x, 0, 512, 128);
+    g.globalAlpha = 0.09; g.fillStyle = '#ffffff'; for (let j = -2; j < 14; j++) { g.beginPath(); g.moveTo(x + j * 44, 128); g.lineTo(x + j * 44 + 70, 0); g.lineTo(x + j * 44 + 76, 0); g.lineTo(x + j * 44 + 6, 128); g.fill(); }
+    g.globalAlpha = 1; g.fillStyle = ink; g.font = FONT.replace('{}', 74); g.textAlign = 'center'; g.textBaseline = 'middle'; const w = Math.min(badge ? 360 : 440, g.measureText(t.toUpperCase()).width), off = badge ? 54 : 0; g.fillText(t.toUpperCase(), x + 256 + off, 68, badge ? 360 : 440); fit(g, badge, x + 256 - w / 2 - 8, 64, 92, 104); g.restore();
+  });
+  g.fillStyle = 'rgba(0,0,0,.14)'; for (let x = 0; x < 2048; x += 4) g.fillRect(x, 0, 1, 128); for (let y = 0; y < 128; y += 4) g.fillRect(0, y, 2048, 1); // lamps of the screen
+}
+// The big screens show the score, as in the match.
+function paintScore(c, home, away, badges, score, minute) {
+  const g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 512); q.addColorStop(0, '#060a16'); q.addColorStop(1, '#13264a'); g.fillStyle = q; g.fillRect(0, 0, 1024, 512); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = shade(home.kits.home.shirt, 0.8); g.fillRect(0, 440, 512, 72); g.fillStyle = shade(away.kits.home.shirt, 0.8); g.fillRect(512, 440, 512, 72); g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 440, 1024, 72);
+  g.fillStyle = '#ffffff'; g.font = FONT.replace('{}', 50); g.fillText(home.name.toUpperCase(), 256, 478, 460); g.fillText(away.name.toUpperCase(), 768, 478, 460); fit(g, badges[0], 190, 250, 250, 280); fit(g, badges[1], 834, 250, 250, 280);
+  g.font = FONT.replace('{}', 210); g.fillText(`${score[0]}\u2013${score[1]}`, 512, 262, 360); g.fillStyle = '#f2c230'; g.font = FONT.replace('{}', 74); g.fillText(minute, 512, 78);
+}
+// Cloth hung on the front wall by the fans: eight in one picture.
+function paintFlags(c, team, badge) {
+  const g = c.getContext('2d'), k = team.kits.home, two = Math.abs(lum(k.shirt) - lum(k.shirt2)) > 0.12 ? k.shirt2 : lum(k.shirt) > 0.4 ? '#1a2036' : '#e4e2da', ink = lum(k.shirt) > 0.4 ? '#14182a' : '#f2f0e8', words = [team.name, 'Till the end', team.name, 'Ultras', `Forever ${team.name}`, team.name, 'North stand', `Come on ${team.name}`];
+  words.forEach((t, i) => { const x = (i % 2) * 512, y = (i >> 1) * 128; g.save(); g.beginPath(); g.rect(x, y, 512, 128); g.clip(); g.fillStyle = shade(i % 3 === 1 ? two : k.shirt, 0.85); g.fillRect(x, y, 512, 128); g.fillStyle = shade(i % 3 === 1 ? k.shirt : two, 0.85); if (i % 4 === 0) { g.fillRect(x, y, 512, 22); g.fillRect(x, y + 106, 512, 22); } else if (i % 4 === 2) { g.fillRect(x, y, 90, 128); g.fillRect(x + 422, y, 90, 128); }
+    const over = i % 3 === 1 ? (lum(two) > 0.4 ? '#14182a' : '#f2f0e8') : ink; g.fillStyle = over; g.font = FONT.replace('{}', 58); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.toUpperCase(), x + 256, y + 66, i % 4 === 2 ? 310 : 440); if (i % 4 === 2) { fit(g, badge, x + 45, y + 64, 70, 90); fit(g, badge, x + 467, y + 64, 70, 90); }
+    for (let f = 0; f < 9; f++) { const a = x + Math.random() * 512, w = 12 + Math.random() * 40, q = g.createLinearGradient(a - w, 0, a + w, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(0.5, `rgba(0,0,0,${0.1 + Math.random() * 0.2})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(a - w, y, w * 2, 128); } g.restore(); });
+}
+// Outside the ground: a town at night, seen when a camera rises over the roof.
+function townPicture() {
+  const [c, g] = canvas(1024, 1024), r = Math.random; g.fillStyle = '#07090d'; g.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 520; i++) { const x = r() * 1024, y = r() * 1024, w = 8 + r() * 26, h = 8 + r() * 26; g.fillStyle = `rgba(${30 + r() * 20},${34 + r() * 18},${42 + r() * 18},.8)`; g.fillRect(x, y, w, h); g.fillStyle = r() < 0.6 ? 'rgba(255,214,150,.8)' : 'rgba(200,220,255,.6)'; for (let k = 0; k < 5; k++) if (r() < 0.6) g.fillRect(x + r() * w, y + r() * h, 1.4, 1.4); }
+  const lamp = (x, y, s) => { const q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(255,196,120,.85)'); q.addColorStop(0.2, 'rgba(255,160,70,.28)'); q.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = q; g.fillRect(x - s, y - s, s * 2, s * 2); };
+  for (let i = 0; i < 9; i++) { const v = i % 2, at = 60 + i * 112 + r() * 20; g.fillStyle = '#14161a'; g.fillRect(v ? 0 : at, v ? at : 0, v ? 1024 : 11, v ? 11 : 1024); for (let k = 0; k < 1024; k += 26) lamp(v ? k : at + 5, v ? at + 5 : k, 10); }
+  return tex(c);
 }
 
 export function makeStadium(P, home, away, quality) {
@@ -85,13 +92,14 @@ export function makeStadium(P, home, away, quality) {
         float band = sin((vG.x + sz.w) / sz.z * 3.14159), stripe = smoothstep(-0.12, 0.12, band + (mid - 1.0) * 0.12) * 2.0 - 1.0; // rolled towards us, then away
         if (abs(vG.x) > sz.w) stripe *= 0.4;
         vec3 turf = mix(MEAN, g1, 0.95) * mix(1.0, mid, 0.26) * mix(1.0, big, 0.45) * (1.0 + (m.g - 0.5) * 1.1);
-        turf *= (1.0 + 0.15 * stripe) * mix(vec3(0.60, 1.0, 0.40), vec3(0.65, 1.0, 0.38), 0.5 - 0.5 * stripe);
+        turf *= (1.0 + 0.15 * stripe) * mix(vec3(0.66, 0.98, 0.36), vec3(0.72, 0.98, 0.34), 0.5 - 0.5 * stripe);
         turf = mix(turf, vec3(0.17, 0.135, 0.07) * (0.5 + 0.5 * fine), clamp(m.b * (0.75 + 0.6 * (mid - 1.0)), 0.0, 0.65));
-        float line = smoothstep(0.28, 0.62, m.r + (fine - 1.0) * 0.10); turf = mix(turf, vec3(0.74, 0.77, 0.72) * (0.62 + 0.38 * min(fine, 1.5)), line * 0.93);
-        diffuseColor.rgb = turf * 0.66;`);
+        float line = smoothstep(0.28, 0.62, m.r + (fine - 1.0) * 0.10); turf = mix(turf, vec3(0.86, 0.89, 0.84) * (0.62 + 0.38 * min(fine, 1.5)), line * 0.93);
+        diffuseColor.rgb = turf * 0.54;`);
   };
   const pitch = new T.Mesh(new T.PlaneGeometry(W, H).rotateX(-Math.PI / 2), mat); pitch.receiveShadow = true; group.add(pitch);
-  const apron = new T.Mesh(new T.PlaneGeometry(W + 80, H + 80).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#3a3f45', roughness: 0.95 })); apron.position.y = -0.03; group.add(apron);
+  const paving = CONCRETE.clone(); paving.repeat.set((W + 60) / 4, (H + 60) / 4); const apron = new T.Mesh(new T.PlaneGeometry(W + 60, H + 60).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: paving, color: '#3d4248', roughness: 0.95, envMapIntensity: 0.2 })); apron.position.y = -0.03; group.add(apron);
+  const town = new T.Mesh(new T.CircleGeometry(230, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: townPicture(), color: '#b0b0b0' })); town.position.y = -0.4; group.add(town);
 
   // Goals
   const post = new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 }), net = netTexture(), nets = {};
@@ -120,102 +128,55 @@ export function makeStadium(P, home, away, quality) {
     const f = new T.Mesh(new T.PlaneGeometry(0.42, 0.3).translate(0.21, 0, 0), new T.MeshStandardMaterial({ color: home.kits.home.shirt, side: T.DoubleSide })); f.position.set((x * P.length) / 2, 1.34, (z * P.width) / 2); group.add(f); flags.push(f);
   }
 
-  // Boards round three sides
-  const bt = boardTexture(home, away), boards = [], shell = new T.MeshStandardMaterial({ color: '#14181f', roughness: 0.8 });
-  const board = (len, x, z, ry, y = 0.5, h = 0.95, m = 16, bright = 0.85, into = group) => { const t = bt.clone(); t.repeat.x = len / m; const f = new T.MeshBasicMaterial({ map: t, color: new T.Color(bright, bright, bright) }); const b = new T.Mesh(new T.BoxGeometry(len, h, 0.14), [shell, shell, shell, shell, f, shell]); b.position.set(x, y, z); b.rotation.y = ry; into.add(b); boards.push(t); };
-  board(W - 1, 0, -H / 2 + 0.4, 0); board(H - 6, -W / 2 + 0.4, -1, Math.PI / 2); board(H - 6, W / 2 - 0.4, -1, -Math.PI / 2);
+  // Screens round three sides, with a gap for the tunnel, and their light on the grass in front of them.
+  const badges = [], [bc] = canvas(2048, 128), [sc] = canvas(1024, 512), [fc] = canvas(1024, 512), bt = tex(bc, { wrapS: T.RepeatWrapping }), st = tex(sc), ft = tex(fc), boards = [], shell = new T.MeshBasicMaterial({ color: '#0c0e12' });
+  let said = '', gone = false; const score = (s = [0, 0], minute = "0'") => { const now = s.join() + minute; if (now === said) return; said = now; paintScore(sc, home, away, badges, s, minute); st.needsUpdate = true; };
+  const paint = () => { paintBoards(bc, home, away, badges); paintFlags(fc, home, badges[0]); const was = said; said = ''; if (was) paintScore(sc, home, away, badges, ...last); else score(); said = was || said; for (const t of [st, ft, ...boards]) t.needsUpdate = true; }; let last = [[0, 0], "0'"];
+  const board = (len, x, z, ry, y = 0.5, h = 0.95, m = 16, bright = 1.05, into = group) => {
+    const t = bt.clone(); t.repeat.x = len / m; const b = new T.Mesh(new T.BoxGeometry(len, h, 0.14), [shell, shell, shell, shell, new T.MeshBasicMaterial({ map: t, color: new T.Color(bright, bright, bright) }), shell]); b.position.set(x, y, z); b.rotation.y = ry; into.add(b); boards.push(t);
+    const g = new T.PlaneGeometry(len, 2.6, 1, 4), p = g.attributes.position, c = [], uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const d = 0.5 - p.getY(i) / 2.6, l = 0.16 * (1 - d) ** 2.4; c.push(l, l, l); uv.setY(i, 0.5); } g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+    const glow = new T.Group(), f = new T.Mesh(g.rotateX(-Math.PI / 2).translate(0, 0, 1.37), new T.MeshBasicMaterial({ map: Object.assign(t.clone(), { minFilter: T.LinearMipmapNearestFilter }), vertexColors: true, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); f.material.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, 6.0);'); }; boards.push(f.material.map); f.position.y = 0.018; glow.add(f); glow.position.set(x, 0, z); glow.rotation.y = ry; into.add(glow);
+  };
+  const arcade = !!P.corner, open = arcade ? 0 : 3.4, half = (W - 1) / 2 - open; if (open) for (const e of [-1, 1]) board(half, e * (open + half / 2), -H / 2 + 0.4, 0); else board(W - 1, 0, -H / 2 + 0.4, 0); board(H - 6, -W / 2 + 0.4, -1, Math.PI / 2); board(H - 6, W / 2 - 0.4, -1, -Math.PI / 2);
 
-  // The bowl: a line round the left, far and right sides with rounded corners. o metres back from the front row.
-  // The fourth side is left open for the match camera. closing = true builds the stand that shuts it: the same line turned
-  // round, starting where the sides stop. fourthSide() makes it the first time a camera turns that way.
-  const x0 = W / 2 + 3, sideEnd = H / 2 + 6, closeR = 4;
+  const x0 = W / 2 + 3, sideEnd = H / 2 + 6, closeR = 4, art = standArt(home, CONCRETE), hh = home.kits.home, aa = away.kits.home, clubs = { pictures: FANS, dye: DYE, home: hh, away: aa, u };
+  // The stands round the left, far and right sides. The fourth side is left open for the match camera. bowl(true) builds
+  // the stand that shuts it; fourthSide() makes it the first time a camera turns that way.
   const bowl = (closing) => {
-  const group = new T.Group(); ground.add(group);
-  const R = closing ? closeR : 9, z0 = closing ? sideEnd + R : H / 2 + 3, near = closing ? -sideEnd : sideEnd, side = near + z0 - R, far = 2 * (x0 - R), arc = (Math.PI / 2) * R, LEN = 2 * side + 2 * arc + far, turn = closing ? -1 : 1;
-  const at = (s) => along(s).map((v) => v * turn);
-  const along = (s) => { // point on the front line and the way out
-    if (s < side) return [-x0, near - s, -1, 0]; s -= side;
-    if (s < arc) { const a = s / R; return [-x0 + R - R * Math.cos(a), -z0 + R - R * Math.sin(a), -Math.cos(a), -Math.sin(a)]; } s -= arc;
-    if (s < far) return [-x0 + R + s, -z0, 0, -1]; s -= far;
-    if (s < arc) { const a = s / R; return [x0 - R + R * Math.sin(a), -z0 + R - R * Math.cos(a), Math.sin(a), -Math.cos(a)]; } s -= arc;
-    return [x0, -z0 + R + s, 1, 0];
+    const ribbon = bt.clone(); boards.push(ribbon); const s = makeStand({ x0, H, closing, sideEnd, closeR, low, art, ribbon, tunnel: !arcade }), { group: g, pt, at, LEN } = s, { random } = Math; ground.add(g); const crew = [];
+    for (const c of s.corner) { const [x, y, z] = pt(c, s.edge + 0.6, s.roof - 4.1), [, , nx, nz] = at(c), m = new T.Mesh(new T.BoxGeometry(10.4, 5.2, 0.5), [shell, shell, shell, shell, new T.MeshBasicMaterial({ map: st, color: new T.Color(1.15, 1.15, 1.15), fog: false }), shell]); m.position.set(x, y, z); m.rotation.set(0.1, Math.atan2(-nx, -nz), 0, 'YXZ'); g.add(m); }
+    { const b = new Batch(); let k = 0; for (let c = 5; c < LEN - 6; c += 8 + random() * 7) { const w = 3.4 + random() * 1.6; if (Math.abs(c - LEN / 2) < 14 || at(c - w)[2] !== at(c + w)[2]) continue; const i = k++ % 8, u0 = (i % 2) / 2, v1 = 1 - (i >> 1) / 4, a = -0.03; b.quad([pt(c - w / 2, a, 0.12), pt(c + w / 2, a, 0.12), pt(c + w / 2, a, 1.24), pt(c - w / 2, a, 1.24)], [[u0, v1 - 0.25], [u0 + 0.5, v1 - 0.25], [u0 + 0.5, v1], [u0, v1]], [0.6, 0.6, 0.85, 0.85]); }
+      if (!arcade && !closing) b.quad([pt(LEN / 2 - 2.6, -0.2, 2.72), pt(LEN / 2 + 2.6, -0.2, 2.72), pt(LEN / 2 + 2.6, -0.2, 3.5), pt(LEN / 2 - 2.6, -0.2, 3.5)], [[0, 0.5], [0.5, 0.5], [0.5, 0.75], [0, 0.75]], 0.95); g.add(b.mesh({ map: ft })); }
+    // Around the pitch: stewards here and there, photographers on stools behind the goals.
+    const stand = (x, z, kind, colour, side = 0, y = 0, l = 0.9) => crew.push([x, y, z, l, kind, side, colour]);
+    for (let c = 4; c < LEN - 3; c += 6 + random() * 9) { const [x, , z] = pt(c, -0.9, 0); if (closing || Math.abs(x) > 13 || z > 0) stand(x, z, STEWARD, random() < 0.75 ? '#d6d822' : '#e0662a'); }
+    if (!closing) {
+      for (const e of [-1, 1]) for (let i = 0; i < 12; i++) { const z = (random() * 2 - 1) * (H / 2 - 9); if (Math.abs(z) > P.goalW / 2 + 0.5) stand(e * (W / 2 + 0.5), z, SEATED, random() < 0.6 ? '#39424f' : '#c25a22', 0, -0.05); }
+      if (!arcade) dugouts(g, stand);
+    }
+    const crowd = makeCrowd([...s.people, ...crew], clubs); g.add(crowd); return { ...s, fans: s.people, people: crowd, crowd: s.people.length + crew.length };
   };
-  const cuts = [0, side]; for (let i = 1; i <= 8; i++) cuts.push(side + (arc * i) / 8); cuts.push(side + arc + far); for (let i = 1; i <= 8; i++) cuts.push(side + arc + far + (arc * i) / 8); cuts.push(LEN);
-  // Sweep an outline [[o, y, v], ...] round the bowl.
-  const sweep = (line, material, flat = true) => {
-    const p = [], uv = [], ix = [];
-    for (let j = 0; j < line.length - 1; j++) { const b = p.length / 3; for (const s of cuts) { const [x, z, nx, nz] = at(s); for (const [o, y, v] of [line[j], line[j + 1]]) { p.push(x + nx * o, y, z + nz * o); uv.push(s / 13, v ?? 0); } }
-      for (let i = 0; i < cuts.length - 1; i++) { const a = b + i * 2; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); const m = new T.Mesh(g, material); group.add(m); return m;
+  // Both teams' benches by the tunnel: padded seats under a clear, curved cover.
+  const dugouts = (g, stand) => {
+    const solid = new Batch(), cover = new Batch(), n = P.length > 80 ? 9 : 6, L = n * 0.62 + 0.3, z = -H / 2 - 1.75, U = [[0, 0], [1, 0], [1, 1], [0, 1]], curve = [[-0.75, 0], [-0.75, 1.5], [-0.6, 1.85], [-0.25, 2.08], [0.25, 2.16], [0.75, 2.12]];
+    for (const e of [-1, 1]) {
+      const x = e * (3.9 + L / 2), team = e < 0 ? hh : aa, c = new T.Color(team.shirt), seat = [c.r * 0.16 + 0.015, c.g * 0.16 + 0.015, c.b * 0.16 + 0.015], W2 = [0.75, 0.78, 0.8];
+      solid.box([x, 0, z], [L + 0.1, 0.12, 1.6], 0.6, [0.3, 0.32, 0.34]);
+      curve.slice(1).forEach(([d, y], i) => { const [pd, py] = curve[i], l = 0.24 + i * 0.09; cover.quad([[x - L / 2, py, z + pd], [x + L / 2, py, z + pd], [x + L / 2, y, z + d], [x - L / 2, y, z + d]], U, l); for (let k = 0; k <= 3; k++) { const a = x - L / 2 + (L * k) / 3; solid.quad([[a - 0.035, py, z + pd + 0.01], [a + 0.035, py, z + pd + 0.01], [a + 0.035, y, z + d + 0.01], [a - 0.035, y, z + d + 0.01]], U, 0.9, W2); } });
+      solid.quad([[x - L / 2, 2.08, z + 0.76], [x + L / 2, 2.08, z + 0.76], [x + L / 2, 2.18, z + 0.76], [x - L / 2, 2.18, z + 0.76]], U, 1, W2); for (const s of [-1, 1]) cover.quad([[x + (s * L) / 2, 0.1, z - 0.75], [x + (s * L) / 2, 0.1, z + 0.5], [x + (s * L) / 2, 2.12, z + 0.5], [x + (s * L) / 2, 1.5, z - 0.75]], U, 0.35);
+      for (let i = 0; i < n; i++) { const a = x - L / 2 + 0.46 + i * 0.62; solid.box([a, 0.12, z - 0.25], [0.5, 0.4, 0.5], 0.8, seat); solid.box([a, 0.5, z - 0.5], [0.5, 0.85, 0.12], 0.9, seat); if (i !== 2) stand(a, z - 0.12, SEATED, i ? (i % 3 ? '#1d2430' : team.shirt) : '#15181f', e < 0 ? 0 : 1, 0.12, 0.8); }
+      stand(x - e * 1.2, -P.width / 2 - 4.3, STEWARD, '#12151c', e < 0 ? 0 : 1, 0, 1.05); // the coach
+    }
+    g.add(solid.mesh(), cover.mesh({ transparent: true, opacity: 0.32, depthWrite: false, color: '#dfeaf2' }));
   };
-  const lit = (o) => new T.MeshStandardMaterial({ roughness: 0.9, side: T.DoubleSide, envMapIntensity: 0.35, ...o });
-  const dark = lit({ color: '#39414e', emissive: '#10151e' }), steel = lit({ color: '#8d959f', roughness: 0.6 }), terrace = lit({ map: seatTexture(home.kits.home.shirt) });
-  const T1 = low ? 11 : 15, T2 = low ? 10 : 17, tiers = [{ o: 0, y: 1.25, n: T1, tread: 0.82, rise: 0.42 }], end1 = T1 * 0.82, lift1 = 1.25 + T1 * 0.42; tiers.push({ o: end1 - 2.2, y: lift1 + 3.1, n: T2, tread: 0.84, rise: 0.6 });
-  sweep([[0, 0], [0, 1.25]], dark); sweep([[-0.05, 1.25], [-0.05, 2.1]], lit({ color: '#9fb4c4', transparent: true, opacity: 0.22, roughness: 0.2, depthWrite: false })); // front wall and glass
-  const sweepRows = [];
-  for (const t of tiers) { const line = []; for (let r = 0; r < t.n; r++) { const o = t.o + r * t.tread, y = t.y + r * t.rise; line.push([o, y, 0.02], [o + t.tread, y, 0.48]); } const up = []; for (let r = 1; r < t.n; r++) { const o = t.o + r * t.tread; up.push([[o, t.y + (r - 1) * t.rise, 0.5], [o, t.y + r * t.rise + 0.34, 1]]); }
-    for (let r = 0; r < t.n; r++) sweepRows.push([[line[r * 2], line[r * 2 + 1]], up[r]]); }
-  { // all rows in one mesh
-    const p = [], uv = [], ix = []; for (const [a, b] of sweepRows) for (const seg of [a, b]) { if (!seg) continue; const k = p.length / 3; for (const s of cuts) { const [x, z, nx, nz] = at(s); for (const [o, y, v] of seg) { p.push(x + nx * o, y, z + nz * o); uv.push(s / 13, v); } } for (let i = 0; i < cuts.length - 1; i++) { const q = k + i * 2; ix.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } }
-    sweepRows.length = 0; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); group.add(new T.Mesh(g, terrace));
-  }
-  const up = tiers[1], back = up.o + T2 * up.tread, top = up.y + T2 * up.rise;
-  sweep([[end1, lift1], [end1, up.y - 0.4], [up.o, up.y - 1.15]], dark); sweep([[up.o - 0.02, up.y - 1.2], [up.o - 0.02, up.y - 0.1]], (() => { const t = bt.clone(); t.repeat.x = 13 / 18; boards.push(t); return new T.MeshBasicMaterial({ map: t, color: '#c9c9c9', side: T.DoubleSide }); })()).geometry.attributes.uv.array.forEach((v, i, a) => { if (i % 4 === 1) a[i] = 0; else if (i % 4 === 3) a[i] = 1; });
-  sweep([[up.o, up.y - 0.1], [up.o, up.y + 0.55]], steel);
-  sweep([[back, top - 0.5], [back, top + 5.2]], lit({ map: concourse(), emissive: '#ffffff', emissiveMap: concourse(true) })).geometry.attributes.uv.array.forEach((v, i, a) => { if (i % 4 === 1) a[i] = 0; else if (i % 4 === 3) a[i] = 1; }); // back wall with its lit walkway
-  const edge = Math.max(up.o - 1, 6), ry = top + 6.5; sweep([[back + 0.6, top + 5.2], [edge + 7, ry], [edge, ry + 0.5]], lit({ color: '#6b7684', emissive: '#1b222d' })); sweep([[edge, ry + 0.5], [edge, ry - 0.5], [edge + 0.5, ry - 0.6]], lit({ color: '#cfd6de', roughness: 0.5 }));
-  // Roof beams, and lamp banks along the edge.
-  { const beam = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), steel, 400), lamp = new T.InstancedMesh(new T.BoxGeometry(1.9, 0.5, 0.35), new T.MeshBasicMaterial({ color: new T.Color(3.2, 3.3, 3.5) }), 200), m = new T.Matrix4(), q = new T.Quaternion(), a = new T.Vector3(), b = new T.Vector3(), z = new T.Vector3(0, 0, 1), sc = new T.Vector3(); let n = 0, l = 0;
-    const bar3 = (r) => { const d = a.distanceTo(b); q.setFromUnitVectors(z, sc.copy(b).sub(a).normalize()); m.compose(a.clone().add(b).multiplyScalar(0.5), q, new T.Vector3(r, r, d)); if (n < 400) beam.setMatrixAt(n++, m); };
-    for (let s = 3; s < LEN - 1; s += 6.5) { const [x, zz, nx, nz] = at(s), pt = (v, o, y) => v.set(x + nx * o, y, zz + nz * o); pt(a, edge + 0.3, ry - 0.1); pt(b, back, top + 4.9); bar3(0.28); pt(a, edge + 0.3, ry - 0.1); pt(b, (edge + back) / 2, ry - 2.1); bar3(0.16); pt(a, (edge + back) / 2, ry - 2.1); pt(b, back, top + 2.4); bar3(0.2); pt(a, (edge + back) / 2, ry - 2.1); pt(b, (edge + back) / 2 + 2, ry - 0.6); bar3(0.12); }
-    for (let s = 2; s < LEN - 1; s += 3.2) { const [x, zz, nx, nz] = at(s); q.setFromAxisAngle(new T.Vector3(0, 1, 0), Math.atan2(-nx, -nz)); m.compose(new T.Vector3(x + nx * (edge - 0.2), ry - 0.15, zz + nz * (edge - 0.2)), q, new T.Vector3(1, 1, 1)); if (l < 200) lamp.setMatrixAt(l++, m); }
-    beam.count = n; lamp.count = l; beam.frustumCulled = lamp.frustumCulled = false; group.add(beam, lamp); }
-  // Glow round the lamps
-  const [gc, gg] = canvas(128, 128), gr = gg.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(0.12, 'rgba(225,238,255,.4)'); gr.addColorStop(0.45, 'rgba(190,215,255,.09)'); gr.addColorStop(1, 'rgba(180,210,255,0)'); gg.fillStyle = gr; gg.fillRect(0, 0, 128, 128);
-  const glow = new T.SpriteMaterial({ map: tex(gc), blending: T.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.55 }); for (let s = 6; s < LEN; s += low ? 26 : 13) { const [x, z, nx, nz] = at(s), g = new T.Sprite(glow); g.scale.set(13, 9, 1); g.position.set(x + nx * (edge - 0.6), ry - 0.2, z + nz * (edge - 0.6)); group.add(g); }
-  // Big screens in the far corners
-  const st = screenTexture(home, away); for (const e of [-1, 1]) { const s = e < 0 ? side + arc / 2 : LEN - side - arc / 2, [x, z, nx, nz] = at(s), m = new T.Mesh(new T.BoxGeometry(9.5, 4.8, 0.4), [shell, shell, shell, shell, new T.MeshBasicMaterial({ map: st }), shell]); m.position.set(x + nx * (edge + 0.5), ry - 3.6, z + nz * (edge + 0.5)); m.rotation.y = Math.atan2(-nx, -nz); group.add(m); }
-
-  // Spectators: pictures of modelled people that turn to face the camera, all drawn in one call.
-  const seats = [], gap = low ? 0.68 : 0.54;
-  tiers.forEach((t, ti) => { for (let r = 0; r < t.n; r++) { const o = t.o + (r + 0.62) * t.tread, y = t.y + r * t.rise; for (let s = 0.4 + Math.random() * 0.3; s < LEN - 0.3; s += gap) { const m = ((s % 13) + 13) % 13; if (Math.abs(m - 6.5) < 0.62 || Math.random() < (ti ? 0.07 : 0.035)) continue; const [x, z, nx, nz] = at(s + (Math.random() - 0.5) * 0.12); if (!closing && z + nz * o > near + 1) continue; seats.push([x + nx * o, y, z + nz * o, ti ? 0.5 - (r / t.n) * 0.2 : 0.72 - (r / t.n) * 0.34, s]); } } });
-  const pit = []; for (let s = 2; s < LEN - 2; s += 1.6 + Math.random() * 3.4) { const [x, z, nx, nz] = at(s); pit.push([x - nx * 1.7, 0, z - nz * 1.7, 0.95, s]); } // stewards and photographers behind the boards
-  const n = seats.length + pit.length, quad = new T.PlaneGeometry(1.4, 2.24).translate(0, 1.05, 0), geo = new T.InstancedBufferGeometry(); geo.index = quad.index; geo.setAttribute('position', quad.attributes.position); geo.setAttribute('uv', quad.attributes.uv);
-  const pos = new Float32Array(n * 4), col = new Float32Array(n * 4), hh = home.kits.home, aa = away.kits.home, cc = new T.Color(), plain = ['#d9dbde', '#20262f', '#5c6673', '#7c2a2a', '#2f527a', '#b7a274', '#10141b', '#3f5a48'], block = (s) => !closing && s > side + arc + far * 0.86 && s < LEN - side * 0.45; // away fans keep to one corner
-  [...seats, ...pit].forEach(([x, y, z, light, s], i) => { const r = Math.random(), crew = i >= seats.length; cc.set(crew ? (r < 0.6 ? '#e8e52a' : '#f0642a') : block(s) ? (r < 0.6 ? aa.shirt : r < 0.72 ? aa.shirt2 : plain[i % 8]) : r < 0.4 ? hh.shirt : r < 0.5 ? hh.shirt2 : plain[(Math.random() * 8) | 0]); cc.offsetHSL((Math.random() - 0.5) * 0.02, -0.14, (Math.random() - 0.62) * 0.14); pos.set([x, y, z, light * (0.72 + Math.random() * 0.4)], i * 4); col.set([cc.r, cc.g, cc.b, ((Math.random() * PEOPLE) | 0) + (crew ? 100 : 0)], i * 4); });
-  geo.setAttribute('seat', new T.InstancedBufferAttribute(pos, 4)); geo.setAttribute('tint', new T.InstancedBufferAttribute(col, 4)); geo.instanceCount = n;
-  const fans = new T.ShaderMaterial({ uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.fog), people: { value: FANS }, shirts: { value: SHIRTS }, uT: u.time, uJ: u.joy, uW: u.wave, uG: u.glow }, fog: true,
-    vertexShader: `attribute vec4 seat, tint; uniform float uT, uJ; uniform vec4 uW; uniform vec3 uG; varying vec2 vU; varying vec4 vC; varying float vL; varying vec3 vG;
-      #include <fog_pars_vertex>
-      void main() { // uW: a goal's x and z, how wild the fans are, seconds since. The eruption runs round the stands from the goal
-        float gap = distance(seat.xz, uW.xy), erupt = uW.z * smoothstep(0.0, 0.35, uW.w - gap / 75.0); vG = uG * exp(-gap * gap / 700.0);
-        float h = fract(sin(dot(seat.xz, vec2(12.9, 78.2))) * 43758.5), h2 = fract(h * 91.7), crew = step(50.0, tint.w), who = mod(tint.w, 100.0);
-        float up = max(step(h, 0.05 + uJ * 1.05), step(0.1, erupt)) * (1.0 - crew), wild = max(step(0.55, uJ) * step(h2, uJ * 0.95 - 0.1), step(h2, erupt * 1.3)), beat = floor(uT * (2.0 + h2 * 2.0) + h * 9.0);
-        float pose = crew > 0.5 ? 1.0 : up < 0.5 ? 0.0 : (wild > 0.5 && mod(beat, 4.0) < 2.6) ? 2.0 : 1.0;
-        vec3 p = seat.xyz; p.y += pose < 0.5 ? 0.40 : 0.0; p.y += up * uJ * uJ * 0.26 * abs(sin(uT * (4.5 + h * 2.5) + h * 6.28)); p.y += (1.0 - crew) * erupt * 0.55 * abs(sin(uT * (6.0 + h * 2.5) + h * 6.28));
-        vec2 to = normalize(cameraPosition.xz - p.xz); float sway = sin(uT * (0.7 + h2) + h * 20.0) * 0.02 * (1.0 + uJ);
-        p.xz += vec2(to.y, -to.x) * (position.x + sway * position.y); p.y += position.y;
-        vU = vec2((who + uv.x) / ${PEOPLE}.0, (${POSES - 1}.0 - pose + uv.y) / ${POSES}.0); vC = tint; vL = seat.w * (0.94 + 0.06 * sin(uT + h * 40.0));
-        vec4 mvPosition = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mvPosition;
-        #include <fog_vertex>
-      }`,
-    fragmentShader: `uniform sampler2D people, shirts; varying vec2 vU; varying vec4 vC; varying float vL; varying vec3 vG;
-      #include <fog_pars_fragment>
-      void main() { vec4 t = texture2D(people, vU); if (t.a < 0.45) discard; float m = texture2D(shirts, vU).r; vec3 c = mix(t.rgb, vC.rgb * t.rgb * 1.6, m); gl_FragColor = vec4(c * (vL * 0.9 + vG), 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-        #include <fog_fragment>
-      }` });
-  const crowd = new T.Mesh(geo, fans); crowd.frustumCulled = false; group.add(crowd);
-  return { group, crowd: n, seats, tiers, edge, back, roof: ry };
-  };
-  const main = bowl(false); let fourth = null;
+  const main = bowl(false); let fourth = null; paint(); [home, away].forEach((t, i) => badgeImage(t).then((p) => { badges[i] = p; if (!gone) paint(); }).catch(() => {}));
 
   return {
-    group, stats: { crowd: main.crowd }, seats: main.seats,
+    group, stats: { crowd: main.crowd }, seats: main.fans, score(s, minute) { last = [[...s], minute]; score(s, minute); },
     // Where the stands are, for a camera that must stay out of them: front line, corner sizes, rows and roof.
     shape: { x: x0, far: H / 2 + 3, farR: 9, near: sideEnd + closeR, nearR: closeR, tiers: main.tiers, edge: main.edge, back: main.back, roof: main.roof },
-    fourthSide(on) { if (on && !fourth) { fourth = bowl(true); board(W - 1, 0, H / 2 - 0.4, Math.PI, 0.5, 0.95, 16, 0.85, fourth.group); } if (fourth) fourth.group.visible = on; },
+    empty() { main.people.visible = false; this.nobody = true; if (fourth) fourth.people.visible = false; }, // practice: nobody is watching
+    fourthSide(on) { if (on && !fourth) { fourth = bowl(true); board(W - 1, 0, H / 2 - 0.4, Math.PI, 0.5, 0.95, 16, 1.05, fourth.group); } if (fourth) { fourth.group.visible = on; if (this.nobody) fourth.people.visible = false; } },
     update(dt, joy, hit, blast) {
       if (blast) { const t = blast.time.value; u.wave.value.set(blast.at.x, blast.at.z, blast.ending ? u.wave.value.z * Math.exp(-dt * 2) : t < 6 ? Math.min(1, blast.power) : 0, t); u.glow.value.copy(blast.colour).multiplyScalar(blast.lit * 0.8); }
       u.time.value += dt; u.joy.value += (joy - u.joy.value) * Math.min(1, dt * 3);
@@ -228,14 +189,14 @@ export function makeStadium(P, home, away, quality) {
         q.pos.needsUpdate = true;
       }
     },
-    dispose() { group.traverse((o) => { o.geometry?.dispose(); if (o.material) { for (const m of [o.material].flat()) { m.map?.dispose(); m.dispose(); } } }); marks.value.dispose(); group.removeFromParent(); },
+    dispose() { gone = true; group.traverse((o) => { o.geometry?.dispose(); if (o.material) { for (const m of [o.material].flat()) { m.map?.dispose(); m.dispose(); } } }); marks.value.dispose(); group.removeFromParent(); },
   };
 }
 
 // Night sky, and soft reflections for skin, boots and ball.
 export function makeSky(renderer) {
   // A photographed dusk sky (qwantani_moonrise_puresky, Poly Haven, CC0), darkened to night above the lamps.
-  const g = new T.SphereGeometry(180, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), m = new T.MeshBasicMaterial({ map: SKY, color: '#5a6478', side: T.BackSide, depthWrite: false, fog: false });
+  const g = new T.SphereGeometry(180, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), m = new T.MeshBasicMaterial({ map: SKY, color: '#36435f', side: T.BackSide, depthWrite: false, fog: false });
   const sky = new T.Mesh(g, m);
   const env = new T.Scene(), room = new T.Mesh(new T.SphereGeometry(10, 16, 8), new T.MeshBasicMaterial({ color: '#26303c', side: T.BackSide })); env.add(room);
   const ground = new T.Mesh(new T.CircleGeometry(9, 16).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#2c4a22' })); ground.position.y = -1; env.add(ground);
