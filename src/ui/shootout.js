@@ -14,7 +14,7 @@ export function shootout(app, el) {
     on && seg('Who shoots', [['star', name], ['team', 'Whole team']], o.kicker, set('kicker')),
     on && seg('Who is in goal', [['star', name], ['team', 'Club keeper']], o.keeper, set('keeper')),
     seg('Difficulty', Object.entries(LEVEL_NAMES), app.opts.difficulty, (v) => app.set({ difficulty: v })),
-    h('div.go', app.canPlayOnline() && h('button.mid', { onclick: () => app.makeRoom(o.kind) }, 'With friends'), h('button.big', { onclick: () => app.playShootout() }, 'Start'))]);
+    h('div.go', app.canPlayOnline() && h('button.mid.pals', { onclick: () => app.makeRoom(o.kind), 'aria-label': 'Play with friends' }, h('i', 'With '), 'friends'), h('button.big', { onclick: () => app.playShootout() }, 'Start'))]);
 }
 
 // One row of dots for each team: a tick for a goal, a cross for a miss.

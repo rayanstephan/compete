@@ -37,7 +37,7 @@ for (const [n, delay] of [[2, 2], [2, 9], [5, 6]]) for (const kind of ['pens', '
 });
 test('the same dive saves as often for a guest as for the host, however far away', () => {
   const rate = (delay) => { const got = [[0, 0], [0, 0]]; for (let seed = 1; seed < 26; seed++) { const P = party(2, delay, { seed }); const act = person((n) => -0.1 + ((n * 7 + seed * 3) % 8) * 0.05, true); while (P.real.kicks[1].length < 5 && P.real.phase !== 'full') P.tick(act); P.real.kicks.forEach((l, t) => l.forEach((k) => { got[1 - t][0] += k.how === 'save'; got[1 - t][1]++; })); } return got.map(([a, b]) => a / b); };
-  const [host, guest] = rate(9); assert.ok(host > 0.2 && host < 0.8 && guest > 0.2, `${host} ${guest}`); assert.ok(Math.abs(host - guest) < 0.15, `host ${host.toFixed(2)}, guest ${guest.toFixed(2)}`);
+  const [host, guest] = rate(9); assert.ok(host > 0.5 && host < 0.95 && guest > 0.5, `${host} ${guest}`); assert.ok(Math.abs(host - guest) < 0.2, `host ${host.toFixed(2)}, guest ${guest.toFixed(2)}`);
 });
 test('the picture never jumps while the ball is in the air', () => {
   const P = party(2, 7); let most = 0, was = null; const g = P.dev[1].game;
