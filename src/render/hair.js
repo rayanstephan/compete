@@ -20,33 +20,36 @@ const STYLES = {
 };
 
 let NOISE;
-function noise() { // red: single hairs seen end on; green: strands seen from the side
+function noise() { // red: single hairs seen end on; green: strands seen from the side; blue: each hair a little lighter or darker
   if (NOISE) return NOISE;
   const n = 256, d = new Uint8Array(n * n * 4), r = random(7), cells = 40, pts = Array.from({ length: cells * cells }, () => [r(), r(), 0.35 + r() * 0.65]), str = Array.from({ length: n }, () => r());
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const cx = (x / n) * cells, cy = (y / n) * cells, ix = cx | 0, iy = cy | 0; let b = 0;
-    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const u = (ix + i + cells) % cells, v = (iy + j + cells) % cells, p = pts[v * cells + u], q = hypot(ix + i + p[0] - cx, iy + j + p[1] - cy); b = max(b, p[2] * clamp(1.35 - q * 1.5, 0, 1)); }
+    const cx = (x / n) * cells, cy = (y / n) * cells, ix = cx | 0, iy = cy | 0; let b = 0, tone = 0.5;
+    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const u = (ix + i + cells) % cells, v = (iy + j + cells) % cells, p = pts[v * cells + u], q = hypot(ix + i + p[0] - cx, iy + j + p[1] - cy); const c = p[2] * clamp(1.35 - q * 1.5, 0, 1); if (c > b) { b = c; tone = (p[0] * 7.3 + p[1] * 3.1) % 1; } }
     const s = (str[x] + str[(x + 1) % n] * 0.6 + str[(x >> 3) * 8] * 0.9) / 2.5, o = (y * n + x) * 4;
-    d[o] = min(255, b * 255); d[o + 1] = s * 255; d[o + 2] = 0; d[o + 3] = 255;
+    d[o] = min(255, b * 255); d[o + 1] = s * 255; d[o + 2] = tone * 255; d[o + 3] = 255;
   }
   NOISE = new T.DataTexture(d, n, n); NOISE.wrapS = NOISE.wrapT = T.RepeatWrapping; NOISE.generateMipmaps = true; NOISE.minFilter = T.LinearMipmapLinearFilter; NOISE.magFilter = T.LinearFilter; NOISE.anisotropy = 4; NOISE.needsUpdate = true;
   return NOISE;
 }
 
-function material(color, warm) { // warm: browner where the light catches it
-  const m = new T.MeshStandardMaterial({ color, roughness: warm ? 0.95 : 0.8, side: T.DoubleSide, envMapIntensity: warm ? 0.1 : 0.3 });
+function material(color, warm, tufts = 0) { // warm: browner where the light catches it
+  const m = new T.MeshStandardMaterial({ color, roughness: warm ? 0.95 : 0.8, side: T.DoubleSide, envMapIntensity: warm ? 0.1 : tufts ? 0.12 : 0.3, alphaToCoverage: !warm });
   m.onBeforeCompile = (s) => {
-    s.uniforms.fuzz = { value: noise() };
+    s.uniforms.fuzz = { value: noise() }; s.uniforms.tufts = { value: tufts };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 strand; varying vec4 vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = strand;');
     // strand.x: height in the layers, or -1 - distance along a lock. y,z: where to read the hairs. w: shade.
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vS; uniform sampler2D fuzz;').replace('#include <color_fragment>', `
-      float shade;
-      if (vS.x >= 0.0) { float h = texture2D(fuzz, vS.yz).r; if (vS.x > 0.02 && h < vS.x * 0.92) discard; shade = 0.38 + 0.75 * vS.x; }
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vS; uniform sampler2D fuzz; uniform float tufts;').replace('#include <color_fragment>', `
+      float shade, lit = vS.w, row = 0.0; if (vS.w > 50.0) { lit = 1.0; row = 0.5 + 0.5 * cos(vS.w); } else if (vS.w < 0.0) { lit = -vS.w; row = -1.0; }
+      if (row < 0.0) shade = 0.55 + 0.45 * sin(vS.y * 9.0) + 0.25 * vS.x; else
+      if (vS.x >= 0.0) { vec4 hh = texture2D(fuzz, vS.yz); float h = hh.r, tuft = texture2D(fuzz, vS.yz * 0.23 + 0.31).r; h *= mix(1.0, 0.42 + 0.75 * tuft, tufts);
+        if (vS.x > 0.02) { float soft = clamp((h - vS.x * 0.92) / max(fwidth(h), 0.02) + 0.5, 0.0, 1.0); if (${warm ? 'h < vS.x * 0.92' : 'soft < 0.05'}) discard; ${warm ? '' : 'diffuseColor.a = soft;'} }
+        shade = ${tufts ? '(0.34 + 0.62 * vS.x) * (0.7 + 0.6 * hh.b) * mix(1.0, 0.6 + 0.6 * tuft, tufts)' : '0.38 + 0.75 * vS.x'}; if (row > 0.0) { if (row < vS.x * 0.85 + 0.2) discard; shade = (0.25 + 0.9 * row) * (0.75 + 0.35 * sin(vS.z * 420.0 + vS.w * 0.5)); } }
       else { float along = -1.0 - vS.x, e = 1.0 - abs(vS.z * 2.0 - 1.0), g = texture2D(fuzz, vec2(vS.z * 0.16 + vS.y, along * 0.35 + vS.y)).g;
         if (e * 1.5 + g * 0.9 - 0.45 < along * along * 0.95) discard; shade = (0.42 + 0.75 * min(1.0, along * 1.6)) * (0.55 + 0.85 * g); }
-      ${warm ? 'if (vS.x < 0.0) shade = pow(shade, 1.6) * 1.7; diffuseColor.rgb *= vec3(1.1, 0.94, 0.76);' : ''} diffuseColor.rgb *= shade * vS.w;`);
+      ${warm ? 'if (vS.x < 0.0) shade = pow(shade, 1.6) * 1.7; diffuseColor.rgb *= vec3(1.1, 0.94, 0.76);' : ''} diffuseColor.rgb *= shade * lit;`);
   };
-  m.customProgramCacheKey = () => (warm ? 'hair-warm' : 'hair');
+  m.customProgramCacheKey = () => (warm ? 'hair-warm' : tufts ? 'hair-combed' : 'hair');
   return m;
 }
 
@@ -59,24 +62,42 @@ export function makeHair(style, scalp, color, { seed = 1, near = true, scale = 1
   const push = (x, y, z, a, b, c, s, u, v, w) => { P.push(x, y, z); N.push(a, b, c); U.push(s, u, v, w); return P.length / 3 - 1; };
   const flat = (x, y, z) => { const l = hypot(x, y, z) || 1, dx = x / l, dy = y / l, dz = z / l, py = dy * 0.86 - dz * 0.5, pz = dy * 0.5 + dz * 0.86, a = Math.acos(clamp(py, -1, 1)), q = hypot(dx, pz) || 1; return [(dx / q) * a, (pz / q) * a]; };
 
-  const L = near || !S.layers ? S.layers : max(2, Math.ceil(S.layers * 0.55)), dens = 0.62 * (S.puff ? 0.55 : S.fine ?? 1);
+  const L = near || !S.layers ? S.layers : S.sweep ? 7 : max(2, Math.ceil(S.layers * 0.55)), dens = 0.62 * (S.puff ? 0.55 : S.fine ?? 1);
   for (let k = 0; k < L; k++) {
     const h = L > 1 ? k / (L - 1) : 0, at = P.length / 3;
     for (let i = 0; i < n; i++) {
       const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], g = ss(0.12, 0.75, grow[i]), [u, v] = flat(x, y - cy, z - zc);
-      let t = (S.side + (S.top - S.side) * up(y)) * scale * g; let a = nor[i * 3], b = nor[i * 3 + 1], c = nor[i * 3 + 2], w = 1;
-      if (S.rows) { const q = 0.5 + 0.5 * cos(x * 260 / scale); t *= 0.35 + 0.65 * q; w = 0.5 + 0.5 * q; }
+      const thin = S.taper ? 1 - ss(S.taper * 0.35, S.taper, (y - lo) / (hi - lo)) : 0, edge = S.sweep ? 0.8 : 0.45; let t = (S.side + (S.top - S.side) * up(y)) * scale * g * (1 - 0.75 * thin); let a = nor[i * 3], b = nor[i * 3 + 1], c = nor[i * 3 + 2], w = 1;
+      if (S.rows) w = 100 + x * 400 / scale;
       if (S.puff) { const l = hypot(x, y - cy, z - zc) || 1; a = a * 0.4 + (x / l) * 0.6; b = b * 0.4 + ((y - cy) / l) * 0.6; c = c * 0.4 + ((z - zc) / l) * 0.6; }
-      push(x + a * (t * h + 0.0006), y + b * (t * h + 0.0006) - (S.down ? t * h * 0.5 : 0), z + c * (t * h + 0.0006), nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], g < 0.03 ? 5 : 0.03 + h * 0.97 + (1 - g) * 0.45, u * dens, v * dens, w);
+      let mx = 0, my = S.down ? -t * h * 0.5 : 0, mz = 0; if (S.sweep) { const e = S.sweep(x / HA, up(y), (z - zc) / HC, h), k = t * h ** 1.4; mx = e[0] * k; my = e[1] * k; mz = e[2] * k;
+        // combed hair lies on the head: it goes no further out than it is thick
+        const X = x + a * t * h + mx, Y = y + b * t * h + my - cy, Z = z + c * t * h + mz - zc, r0 = hypot(x / HA, max(0, y - cy) / HB, (z - zc) / HC), r1 = hypot(X / HA, max(0, Y) / HB, Z / HC), f = min(1, (r0 + t * h / (0.085 * scale)) / r1); mx -= X * (1 - f); mz -= Z * (1 - f); if (Y > 0) my -= Y * (1 - f); }
+      push(x + a * (t * h + 0.0006) + mx, y + b * (t * h + 0.0006) + my, z + c * (t * h + 0.0006) + mz, nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], g < 0.03 ? 5 : 0.03 + h * 0.97 + (1 - g) * edge + thin * 0.35, u * dens, v * dens, w);
     }
     for (const j of index) I.push(at + j);
   }
 
   if (S.waves) waves();
+  else if (S.ropes) { // twists and dreadlocks: round ropes that leave the crown and hang
+    const id = Array.from({ length: n }, (_, i) => i).filter((i) => grow[i] > 0.5 && pos[i * 3 + 1] > cy + 0.012 * scale), sides = near ? 6 : 3, seg = near ? 9 : 4, count = min(id.length, near ? S.ropes : S.ropes * 0.45);
+    for (let q = 0; q < count; q++) {
+      const i = id[Math.floor(((q + r()) / count) * id.length)] * 3, p = [pos[i], pos[i + 1], pos[i + 2]], c = [0, cy, zc], u = up(p[1]), len = (S.len[1] + (S.len[0] - S.len[1]) * u) * scale * (0.75 + 0.4 * r()), wide = S.wide * scale * (near ? 1 : 1.5) * (0.85 + 0.3 * r()), tone = 0.8 + 0.4 * r(), front = p[2] - zc > 0.03 * scale;
+      const o = p.map((v, k) => v - c[k]), ol = hypot(...o), dir = o.map((v) => v / ol); dir[0] += (front ? 2.2 : 0.8) * o[0] / ol + (r() - 0.5) * 0.7; dir[2] += (r() - (front ? 0.75 : 0.6)) * 0.7; if (S.back) { dir[0] = o[0] / ol * 1.2 + (r() - 0.5) * 0.25; dir[1] = 0.25; dir[2] = -1.6 + (r() - 0.5) * 0.3; } let last = -1;
+      for (let j = 0; j <= seg; j++) {
+        const t = j / seg, l = hypot(...dir); for (let k = 0; k < 3; k++) dir[k] /= l;
+        const a = [dir[2], 0, -dir[0]], al = hypot(...a) || 1; a[0] /= al; a[2] /= al; if (al < 0.05) { a[0] = 1; a[2] = 0; } const b = [dir[1] * a[2], dir[2] * a[0] - dir[0] * a[2], -dir[1] * a[0]], w = wide * (j === seg ? 0.35 : 1 - 0.2 * t), at = P.length / 3;
+        for (let k = 0; k < sides; k++) { const e = (k / sides) * 2 * PI, x = cos(e), y = sin(e), m = [0, 1, 2].map((z) => a[z] * x + b[z] * y); push(p[0] + m[0] * w, p[1] + m[1] * w, p[2] + m[2] * w, ...m, t, t * len * 160 / scale / 9 * 2 + e / 9, 0, -tone); }
+        if (last >= 0) for (let k = 0; k < sides; k++) { const k2 = (k + 1) % sides; I.push(last + k, at + k, last + k2, last + k2, at + k, at + k2); } last = at;
+        for (let k = 0; k < 3; k++) p[k] += dir[k] * len / seg; dir[1] -= S.back && p[2] > zc - 0.02 * scale ? 0.1 : 0.75;
+        const e = hypot(p[0] / HA, max(0, p[1] - cy) / HB, (p[2] - zc) / HC), need = 1.06 + 0.05 * tone; if (e < need) { p[0] *= need / e; p[2] = zc + (p[2] - zc) * need / e; if (p[1] > cy) p[1] = cy + (p[1] - cy) * need / e; }
+      }
+    }
+  }
   else if (S.locks) {
     const F = index.length / 3, area = [], A = (i, k) => pos[i * 3 + k]; let sum = 0;
     for (let f = 0; f < F; f++) { const [a, b, c] = [index[f * 3], index[f * 3 + 1], index[f * 3 + 2]], e = [0, 1, 2].map((k) => A(b, k) - A(a, k)), g = [0, 1, 2].map((k) => A(c, k) - A(a, k)); sum += hypot(e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]); area.push(sum); }
-    const count = Math.round(S.locks * (near ? 1 : 0.34)), seg = near ? (S.curl ? 12 : 7) : S.curl ? 6 : 4, wide = S.wide * scale * (near ? 1 : 1.55);
+    const count = Math.round(S.locks * (near ? 1 : 0.34)), seg = near ? S.seg ?? (S.curl ? 12 : 7) : S.curl ? 6 : 4, wide = S.wide * scale * (near ? 1 : 1.55);
     for (let q = 0; q < count; q++) {
       const pick = ((q + r()) / count) * sum; let f = area.findIndex((v) => v >= pick); if (f < 0) f = F - 1;
       let a = r(), b = r(); if (a + b > 1) { a = 1 - a; b = 1 - b; } const c = 1 - a - b, id = [index[f * 3], index[f * 3 + 1], index[f * 3 + 2]], mix = (arr, k) => arr[id[0] * 3 + k] * c + arr[id[1] * 3 + k] * a + arr[id[2] * 3 + k] * b;
@@ -96,7 +117,7 @@ export function makeHair(style, scalp, color, { seed = 1, near = true, scale = 1
         const across = S.curl ? [0, 1, 2].map((k) => (dir[k] * 0.75 + sd[k] * 0.35 * cos(an) + nn[k] * 0.35 * sin(an))) : sd, al = hypot(...across) || 1;
         const l = hypot(cx, cyy, cz) || 1, nr = [0, 1, 2].map((k) => (S.curl ? (sd[k] * cos(an) + nn[k] * sin(an)) * 0.6 + nn[k] * 0.5 : nn[k] * 0.35) + [cx, cyy, cz][k] / l * 0.65), nl = hypot(...nr) || 1;
         const v = (s) => push(x[0] + (across[0] / al) * wd * s, x[1] + (across[1] / al) * wd * s, x[2] + (across[2] / al) * wd * s, nr[0] / nl, nr[1] / nl, nr[2] / nl, -1.0001 - t, ru, s + 0.5, tone);
-        if (S.curl && j > 1 && o[2] - zc > 0.045 * scale && x[1] < o[1] - (0.006 + 0.012 * ru) * scale) break; // no lone hairs down the forehead
+        if (S.curl && !S.sweep && j > 1 && o[2] - zc > 0.045 * scale && x[1] < o[1] - (0.006 + 0.012 * ru) * scale) break; // no lone hairs down the forehead
         const le = v(-0.5), ri = v(0.5); if (j) I.push(pl, pr, le, pr, ri, le); pl = le; pr = ri;
         // bend: gravity, and hug the head
         const heavy = S.comb === 2 ? 0.5 : S.curl ? 0.16 : 0.1; dir[1] -= heavy * (0.4 + t);
@@ -145,6 +166,6 @@ export function makeHair(style, scalp, color, { seed = 1, near = true, scale = 1
 
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('strand', new T.Float32BufferAttribute(U, 4)); g.setIndex(I);
-  const mesh = new T.Mesh(g, material(color, S.warm)); mesh.frustumCulled = false;
+  const mesh = new T.Mesh(g, material(color, S.warm, S.tufts)); mesh.frustumCulled = false;
   return mesh;
 }

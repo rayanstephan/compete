@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mh, shape as S, faces as F
-MODELS = os.environ.get('MODELS', os.path.expanduser('~/w/models')); REPO = Path(F.REPO)
+MODELS = os.environ.get('MODELS', 'models'); REPO = Path(F.REPO)
 MARK = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'landmarks.npz'))  # which point of the average head each landmark sits on
 EX = 'expression/units/caucasian/'
 MOODS = {'smile': [EX + 'mouth-corner-puller'], 'open': [EX + 'mouth-open'], 'part': [EX + 'mouth-part-later'], 'grin': [EX + 'mouth-retraction'], 'up': [EX + 'mouth-upward-retraction'], 'down': [EX + 'mouth-depression'], 'pout': [EX + 'mouth-protusion'], 'press': [EX + 'mouth-compression'],

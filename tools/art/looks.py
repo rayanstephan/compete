@@ -7,9 +7,26 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[2]; HERE = Path(__file__).parent
 ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'  # one letter per slider: A = -1.4 to _ = +1.4; the game reads the same
 NAMES = json.loads((lambda b: b[4:4 + int.from_bytes(b[:4], 'little')])((REPO / 'assets/faces.bin').read_bytes()))['names']
-SKINS = ['#e6ae98', '#d99f86', '#c98f72', '#b87e5d', '#a36c4c', '#875640', '#6f4836', '#563a2e']  # as it should look on the pitch, lightest to darkest
+SKINS = ['#e6ae98', '#d99f86', '#c98f72', '#b57f61', '#946b54', '#745343', '#62483c', '#4d382f']  # as it should look on the pitch, lightest to darkest
 rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float); hexa = lambda c: '#' + ''.join(f'{int(round(min(255, max(0, v)))):02x}' for v in c)
 def tone(t): t = min(8, max(1, t)) - 1; i = min(6, int(t)); return rgb(SKINS[i]) * (1 - t + i) + rgb(SKINS[i + 1]) * (t - i)
+# by-eye.json: one code per player, read off his photo: hair style, skin tone 1 to 8, hair colour, beard 0 to 7, and h for a headband
+STYLE = dict(b='bald', z='buzz', c='crop', f='fade', u='curls', a='afro', s='short', q='quiff', p='spiky', w='wavy', r='fringe', l='swept', t='tied', m='messy', g='ringlets', n='braids', d='locs', j='dreads')
+COLOUR = dict(k='#16110f', d='#2b1d16', b='#4a3222', l='#7a5838', y='#b8935c', g='#8a4a26', s='#c9c2b4')
+BEARD = [[0, 0, 0, 0], [.18, .2, .12, 0], [.4, .45, .38, 0], [.45, .75, .05, 0], [.7, .8, .08, 1.5], [.65, .75, .62, 1.5], [.85, 1, .9, 4.5], [.75, .08, .04, 0]]
+
+
+def eye(c, r, fit):
+    t = int(c[1]); hair = rgb(COLOUR[c[2]]); m = r and r['hair']
+    if m and c[2] not in 'k': m = np.array(m, float) * .8; hair = hair * .6 + m * .4 if np.abs(m - hair).max() < 70 else hair
+    if r and r['skinL']: t = t * .8 + float(np.clip(np.polyval(fit, r['skinL']), t - 1.5, t + 1.5)) * .2
+    o = {'style': STYLE[c[0]], 'hair': hexa(hair), 'tone': t, 'beard': BEARD[int(c[3])]}
+    if c[2] in 'sy' and t > 4: o['brow'] = '#1a120e'
+    if c[2] == 's' and t > 4: o['beardHair'] = '#1a120e'
+    if c[4:] == 'h': o['band'] = '#17181c'
+    return o
+
+
 STRONGER = 1.35  # the fit is careful and lands short; likeness lives in what sets a face apart
 
 
@@ -29,16 +46,18 @@ def beard(m):
 
 
 def main():
-    M = json.loads(Path(sys.argv[1]).read_text()); hand = json.loads((HERE / 'by-hand.json').read_text()); old = json.loads((REPO / 'data/looks.json').read_text())['players']; ok = [r for t in M.values() for r in t.values() if r]
+    M = json.loads(Path(sys.argv[1]).read_text()); hand = json.loads((HERE / 'by-hand.json').read_text()); seen = json.loads((HERE / 'by-eye.json').read_text()); old = json.loads((REPO / 'data/looks.json').read_text())['players']; ok = [r for t in M.values() for r in t.values() if r]
     yaw = [abs(r['turn'][1]) for r in ok]; trend = {n: np.polyfit(yaw, [r['shape'].get(n, 0) for r in ok], 1)[::-1] for n in NAMES}
     # how light a cheek looks in photos of players whose tone a person judged
-    X, Y = zip(*[(r['skinL'], hand[n]['tone']) for t in M.values() for n, r in t.items() if r and r['skinL'] and 'tone' in hand.get(n, {})]); fit = np.polyfit(X, Y, 1); print('tone from lightness', fit, 'off by', np.abs(np.polyval(fit, X) - Y).mean().round(2))
+    def judged(t, n): h = hand.get(f'{t}/{n}') or hand.get(n) or {}; c = seen.get(t, {}).get(n); return h.get('tone') or (c and int(c[1]))
+    X, Y = zip(*[(r['skinL'], judged(t, n)) for t, v in M.items() for n, r in v.items() if r and r['skinL'] and judged(t, n)]); fit = np.polyfit(X, Y, 1); print('tone from lightness', fit, 'off by', np.abs(np.polyval(fit, X) - Y).mean().round(2))
     for f in sorted((REPO / 'data/leagues').glob('*.json')):
         lines = []
         for t in json.loads(f.read_text())['teams']:
             rows = []
             for p in t['squad']:
-                n = p['name']; r = (M.get(t['id']) or {}).get(n); h = hand.get(f"{t['id']}/{n}") or hand.get(n)
+                n = p['name']; r = (M.get(t['id']) or {}).get(n); h = hand.get(f"{t['id']}/{n}") or hand.get(n); c = seen.get(t['id'], {}).get(n)
+                if c and not h: h = eye(c, r, fit)
                 if not r and not h: continue
                 o = {}
                 if h: o.update({k: v for k, v in h.items() if k != 'tone'}); o['skin'] = hexa(tone(h['tone'])) if 'tone' in h else None

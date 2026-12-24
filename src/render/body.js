@@ -42,10 +42,10 @@ const hash = (s, k) => { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; };
 
 // Fills in what a look leaves out. Players without measurements (see data/faces) get a made-up look that stays the same.
-const PLAIN = { long: 'wavy', bun: 'tied', curly: 'curls' }, OWN = ['braids'];
+const PLAIN = { long: 'wavy', bun: 'tied', curly: 'curls' }, OWN = [];
 function finishLook(look, id) {
   if (look.young) return look;
-  const style = PLAIN[look.style] ?? (look.style === 'fade' && lum(look.skin) > 0.5 ? 'quiff' : look.style), S = STYLES[style] ?? {}, b = look.beard ?? 0, v = (k) => hash(id, k), cut = { ...S, ...look.cut };
+  const style = PLAIN[look.style] ?? (look.style === 'fade' && !look.arch && lum(look.skin) > 0.5 ? 'quiff' : look.style), S = STYLES[style] ?? {}, b = look.beard ?? 0, v = (k) => hash(id, k), cut = { ...S, ...look.cut };
   const beard = Array.isArray(b) ? b : b > 0.05 ? [b * (0.6 + 0.4 * v(31)), b, b * (0.45 + 0.5 * v(32)), b > 0.6 ? 3 : 0] : [0, 0, 0, 0];
   const scalp = style === 'bald' ? [0.05, 0.5, 0.1] : cut.fuzz ? [Math.min(0.8, 0.14 + 0.2 * cut.fuzz[0]), cut.fade ? cut.fade - 0.05 : 0.4, 0.95] : [0.85, 0.3, 0.92];
   return { ...look, style, beard, scalp };
@@ -115,13 +115,14 @@ export function makePlayerMesh(info, kit, { keeper = false, detail = 512, shadow
   mat.customProgramCacheKey = () => 'player';
   const mesh = new T.SkinnedMesh(undefined, mat); mesh.add(bones.hips); const group = new T.Group(), root = new T.Group(); root.add(mesh); group.add(root);
 
+  let worn, gone = false;
   const level = (i) => {
     mesh.geometry = geo[i] ??= geometry(i, look, mix);
     if (hair[i] === undefined && look.style !== 'bald') {
       const S = look.young ? D.own : D.scalp, p = shape(S, look, mix, -1), nor = smoothNormals(p, S.index), o = R.at.head; for (let k = 0; k < p.length; k += 3) { p[k] -= o.x; p[k + 1] -= o.y; p[k + 2] -= o.z; }
       const scalp = { pos: p, nor, grow: Array.from(S.grow, (v) => v / 255), index: S.index }, seed = 1 + hash(info.id ?? info.name, 5) * 1e6, near = i === 0; let list;
       if (look.young || OWN.includes(look.style)) list = [makeHair(look.style, scalp, look.hair, { seed, near, scale: HEAD_SIZE[who] })];
-      else { const L = D.levels[0], at = look.band || (near && look.beard[3]) ? shape(L, look, mix, 0) : null, points = at && Array.from(at, (v, k) => v - o.getComponent(k % 3)); if (at) for (let k = 0; k < at.length; k++) at[k] -= L.pos[k] / 18000; list = makeLook(look, scalp, at && { moved: at, points, at: o.toArray(), normals: smoothNormals }, { near, seed }); }
+      else { const L = D.levels[0], at = look.band || (near && look.beard[3] >= 3.5) ? shape(L, look, mix, 0) : null, points = at && Array.from(at, (v, k) => v - o.getComponent(k % 3)); if (at) for (let k = 0; k < at.length; k++) at[k] -= L.pos[k] / 18000; list = makeLook(look, scalp, at && { moved: at, points, at: o.toArray(), normals: smoothNormals }, { near, seed }); }
       hair[i] = new T.Group(); for (const h of list) if (h) { h.castShadow = shadow; h.receiveShadow = shadow && near; hair[i].add(h); } bones.head.add(hair[i]);
     }
     hair.forEach((h, k) => { if (h) h.visible = k === i; });
@@ -130,12 +131,12 @@ export function makePlayerMesh(info, kit, { keeper = false, detail = 512, shadow
   mesh.bind(new T.Skeleton(list, R.inv), new T.Matrix4());
   mesh.castShadow = shadow; mesh.receiveShadow = shadow; mesh.frustumCulled = false;
   const k = info.height / (look.young ? 160 : 180); root.scale.setScalar(k);
-  let worn, gone = false;
   const setKit = (kk) => {
     worn = kk; paintAtlas(canvas, info, kk, look); map.needsUpdate = true;
     if (kk.club && !logoNow(kk.club)) loadLogo(kk.club).then((l) => { if (l && worn === kk && !gone) { paintAtlas(canvas, info, kk, look); map.needsUpdate = true; } }); // the logo arrived late
   };
+  const sharp = (px) => { if (canvas.width === px) return; canvas.width = canvas.height = px; map.dispose(); setKit(worn); }; // a finer picture of the face for close-ups
   setKit(kit);
-  return { group, root, mesh, bones, scale: info.height / 180, size: k, dims: R.dims, setKit, closeUp(on) { level(on ? 0 : home); },
+  return { group, root, mesh, bones, scale: info.height / 180, size: k, dims: R.dims, setKit, closeUp(on, fine = true) { level(on ? 0 : home); if (home && fine) sharp(on ? 1024 : detail); },
     dispose() { gone = true; map.dispose(); mat.dispose(); mesh.skeleton.dispose(); geo.forEach((g) => g?.dispose()); hair.forEach((g) => g?.children.forEach((h) => { h.geometry.dispose(); h.material.dispose(); })); group.removeFromParent(); } };
 }

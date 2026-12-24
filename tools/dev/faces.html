@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>Face check</title><style>body{margin:0;background:#445}</style>
 <script type="module">
-// Development page: many heads side by side.  ?p=team/Player name,team/Player name&turn=0.3&detail=1024&cols=6&turns=0:0.3:0;... (nod, turn, tilt of each head)&far=1 (far: the model used in play)
+// Development page: many heads side by side.  ?p=team/Player name,team/Player name&turn=0.3&detail=1024&cols=6&turns=0:0.3:0;... (nod, turn, tilt of each head)&as=quiff,short (try other hair on each head)&far=1 (far: the model used in play)
 import * as T from '../../vendor/three.js';
 import { makePlayerMesh } from '../../src/render/body.js';
 import { hairReady } from '../../src/render/looks.js';
@@ -11,7 +11,7 @@ const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 const s = new T.Scene(); s.background = new T.Color('#75808c'); s.environment = makeSky(r).map; s.environmentIntensity = 0.75;
 const k = new T.DirectionalLight('#fff1dd', 2.6); k.position.set(1.2, 3, 3.5); k.castShadow = true; k.shadow.mapSize.setScalar(1024); k.shadow.bias = -0.0008; k.shadow.normalBias = 0.01; Object.assign(k.shadow.camera, { left: -0.4, right: 0.4, top: 0.4, bottom: -0.4 }); s.add(k, k.target, new T.HemisphereLight('#dfeaff', '#4a5260', 0.9));
 const cam = new T.PerspectiveCamera(16, W / H, 0.1, 20), at = new T.Vector3(); r.setScissorTest(true); const made = [], turns = (q.get('turns') ?? '').split(';').filter(Boolean).map((v) => v.split(':').map(Number));
-for (const x of list) { const [t, n] = x.split('/'), team = await findTeam(t), p = team.squad.find((p) => p.name === n); if (!p) { console.log('nobody called ' + x); continue; } const m = makePlayerMesh(p, team.kits.home, { detail: +(q.get('detail') ?? 1024) }); if (q.has('far')) m.closeUp(false); made.push([p, m]); }
+for (const x of list) { const [t, n] = x.split('/'), team = await findTeam(t), p = team.squad.find((p) => p.name === n); if (!p) { console.log('nobody called ' + x); continue; } const as = q.get('as')?.split(',')[made.length]; if (as) p.look = { ...p.look, style: as, cut: null }; const m = makePlayerMesh(p, team.kits.home, { detail: +(q.get('detail') ?? 1024) }); if (q.has('far')) m.closeUp(false); made.push([p, m]); }
 await hairReady();
 made.forEach(([p, m], i) => {
   const t = turns[i] ?? [0, 0, 0]; m.bones.head.rotation.set(t[0], t[1], t[2], 'YXZ'); m.group.rotation.y = +(q.get('turn') ?? 0); s.add(m.group); m.group.updateMatrixWorld(true); m.bones.head.getWorldPosition(at); at.y += 0.075 * p.height / 180;

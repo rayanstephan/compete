@@ -1,7 +1,18 @@
 {
  "al-nassr": {
-  "Cristiano Ronaldo": {"style":"spiky","hair":"#1c1613","beard":[0.12,0.12,0.1,0],"skin":"#bf8565","face":"ehkhkegfgnSYbfeglgidgcfggeffdffgegffeffaeggdefffggrmchh","arch":[0.4532,0.4366,0.4338,0.4416,0.4542],"brows":[1.01,1.13],"eyes":"#3b2415"},
-  "Sadio Mané": {"style":"buzz","hair":"#1a1716","beard":[0.5,0.8,0.1,1.5],"skin":"#654233","face":"dWcjgfgeglTXhaffkdcihaghieffdchkffffhejldgdhhgggggrmcnb","arch":[0.4427,0.4255,0.4258,0.432,0.446],"brows":[0.84,0.88],"eyes":"#3b2415"},
-  "João Félix": {"style":"fringe","hair":"#4a3526","beard":[0,0,0,0],"skin":"#c98f72","face":"hbfipcgkgoUZjedgkigehighhggfeefieggfhfifhhffffgfggrmhhc","arch":[0.4426,0.4289,0.4305,0.4383,0.4504],"brows":[1.09,1.3],"eyes":"#3b2415"}
+  "Nawaf Al Aqidi": {"style":"spiky","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#ca9074","face":"oqpirYgmgqXXgkhhtikhghgiiffgjleefggfegcVkdfeaedfggrmYnf","arch":[0.4336,0.4258,0.4258,0.4387,0.4512],"brows":[1.28,1.3],"eyes":"#3b2415"},
+  "Bento": {"style":"quiff","hair":"#4a3222","beard":[0.4,0.45,0.38,0],"skin":"#d99f86"},
+  "Mohamed Simakan": {"style":"dreads","hair":"#16110f","beard":[0.45,0.75,0.05,0],"skin":"#7b5847","face":"jjpmqYgjgqYWjgfhnjheeigiifefihcefggfhgglfifffghgggrmjed","arch":[0.4362,0.4242,0.4258,0.4333,0.4486],"brows":[0.71,1.3],"eyes":"#3b2415"},
+  "Abdulelah Al Amri": {"style":"crop","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#b98264","face":"XManbggYglUakoffbcZgdgffgfgfWWhoefffhcmnkggimghgggrmdfi","arch":[0.4508,0.4332,0.43,0.4363,0.4515],"brows":[0.96,1.3],"eyes":"#3b2415"},
+  "Iñigo Martínez": {"style":"spiky","hair":"#453222","beard":[0.85,1,0.9,4.5],"skin":"#d49a80","face":"ScglifgfgmPZghgfcehbdafffgiffdggeggfffhZYghdjfhfggrmbfk","arch":[0.4489,0.4332,0.4297,0.4363,0.452],"brows":[0.99,1.23],"eyes":"#3b2415"},
+  "Samú Costa": {"style":"messy","hair":"#16110f","beard":[0.85,1,0.9,4.5],"skin":"#cb9175","face":"hibmlcghgoWZllhgdhfdjegjihffiihdfggfegfhUgfdefffggrmhff","arch":[0.4404,0.4248,0.4262,0.4345,0.4501],"brows":[0.88,1.1],"eyes":"#3b2415"},
+  "Ângelo": {"style":"dreads","hair":"#16110f","beard":[0.75,0.08,0.04,0],"skin":"#9d7057","face":"hfhjlagigoWXgaghpefcgjgjkfdgefhgdggffficihdhbgdgggrmdkd","arch":[0.4453,0.4329,0.431,0.4369,0.4505],"brows":[0.89,1.3],"eyes":"#3b2415"},
+  "Cristiano Ronaldo": {"style":"spiky","hair":"#1c1613","beard":[0.12,0.12,0.1,0],"cut":{"top":0.75},"skin":"#bd8568","face":"adjjkdgegmQZeeegkgfehafeffgfceeiefffefgYcfgcefefggrmbhi","arch":[0.4532,0.4366,0.4338,0.4416,0.4542],"brows":[1.01,1.13],"eyes":"#3b2415"},
+  "Sadio Mané": {"style":"buzz","hair":"#1a1716","beard":[0.5,0.8,0.1,1.5],"skin":"#5a4237","face":"hceiffgdglUXfegfnefhhcgiiefgdcilffffheinfgdihgggggrmcld","arch":[0.4427,0.4255,0.4258,0.432,0.446],"brows":[0.84,0.88],"eyes":"#3b2415"},
+  "Kingsley Coman": {"style":"curls","hair":"#16110f","beard":[0.45,0.75,0.05,0],"skin":"#9d7057","face":"NYWcbjgdgkOabWcdfcjanehnoeefhifkgggfgeflcghfmgjfggrmgYm","arch":[0.4273,0.4164,0.4172,0.4281,0.4425],"brows":[0.71,0.91],"eyes":"#3b2415"},
+  "Ayman Yahya": {"style":"crop","hair":"#16110f","beard":[0.7,0.8,0.08,1.5],"skin":"#966c55","face":"hgdhehgigkUXcdhipejdfihnndZfbiefdgffgfdqihehhgggggrmZmg","arch":[0.4362,0.4226,0.4226,0.431,0.4447],"brows":[0.6,1.13],"eyes":"#3b2415"},
+  "Abdulrahman Ghareeb": {"style":"fade","hair":"#16110f","beard":[0.65,0.75,0.62,1.5],"skin":"#9c7057","face":"SSWedlgkglRagTWfkVgifcghhfgfecXmdggfjcjcngigigfgggrmdoa","arch":[0.4361,0.4224,0.4241,0.4338,0.4495],"brows":[0.92,1.3],"eyes":"#3b2415"},
+  "João Félix": {"style":"wavy","hair":"#4a3526","beard":[0,0,0,0],"skin":"#c98f72","face":"kfgipcgkgoUZihegmihdhjgihgffeegjeggfheigihfggfhgggrmhfe","arch":[0.4426,0.4289,0.4305,0.4383,0.4504],"brows":[1.09,1.3],"eyes":"#3b2415"},
+  "Hayder Abdulkareem": {"style":"messy","hair":"#42301f","beard":[0,0,0,0],"skin":"#c98f72","face":"RjXfchgcglQafddhqdihglghhghffigiegffgfddcgffffffggrmZgl","arch":[0.4331,0.4209,0.4228,0.4302,0.4448],"brows":[0.6,1.23],"eyes":"#3b2415"}
  }
 }

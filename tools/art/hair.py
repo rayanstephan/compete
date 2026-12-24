@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mh, shape as S, faces as F, assemble as G
 A, NB = F.A, F.NB; TEX = mh.ROOT + '/textures/'; OUT = F.REPO + '/assets/'
-HAIRS = {'spiky': 'short01', 'wavy': 'short02', 'fringe': 'short03', 'slick': 'short04', 'quiff': 'culturalibre_hair_02', 'tied': 'ponytail01'}
+HAIRS = {'slick': 'short04', 'tied': 'ponytail01'}  # the other styles are grown in the game (src/render/hair.js)
 ramp = lambda a, b, v: np.clip((v - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((v - a) / (b - a), 0, 1))
 
 
@@ -57,7 +57,8 @@ def main():
     from PIL import ImageDraw
     im = Image.new('L', (1024, 1024)); d = ImageDraw.Draw(im)
     for _ in range(26000): x, y = rng.uniform(0, 1024, 2); l = rng.uniform(5, 13); a = np.pi / 2 + rng.normal() * .42; d.line((x, y, x + np.cos(a) * l, y + np.sin(a) * l), fill=int(rng.uniform(90, 255)), width=2)
-    st = np.asarray(im.resize((512, 512), Image.LANCZOS)); Image.fromarray(np.stack([(grow * 255).astype(np.uint8), (np.asarray(img[..., 3]) * 255).astype(np.uint8), st], -1)).save(OUT + 'scalp-map.webp', quality=80, method=6)
+    st = np.asarray(im.resize((512, 512), Image.LANCZOS))
+    Image.fromarray(np.stack([(grow * 255).astype(np.uint8), (np.asarray(img[..., 3]) * 255).astype(np.uint8), st], -1)).save(OUT + 'scalp-map.webp', quality=80, method=6)
     b_ = open(OUT + 'players.bin', 'rb').read(); n = int.from_bytes(b_[:4], 'little'); H = json.loads(b_[4:4 + n]); o = H['scalp']['pos']; sp = np.frombuffer(b_, np.int16, o[2], 4 + n + o[1]).reshape(-1, 3) / 18000; o = H['scalp']['index']; si = np.frombuffer(b_, np.uint16, o[2], 4 + n + o[1]).reshape(-1, 3)
     blob, head = [], {'hairs': {}, 'beard': None}
     def put(a, t): a = np.ascontiguousarray(a.astype(t)); off = sum(map(len, blob)); s = a.tobytes(); blob.append(s + b'\0' * (-len(s) % 4)); return [t, off, int(a.size)]

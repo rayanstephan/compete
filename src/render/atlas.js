@@ -55,12 +55,12 @@ function growth(w) {
 }
 const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 function paintGrowth(g, x, y, w, look) {
-  const [B, H] = growth(w), im = g.getImageData(x, y, w, w), d = im.data, shade = (h) => rgb(h).map((v) => v * 0.62), top = shade(look.hair), low = shade(look.beardHair ?? look.hair), b = look.beard, s = look.scalp; // scalp: [shade at the bottom, height where it is full, shade on top]
+  const [B, H] = growth(w), im = g.getImageData(x, y, w, w), d = im.data, shade = (h) => rgb(h).map((v) => v * 0.62), top = shade(look.hair), low = shade(look.beardHair ?? look.hair).map((v, i) => v + [20, 11, 6][i]), b = look.beard, s = look.scalp; // scalp: [shade at the bottom, height where it is full, shade on top]
   for (let i = 0; i < d.length; i += 4) {
     const hair = H[i + 2] / 255, on = H[i] / 255; let a = 0, dark = top;
     if (on > 0.02) a = on * (s[0] + (s[2] - s[0]) * ease(s[1] - 0.4, s[1], H[i + 1] / 255)) * (0.8 + 0.3 * hair);
     const grow = Math.max(B[i] * b[0], B[i + 1] * b[1], B[i + 2] * b[2]) / 255;
-    if (grow > 0.02) { const v = Math.min(0.95, grow * (0.42 + 0.35 * grow) + Math.min(1, grow * 1.6) * hair * 0.62); if (v > a) { a = v; dark = low; } }
+    if (grow > 0.02) { const v = Math.min(0.88, grow * (0.3 + 0.32 * grow) + Math.min(1, grow * 1.6) * hair * 0.55); if (v > a) { a = v; dark = low; } }
     if (a > 0) { a = Math.min(1, a); for (let k = 0; k < 3; k++) d[i + k] += (dark[k] - d[i + k]) * a; }
   }
   g.putImageData(im, x, y);

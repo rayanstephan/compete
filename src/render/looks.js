@@ -27,14 +27,23 @@ export function shapeScalp(values, p) {
 
 // Hair on top. shape: which of the modelled hairs, or none. top, side: its thickness there, 1 as modelled. fade: how high the
 // sides are clipped, 0 not at all to 1 only the crown keeps its hair. fuzz: length of the clipped hair in mm, at the bottom and at the line.
+const FUR = { tufts: 0.7, fine: 2.4, puff: 0, at: [0.42, 0.76] }; // sweep: which way it is combed, for a place on the head: x across, u how near the crown, z forward
 export const STYLES = {
   bald: {}, buzz: { fuzz: [2, 4] },
-  crop: { curl: { layers: 8, top: 0.009, side: 0.0015, at: [0.52, 0.72] }, fade: 0.35, fuzz: [0.8, 4] }, fade: { curl: { layers: 11, top: 0.021, side: 0.002, at: [0.56, 0.76] }, fade: 0.45, fuzz: [0.6, 5] },
-  curls: { curl: { layers: 13, top: 0.034, side: 0.004, at: [0.52, 0.76] }, fade: 0.4, fuzz: [1, 6] }, afro: { curl: { layers: 15, top: 0.05, side: 0.042 } },
-  short: { shape: 'quiff', top: 0.75, side: 0.6, fade: 0.1, fuzz: [3, 7] }, quiff: { shape: 'quiff', top: 1.05, side: 0.65, fade: 0.2, fuzz: [1.5, 6] }, spiky: { shape: 'spiky', top: 0.95, side: 0.6, fade: 0.15, fuzz: [1.5, 6] },
-  wavy: { shape: 'wavy', top: 1, side: 0.75, locks: { locks: 300, len: [0.05, 0.02], comb: 1, wide: 0.003, flat: 0.3, bright: 1.7 } }, fringe: { shape: 'fringe', top: 0.8, side: 0.7, locks: { locks: 300, len: [0.05, 0.02], comb: 1, wide: 0.003, flat: 0.3, bright: 1.7 } }, slick: { shape: 'slick', top: 1, side: 0.9 }, tied: { shape: 'tied', top: 0.7, side: 0.55, locks: { locks: 6, len: [0.02, 0.02], comb: 3, wide: 0.01, bun: 1, bright: 1.7 } }, messy: { shape: 'spiky', top: 1.35, side: 0.6, fade: 0.2, fuzz: [1.5, 6], locks: { locks: 700, len: [0.062, 0.02], comb: 1, wide: 0.0034, flat: 0.6, bright: 1.5 } },
+  crop: { curl: { layers: 8, top: 0.01, side: 0.002, taper: 0.55, at: [0.52, 0.72] }, fade: 0.35, fuzz: [0.8, 4] }, fade: { curl: { layers: 9, top: 0.016, side: 0.0025, taper: 0.6, at: [0.56, 0.76], locks: 900, len: [0.022, 0], curl: 0.0036, turns: 1.6, wide: 0.0032, bright: 1.25 }, fade: 0.45, fuzz: [0.6, 5] },
+  curls: { curl: { layers: 9, top: 0.022, side: 0.0035, taper: 0.5, at: [0.52, 0.76], locks: 1300, len: [0.034, 0], curl: 0.0048, turns: 1.8, wide: 0.0038, bright: 1.25 }, fade: 0.4, fuzz: [1, 6] }, afro: { curl: { layers: 11, top: 0.036, side: 0.03, locks: 1900, len: [0.05, 0.042], curl: 0.005, turns: 2.4, wide: 0.0042, bright: 1.25 } },
+  short: { curl: { ...FUR, layers: 18, top: 0.026, side: 0.006, taper: 0.5, sweep: (x, u, z) => [0.3 + x * 0.5, -1.1 * (1 - u) - 0.1, 1.3 * u - 0.5 * (1 - u)] }, fuzz: [2, 6], fade: 0.2 },
+  quiff: { curl: { ...FUR, layers: 26, top: 0.044, side: 0.005, taper: 0.55, sweep: (x, u, z) => [0.6, 0.3 * u - 1.1 * (1 - u), u * (z > 0 ? 0.25 : 0.6) - 0.4 * (1 - u)] }, fuzz: [1, 5], fade: 0.35 },
+  spiky: { curl: { ...FUR, layers: 18, top: 0.027, side: 0.006, taper: 0.45, fine: 1.9, sweep: (x, u, z) => [0.35 + x * 0.6, -1.1 * (1 - u), (z > 0 ? 0.75 : 1) * u - 0.5 * (1 - u)] }, fuzz: [1.5, 6], fade: 0.25 },
+  wavy: { curl: { ...FUR, layers: 30, top: 0.042, side: 0.018, fine: 1.5, tufts: 0.85, sweep: (x, u, z, h) => [0.7 + x * 0.5 + 0.35 * Math.sin(h * 7 + z * 6), -1.6 * (1 - u) - 1.2 * u * max(0, z), 0.8 * u - 0.7 * (1 - u) + 0.3 * Math.sin(h * 6 + x * 7)] }, fuzz: [2, 7] },
+  fringe: { curl: { ...FUR, layers: 28, top: 0.031, side: 0.008, taper: 0.4, fine: 1.8, tufts: 0.8, sweep: (x, u, z) => [0.5 + x * 0.6, -1.2 * (1 - u) - 1.9 * u * max(0, z), 1.25 * u - 0.5 * (1 - u)] }, fuzz: [1.5, 6], fade: 0.2 },
+  swept: { curl: { ...FUR, layers: 24, top: 0.03, side: 0.006, taper: 0.5, fine: 2, sweep: (x, u, z) => [x * 0.5, 0.2 * u - 0.8 * (1 - u), -1.5 * u - 0.6 * (1 - u)] }, fuzz: [1.5, 6], fade: 0.35 },
+  slick: { shape: 'slick', top: 1, side: 0.9 }, tied: { shape: 'tied', top: 0.7, side: 0.55, locks: { locks: 0.01, len: [0.02, 0.02], comb: 3, wide: 0.01, bun: 1, bright: 1.7 } }, messy: { curl: { ...FUR, layers: 28, top: 0.041, side: 0.007, taper: 0.5, at: [0.52, 0.8], fine: 1.4, tufts: 0.9, sweep: (x, u, z) => [0.5 * Math.sin(z * 7 + 1) + x * 0.6, -1.1 * (1 - u) - 0.9 * u * max(0, z), (0.7 + 0.6 * Math.sin(x * 8)) * u - 0.5 * (1 - u)] }, fuzz: [1.5, 6], fade: 0.25 },
   ringlets: { curl: { layers: 6, top: 0.022, side: 0.004, at: [0.5, 0.75], locks: 1500, len: [0.07, 0.03], curl: 0.0085, turns: 1.9, wide: 0.0055 }, fade: 0.3, fuzz: [1.5, 7] },
-  bigcurls: { curl: { layers: 6, top: 0.03, side: 0.035, locks: 2600, len: [0.12, 0.2], curl: 0.01, turns: 3.2, wide: 0.007 } },
+  dreads: { curl: { layers: 5, top: 0.009, side: 0.005, ropes: 120, len: [0.13, 0.07], wide: 0.0046 } },
+  locs: { curl: { layers: 5, top: 0.009, side: 0.005, ropes: 120, back: 1, len: [0.17, 0.12], wide: 0.0044 } },
+  braids: { curl: { layers: 8, top: 0.0085, side: 0.007, rows: 1 } },
+  bigcurls: { curl: { layers: 9, top: 0.045, side: 0.06, locks: 1500, seg: 24, len: [0.13, 0.21], curl: 0.012, turns: 2.6, wide: 0.009, bright: 1.5 } },
 };
 
 const PICS = {}, wait = new Map();
@@ -45,7 +54,7 @@ function strands(name) { // the picture arrives a moment after the first player 
   }
   return PICS[name];
 }
-export const hairReady = () => Promise.all(wait.values());
+export const hairReady = (look) => { const k = look && (look.style === 'bun' ? 'tied' : STYLES[look.style]?.shape); if (k) strands(k); return Promise.all(wait.values()); }; // with a look: fetch the picture it needs
 
 function hairMaterial(name, color, fade) {
   const m = new T.MeshStandardMaterial({ color, map: strands(name), roughness: 0.52, side: T.DoubleSide, envMapIntensity: 0.45, alphaTest: 0.42, alphaToCoverage: true });
@@ -54,19 +63,20 @@ function hairMaterial(name, color, fade) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 high; varying vec3 vHigh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHigh = high;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHigh; uniform float fade;').replace('#include <map_fragment>', `
       vec2 hs = texture2D(map, vMapUv).rg; float cut = fade <= 0.0 ? 1.0 : smoothstep(fade - 0.14, fade + 0.04, vHigh.x + (hs.r - 0.5) * 0.16);
-      cut *= smoothstep(0.02, 0.4, vHigh.z + (hs.r - 0.5) * 0.5); // the hairline breaks up into single hairs
+      cut *= smoothstep(-0.05, 0.16, vHigh.z + (hs.r - 0.5) * 0.3); // the hairline breaks up into single hairs
       diffuseColor.a = hs.g * cut; diffuseColor.rgb = (diffuseColor.rgb * (0.25 + 1.5 * hs.r * hs.r) + vec3(0.03, 0.027, 0.024) * pow(hs.r, 4.0)) * mix(0.5, 1.0, vHigh.y);`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   };
   m.customProgramCacheKey = () => 'hair-shape'; return m;
 }
 
+const BROWN = new T.Color('#6a4a38'); // beards are a little lighter than the hair
 const shared = new Map();
 function shapedHair(S, scalp, color, size) {
   const H = HAIR.hairs[S.shape], n = H.points, P = new Float32Array(n * 3), N = new Float32Array(n * 3), top = S.top ?? 1, side = S.side ?? top;
   if (!shared.has(S.shape)) {
     const uv = new Float32Array(n * 2), hi = new Float32Array(n * 3); let far = 0; const len = Float32Array.from({ length: n }, (_, i) => hypot(H.off[i * 3], H.off[i * 3 + 1], H.off[i * 3 + 2]) / 60000); for (const l of len) far = max(far, l);
-    for (let i = 0; i < n; i++) { uv[i * 2] = H.uv[i * 2] / 65535; uv[i * 2 + 1] = H.uv[i * 2 + 1] / 65535; hi[i * 3] = H.high[i] / 255; hi[i * 3 + 1] = ss(0, min(0.02, far), len[i]); let g = 0; for (let j = 0; j < 3; j++) g += scalp.grow[H.on[i * 3 + j]] * (j < 2 ? H.share[i * 2 + j] / 255 : 1 - (H.share[i * 2] + H.share[i * 2 + 1]) / 255); hi[i * 3 + 2] = max(g, ss(0.006, 0.016, len[i])); }
+    for (let i = 0; i < n; i++) { uv[i * 2] = H.uv[i * 2] / 65535; uv[i * 2 + 1] = H.uv[i * 2 + 1] / 65535; hi[i * 3] = H.high[i] / 255; hi[i * 3 + 1] = ss(0, min(0.02, far), len[i]); let g = 0; for (let j = 0; j < 3; j++) g += scalp.grow[H.on[i * 3 + j]] * (j < 2 ? H.share[i * 2 + j] / 255 : 1 - (H.share[i * 2] + H.share[i * 2 + 1]) / 255); hi[i * 3 + 2] = max(g, ss(0.006, 0.016, len[i]), 1 - ss(0.6, 0.85, H.high[i] / 255)); }
     shared.set(S.shape, { uv: new T.BufferAttribute(uv, 2), high: new T.BufferAttribute(hi, 3), index: new T.BufferAttribute(H.index.slice(), 1) });
   }
   for (let i = 0; i < n; i++) {
@@ -80,6 +90,7 @@ function shapedHair(S, scalp, color, size) {
 // Everything that grows on one head. scalp: { pos, nor, grow, index } in the head's own space. face: the head's points at the near level, same space.
 export function makeLook(look, scalp, face, { near, seed }) {
   const S = { ...STYLES[look.style], ...look.cut }, out = [];
+  if (S.curl && look.cut) S.curl = { ...S.curl, top: S.curl.top * (look.cut.top ?? 1), side: S.curl.side * (look.cut.side ?? 1) }; // cut: his own version of the style
   if (S.shape) out.push(shapedHair(S, scalp, look.hair, 1));
   if (S.fuzz && near && !S.curl) out.push(makeHair({ layers: 5, side: S.fuzz[0] / 1000, top: S.fuzz[1] / 1000, dense: 1 }, scalp, look.hair, { seed, near }));
   if (S.curl) out.push(makeHair({ dense: 1, puff: 1, ...S.curl }, scalp, look.hair, { seed, near }));
@@ -90,14 +101,14 @@ export function makeLook(look, scalp, face, { near, seed }) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(I); out.push(new T.Mesh(g, new T.MeshStandardMaterial({ color: look.band, roughness: 0.95, side: T.DoubleSide })));
   }
   const b = look.beard, len = b?.[3] ?? 0;
-  if (near && face && len > 0) { // beards long enough to stand off the skin
+  if (near && face && len >= 3.5) { // beards long enough to stand off the skin
     const B = HAIR.beard, n = B.points, pos = new Float32Array(n * 3), grow = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const u = B.share[i * 2] / 255, v = B.share[i * 2 + 1] / 255, w = 1 - u - v, q = [B.on[i * 3] * 3, B.on[i * 3 + 1] * 3, B.on[i * 3 + 2] * 3];
       for (let j = 0; j < 3; j++) pos[i * 3 + j] = B.pos[i * 3 + j] / 18000 + face.moved[q[0] + j] * u + face.moved[q[1] + j] * v + face.moved[q[2] + j] * w - face.at[j];
       grow[i] = min(1, max(B.grow[i * 3] * b[0], B.grow[i * 3 + 1] * b[1], B.grow[i * 3 + 2] * b[2]) / 255 * 1.2);
     }
-    out.push(makeHair({ layers: 6, side: len / 1000, top: len / 1000, dense: 1, down: 1, fine: 1.5 }, { pos, nor: face.normals(pos, B.index), grow, index: B.index }, look.beardHair ?? look.hair, { seed, near }));
+    out.push(makeHair({ layers: 6, side: len / 1400, top: len / 1400, dense: 1, down: 1, fine: 1.6 }, { pos, nor: face.normals(pos, B.index), grow, index: B.index }, new T.Color(look.beardHair ?? look.hair).lerp(BROWN, 0.22), { seed, near }));
   }
   return out.filter(Boolean);
 }
