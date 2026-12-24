@@ -30,7 +30,7 @@ const $ = (id) => document.getElementById(id);
 const screens = { ...menus, ...pick, ...onlineScreens, camera: cameraScreen.camera, ...replayScreen, ...shootoutScreens };
 const COVERS = new Set(['setup', 'teams', 'lineup', 'shootout']); // these hide the 3D view, so it is not drawn behind them
 const SAVE = 'compete.match.v1';
-const DEFAULTS = { mode: 'real', difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid' };
+const DEFAULTS = { mode: 'real', difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid', voice: 'british' };
 
 class App {
   constructor() {
@@ -42,7 +42,7 @@ class App {
     const small = Math.min(screen.width, screen.height) < 500;
     this.quality = small ? 'low' : 'high'; this.maxRatio = Math.min(devicePixelRatio || 1, small ? 2 : 1.75); this.ratio = Math.min(this.maxRatio, 1.5);
     this.room = new Showroom(r); this.portraits = new Portraits(r, this.room); this.input = new Input($('touch')); this.input.onPause = () => this.pause();
-    this.hud = new Hud($('hud'), () => this.pause()); this.talk = new Commentary((c) => this.hud.caption(c), this.sound);
+    this.hud = new Hud($('hud'), () => this.pause()); this.talk = new Commentary((c) => this.hud.caption(c), this.sound, this.opts.voice);
     this.mode = 'menu'; this.acc = 0; this.slow = 0; this.frames = 0; this.time = 0;
     addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
     for (const t of ['pointerup', 'keydown', 'touchend']) addEventListener(t, () => { this.sound.unlock(); this.music.unlock(); }, { capture: true, passive: true });

@@ -3,30 +3,33 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 globalThis.window ??= {};
-const { Commentary } = await import('../src/audio/commentary.js');
+const { Commentary } = await import('../src/audio/commentary.js'), { Voice, VOICES } = await import('../src/audio/voice.js');
 const read = (f) => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url)));
-const lines = read('voice/lines.json'), leagues = readdirSync(new URL('../data/leagues', import.meta.url)).map((f) => read('leagues/' + f));
+const lines = read('voice/british/lines.json'), leagues = readdirSync(new URL('../data/leagues', import.meta.url)).map((f) => read('leagues/' + f));
 
 const squad = (id) => leagues.flatMap((l) => l.teams).find((t) => t.id === id).squad.slice(0, 5).map((p) => ({ ...p, team: id, id: `${id}-${p.n}` }));
 async function booth(star) {
   const said = [], c = new Commentary((x) => said.push(x.text), {}), line = [squad('al-nassr'), squad('real-madrid')]; if (star) line[0][4] = star;
-  c.voice = { lines, teams: { 'al-nassr': read('voice/teams/al-nassr.json'), 'real-madrid': read('voice/teams/real-madrid.json') }, load: async () => {}, stop() {}, play: (k) => k.reduce((a, x) => a + x.d, 0) };
+  c.voice = { lines, teams: { 'al-nassr': read('voice/british/teams/al-nassr.json'), 'real-madrid': read('voice/british/teams/real-madrid.json') }, load: async () => {}, stop() {}, play: (k) => k.reduce((a, x) => a + x.d, 0) };
   await c.start([{ id: 'al-nassr' }, { id: 'real-madrid' }], line);
   const m = { score: [0, 0], phase: 'play', period: 1, time: 10, half: 120, ball: { x: 0 }, pitch: { length: 40 }, ends: 1, players: line.flat().map((_, i) => ({ team: (i / 5) | 0 })) }, info = (i) => (i >= 0 ? line[(i / 5) | 0][i % 5] : null);
   return { said, c, m, line, send: (...ev) => c.onEvents(ev, info, 0.016, m), wait: (s) => { for (let t = 0; t < s; t += 0.1) c.onEvents([], info, 0.1, m); } };
 }
 const PETER = { id: 'star', star: true, name: 'Peter', n: 7 };
 
-const MAIN = ['al-nassr', 'real-madrid', 'barcelona', 'manchester-city', 'arsenal', 'manchester-united', 'paris-saint-germain', 'liverpool', 'inter-miami'];
-const recorded = (id) => existsSync(new URL(`../data/voice/teams/${id}.json`, import.meta.url));
-test('the main clubs have a recording, and a recorded club has every player', () => {
-  for (const id of MAIN) assert.ok(recorded(id), `${id}: run tools/voice/record.py ${id}`);
-  for (const l of leagues) for (const t of l.teams) {
-    if (!recorded(t.id)) continue;
-    assert.ok(existsSync(new URL(`../data/voice/teams/${t.id}.mp3`, import.meta.url)), `${t.id}: run tools/voice/record.py ${t.id}`);
-    const v = read(`voice/teams/${t.id}.json`);
-    for (const p of t.squad) assert.equal(v.names[`${p.n}-${p.name}`]?.length, 4, `${t.id}: ${p.name}, run tools/voice/record.py ${t.id}`);
+test('every club and player has a recording in each voice', () => {
+  for (const who of Object.keys(VOICES)) for (const l of leagues) for (const t of l.teams) {
+    const how = `${t.id}, ${VOICES[who]}: see tools/voice/README.md`;
+    assert.ok(existsSync(new URL(`../data/voice/${who}/teams/${t.id}.mp3`, import.meta.url)), how);
+    const v = read(`voice/${who}/teams/${t.id}.json`); for (const k of ['name', 'lead', 'level', 'win']) assert.ok(v.team[k], how);
+    for (const p of t.squad) assert.equal(v.names[`${p.n}-${p.name}`]?.length, 4, `${p.name}, ${how}`);
   }
+});
+test('each voice has the same kinds of line', () => {
+  const [a, b] = Object.keys(VOICES).map((w) => Object.keys(read(`voice/${w}/lines.json`)).sort()); assert.deepEqual(a, b);
+});
+test('a voice nobody knows, such as an old saved one, becomes the default', async () => {
+  const v = new Voice({}, 'nobody'); assert.equal(v.who, 'british'); v.use('northern'); assert.equal(v.who, 'northern');
 });
 test('clubs without a recording are called without names', async () => {
   const b = await booth(PETER); b.c.voice.teams = {}; b.said.length = 0; await b.c.start([{ id: 'al-nassr' }, { id: 'real-madrid' }], b.line);

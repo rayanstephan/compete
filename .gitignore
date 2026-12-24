@@ -4,3 +4,4 @@ tools/voice/model/
 tools/voice/cache/
 __pycache__/
 .wrangler/
+tools/voice/northern/cache/
