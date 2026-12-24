@@ -15,7 +15,7 @@ const team = await loadTeam('la-liga', 'barcelona'), kit = team.kits.home, p = t
 rows.forEach((v, j) => { v = +v; const list = act ? act.split(',') : [null], one = act ? list[j] : null, dur = +(q.get('dur') ?? 0.6), hit = +(q.get('hit') ?? 0.13);
   for (let i = 0; i < n; i++) { const m = makePlayerMesh(p, kit, { detail: 512 }), a = new Animator(m, 0), sp = { speed: v, forward: v * Math.cos(dir), side: v * Math.sin(dir), lean: +(q.get('lean') ?? 0) }; for (let f = 0; f < 90; f++) a.update(1 / 60, sp);
     if (act) { const o = { type: one ?? act, t: 0, hit, dur, power: 0.8, high: 0.5, side: 1, kind: q.get('kind') ?? 'stepover', fall: 1 }, steps = Math.round((i / (n - 1)) * dur * 60); for (let f = 0; f <= steps; f++) { o.t = f / 60; a.update(1 / 60, { ...sp, act: o, diveSide: 1 }); } }
-    else { a.g.phase = i / n; a.update(0, sp); a.update(0.0001, sp); }
+    else { for (let k = 0; k < (i ? 5 : 90); k++) a.update(1 / 60, sp); }
     m.group.position.set((i - (n - 1) / 2) * 1.55, 0, -j * 0.01); m.group.position.y = -j * 2.3; m.group.rotation.y = +(q.get('turn') ?? 1.57); s.add(m.group); }
   const f = new T.Mesh(new T.BoxGeometry(14, 0.02, 1.4), new T.MeshStandardMaterial({ color: '#4c7f3a' })); f.position.y = -j * 2.3 - 0.01; s.add(f); });
 const h = rows.length * 2.3, cam = new T.PerspectiveCamera(12, innerWidth / innerHeight, 1, 200), d = Math.max(h, 13 / cam.aspect) / 2 / Math.tan(0.105); cam.position.set(0, 1.15 - (rows.length - 1) * 1.15 + d * 0.04, d); cam.lookAt(0, 1.0 - (rows.length - 1) * 1.15, 0); r.render(s, cam); document.title = 'ready';

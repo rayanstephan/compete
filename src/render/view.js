@@ -95,6 +95,10 @@ export class MatchView {
       const far = jump || Math.hypot(p.x - q.x, p.z - q.z) > 1.5, x = far ? p.x : lerp(q.x, p.x, a), z = far ? p.z : lerp(q.z, p.z, a);
       let face = far ? p.face : q.face + wrap(p.face - q.face) * a;
       if (p.act?.type === 'celebrate') face -= wrap(face) * clamp((p.act.t - 1.8) / 0.35, 0, 1); // turn to the camera to celebrate
+      // The match may turn a player on the spot in one step, into a tackle or a header: show the turn, quick but whole.
+      const was = v.face ?? face, step = wrap(face - was) - (v.spin ?? 0) * dt, top = 13 * dt;
+      v.off = far || v.face == null ? 0 : (v.off ?? 0) - (Math.abs(step) > top ? step - Math.sign(step) * top : 0); v.spin = dt > 0 && Math.abs(wrap(face - was)) < top ? wrap(face - was) / dt : 0; v.face = face;
+      v.off = wrap(v.off) * Math.exp(-dt * 12); face += v.off;
       g.position.set(x, 0, z); g.rotation.y = face;
       const sn = Math.sin(face), cs = Math.cos(face), fwd = p.vx * sn + p.vz * cs, side = p.vx * cs - p.vz * sn;
       const holding = b.held && b.owner === i;
