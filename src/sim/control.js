@@ -1,7 +1,8 @@
-import { ARCADE, DT, HELP } from './constants.js';
+import { ARCADE, DT, HELP, SETKICK } from './constants.js';
 import { clamp, dist, hyp } from './util.js';
 import { dirOf, pickReceiver } from './kicks.js';
 import { orderKick, startTackle } from './actions.js';
+import { aimed } from './rules.js';
 
 // What one person's device sends each tick. Directions are pitch directions: +x is screen right,
 // +z is towards the camera. This small object is also all that online play needs to send.
@@ -51,12 +52,12 @@ export function readController(m, c, inp) {
   c.prev = { ...inp }; c.tapT += DT;
   if (c.buffer && (c.buffer.life -= DT) <= 0) c.buffer = null;
   if (!p || (m.phase !== 'play' && m.phase !== 'set')) { c.charge = -1; return; }
+  if (m.phase === 'set' && m.restart.taker === p.i && aimed(m.restart)) return lineUp(m, c, p, inp, down);
   const has = b.owner === p.i;
   const attacking = has || (b.owner < 0 && b.lastTeam === c.team) || (b.owner >= 0 && m.players[b.owner].team === c.team);
   const L = hyp(inp.x, inp.z), aim = L > 0.25 ? { x: inp.x / L, z: inp.z / L } : null;
   const face = { x: Math.sin(p.face), z: Math.cos(p.face) };
   const send = (o) => { if (has) orderKick(m, p, o); else c.buffer = { ...o, life: 0.9 }; };
-  const penalty = m.phase === 'set' && m.restart.type === 'penalty';
 
   if (attacking) {
     if (c.charge >= 0) {
@@ -64,7 +65,7 @@ export function readController(m, c, inp) {
       if (down('pass') && has && m.phase === 'play') { c.charge = -1; orderKick(m, p, { type: 'skill', kind: 'fake', x: inp.x, z: inp.z }); return; }
       if (down('through')) c.style = 'chip';
       if (down('skill')) c.style = 'curl';
-    } else if (!penalty) {
+    } else {
       for (const k of ['pass', 'through']) {
         if (!down(k)) continue;
         const q = pickReceiver(m, p, aim ?? (has ? face : null), k === 'through');
@@ -96,4 +97,28 @@ export function readController(m, c, inp) {
     } else if (down('shoot')) startTackle(m, p, m.arcade && inp.sprint);
     else if (down('through') || down('skill')) startTackle(m, p, true);
   }
+}
+
+// A free kick at goal or a penalty, seen from behind the ball: right on the stick is right along the goal,
+// up is higher. Holding Shoot sets the power, and the stick then sets the curl.
+function lineUp(m, c, p, inp, down) {
+  const r = m.restart, a = r.aim, d = dirOf(m, p.team);
+  if (r.go || r.ran) { c.charge = -1; return; }
+  if (c.charge < 0) {
+    a.side = clamp(a.side + inp.x * d * SETKICK.aim * DT, -1, 1);
+    a.up = clamp(a.up - inp.z * SETKICK.aim * DT, 0, 1);
+    a.bend = 0;
+    if (down('shoot')) c.charge = 0;
+    else if ((down('pass') || down('through')) && r.type !== 'penalty') {
+      const q = pickReceiver(m, p, null, false);
+      if (q) orderKick(m, p, { type: 'pass', to: q.i, err: 0.7 });
+    }
+    return;
+  }
+  const full = chargeTime(m);
+  c.charge += DT;
+  a.bend += (inp.x * d - a.bend) * 0.14;
+  if (inp.shoot && c.charge <= full * 1.3) return;
+  orderKick(m, p, { type: 'shot', power: clamp(c.charge / full, 0.12, 1), aim: { ...a } });
+  c.charge = -1;
 }

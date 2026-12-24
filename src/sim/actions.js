@@ -1,9 +1,9 @@
 import { ARCADE, DT, HELP, REF } from './constants.js';
 import { clamp, dist, hyp, rnd, segDist, wrap } from './util.js';
-import { solveKick } from './ball.js';
+import { flyBall, solveKick } from './ball.js';
 import { dirOf, doClear, doPass, doShot, release } from './kicks.js';
 import { levelOf } from './ai.js';
-import { callOffside, foul, isOffside } from './rules.js';
+import { aimed, callOffside, foul, isOffside } from './rules.js';
 
 const NO_SPIN = { sx: 0, sy: 0, sz: 0 };
 
@@ -13,6 +13,7 @@ const NO_SPIN = { sx: 0, sy: 0, sz: 0 };
 export function orderKick(m, p, o) {
   if (o.type === 'skill') return startSkill(m, p, o);
   if (p.act && p.act.type !== 'skill') return;
+  if (m.phase === 'set' && aimed(m.restart) && !m.restart.ran) { m.restart.go ??= o; return; } // run up first
   const hands = m.ball.held;
   const hit = o.first ? 0.04 : { shot: 0.13, pass: 0.07, clear: 0.12 }[o.type];
   p.act = { type: hands ? 'throw' : o.type, t: 0, dur: hit + (o.type === 'shot' ? 0.42 : 0.26), hit: hands ? 0.18 : hit, order: o, power: o.power ?? 0.4, late: 0 };
@@ -116,7 +117,8 @@ function kick(m, p, o) {
   if (setPiece === 'throw' || setPiece === 'kickin') m.ball.z = Math.sign(m.ball.z) * Math.min(Math.abs(m.ball.z), m.pitch.width / 2 - 0.05); // in play as soon as it is taken
   m.freeKick = ['throw', 'corner', 'goalkick', 'kickin'].includes(setPiece); // no offside from these
   if (r) { m.once = p.i; m.indirect = setPiece === 'throw' || setPiece === 'kickin' || (setPiece === 'freekick' && !r.direct); }
-  m.restartWall = r?.shot ? r.wall : 0;
+  m.restartWall = r?.shot ? r.wall : 0; m.wallMen = r?.shot ? r.men : null;
+  if (o.type === 'shot' && m.wallMen) for (const i of m.wallMen) m.players[i].stun = 0.5; // the wall holds until the ball is past
   if (o.type === 'shot') doShot(m, p, { ...o, setPiece });
   else if (o.type === 'clear') doClear(m, p);
   else doPass(m, p, { ...o, setPiece });
@@ -124,9 +126,13 @@ function kick(m, p, o) {
   if (setPiece === 'penalty' && o.type === 'shot') {
     // The keeper has to guess.
     const k = m.players.find((q) => q.gk && q.team !== p.team), lv = levelOf(m, k.team), way = Math.sign(m.ball.vz) || 1;
-    const right = rnd(m) < 0.42 + lv.lead * 0.16, dir = right ? way : -way;
-    k.act = { type: 'dive', t: 0, dur: 0.95, lock: true, dir, high: rnd(m) * 0.8, speed: 4.4 * lv.reach, reach: 2 };
-    k.vx = 0; k.vz = dir * 4.4 * lv.reach;
+    const right = rnd(m) < 0.36 + lv.lead * 0.14, dir = right ? way : -way;
+    // Going the right way is only half of it: the hands still have to get to the ball.
+    const g = { ...m.ball }, most = 4.4 * lv.reach; let T = 0;
+    while (T < 1.5 && Math.abs(g.x) < m.pitch.length / 2) { flyBall(g, DT); T += DT; }
+    const speed = right ? clamp((Math.abs(g.z - k.z) - 0.85) / T, 0.5, most) : most, high = right ? clamp(g.y / m.pitch.goalH + (rnd(m) - 0.5) * 0.9, 0, 0.85) : rnd(m) * 0.8;
+    k.act = { type: 'dive', t: 0, dur: 0.95, lock: true, dir, high, speed, reach: 2 };
+    k.vx = 0; k.vz = dir * speed;
   }
 }
 
@@ -149,7 +155,8 @@ function contest(m, p, a) {
     if (c.act?.type === 'overhead') chance = 0;
     if (rnd(m) > clamp(chance, 0.05, 0.95)) {
       p.tackleCd = 1.1;
-      const risk = m.arcade ? 0 : (slide ? REF.slide : REF.stand) * (behind ? REF.behind : 1) * (human ? 0.85 : 1);
+      const P = m.pitch, box = p.x * dirOf(m, p.team) < P.boxDepth - P.length / 2 && Math.abs(p.z) < P.boxHalf;
+      const risk = m.arcade ? 0 : (slide ? REF.slide : REF.stand) * (box ? REF.box : 1) * (m.format > 7 ? REF.eleven : 1) * (behind ? REF.behind : 1) * (human ? 0.85 : 1);
       if (rnd(m) < risk) foul(m, p, c, { slide, behind });
       return;
     }
