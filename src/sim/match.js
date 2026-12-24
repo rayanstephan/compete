@@ -12,7 +12,7 @@ import { meetBall, orderKick, runAction, startTackle, takeBall } from './actions
 import { aimed, clearKeeper, keepLegal, legalSpot, makeSubs, penaltySpot, placeFreeKick, sendOff, stopPlay } from './rules.js';
 import { attach } from './state.js';
 import { practiceOut } from './practice.js';
-import { autoSwitch, newController, readController } from './control.js';
+import { autoSwitch, holding, newController, readController } from './control.js';
 
 /**
  * @param {object} o
@@ -406,7 +406,7 @@ export function step(m, inputs = []) {
       else p.vx = p.vz = 0;
       if (inp && !aimed(r) && hyp(inp.x, inp.z) > 0.3) turnTo(p, Math.atan2(inp.x, inp.z), 6);
     } else if (wait) movePlayer(p, 0, 0, false);
-    else if (p.act?.lock) { /* committed to a tackle, dive or fall */ }
+    else if (p.act?.lock || p.feeder) { /* committed to a tackle, dive or fall. Practice moves whoever sets the ball up */ }
     else if (m.phase === 'goal') {
       const hero = m.scorers[m.scorers.length - 1], s = m.players[hero.by];
       if (p === s && !hero.own) { const d = dirOf(m, p.team); p.tx = d * (P.length / 2 - 4); p.tz = (Math.sign(p.z) || 1) * (P.width / 2 - 3); const v = m.phaseT < 2 ? steer(p) : { x: 0, z: 0 }; movePlayer(p, v.x, v.z, true, 0.85); }
@@ -480,7 +480,7 @@ export function step(m, inputs = []) {
     if (m.phase === 'play') {
       if (b.shot) { b.shot.t += DT; m.lastShot = { by: b.shot.by, team: b.shot.team, tick: m.tick, over: b.over, dist: b.shot.dist }; if (b.shot.t > 3) b.shot = null; }
       const stopped = m.players.some((p) => p.gk && !(p.act?.lock && p.act.type !== 'dive') && tryStop(m, p, prev));
-      if (!stopped) meetBall(m, prev, (p) => { const c = m.controllers[(m.steered[p.i] ?? 0) - 1]; return c?.buffer ?? null; });
+      if (!stopped) meetBall(m, prev, (p) => { const c = m.controllers[(m.steered[p.i] ?? 0) - 1]; return c?.buffer ?? holding(m, c); });
     }
   }
   if (m.once >= 0 && b.last !== m.once) { m.once = -1; m.predT = 0; }

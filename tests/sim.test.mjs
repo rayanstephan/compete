@@ -37,7 +37,7 @@ test('the player taking a kick-off is steered by the human, and a pass starts pl
   assert.equal(m.phase, 'play');
 });
 test('an arcade goal knocks over defenders near it, nobody else, and all are up again for the kick-off', () => {
-  const m = game({ format: 4 }); let n = 0, seen = 0;
+  const m = game({ format: 4, half: 120 }); let n = 0, seen = 0;
   while (seen < 3 && n++ < 60 * 400 && m.phase !== 'full') {
     step(m); const e = m.events.find((q) => q.type === 'goal'); if (!e) continue; seen++;
     const X = Math.sign(m.ball.x) * m.pitch.length / 2;
