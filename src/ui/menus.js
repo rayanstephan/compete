@@ -5,6 +5,7 @@ import { badge } from './badge.js';
 import { commons, face, photoList, photoTeams } from './faces.js';
 import { loadIndex, loadLeague, SKINS } from '../data/teams.js';
 import { DEFAULT_STAR } from '../data/peter.js';
+import { VOICES } from '../audio/voice.js';
 import { requestSub, subsLeft } from '../sim/index.js';
 
 export const back = (app, to) => h('button.back', { onclick: () => app.go(to), 'aria-label': 'Back' }, '‹');
@@ -28,7 +29,7 @@ export function home(app, el) {
     h('button.mid', { onclick: () => app.startPractice() }, 'Practice'),
     app.canPlayOnline() && h('button.mid', { onclick: () => app.go('online') }, 'Play with friends'),
     h('button.mid', { onclick: () => app.go('star') }, 'My player'),
-    h('div.row', h('button.small', { onclick: () => app.go('help') }, 'Controls'), h('button.small', { onclick: () => app.toggleSound() }, app.sound.on ? 'Sound on' : 'Sound off'), musicButton(app), h('button.small', { onclick: () => app.go('credits') }, 'Credits'))), h('button.sharegame', { onclick: (e) => share(e.currentTarget), 'aria-label': 'Share the game with friends' }, shareIcon(), h('span', 'Share')));
+    h('div.row', h('button.small', { onclick: () => app.go('help') }, 'Controls'), h('button.small', { onclick: () => app.go('settings') }, 'Settings'), h('button.small', { onclick: () => app.toggleSound() }, app.sound.on ? 'Sound on' : 'Sound off'), musicButton(app), h('button.small', { onclick: () => app.go('credits') }, 'Credits'))), h('button.sharegame', { onclick: (e) => share(e.currentTarget), 'aria-label': 'Share the game with friends' }, shareIcon(), h('span', 'Share')));
 }
 
 export function star(app, el) {
@@ -66,13 +67,19 @@ export function help(app, el, to = 'home') {
     h('p.note', 'Practice is just you and a ball: New ball brings one to your feet, a pass goes where you point, and the boards send it back. Along the top you can have a teammate set you up for headers, bicycle kicks and volleys, or take free kicks and penalties. Press Shoot or Pass just before the ball arrives to hit it first time. Escape pauses. In the pause menu, Replay shows the last half minute again, and Free camera lets you fly round the frozen match. A game controller works too.')), ));
 }
 
+export function settings(app, el, to = 'home') {
+  wipe(el, h('div.panel.slim', h('header', back(app, to), h('h2', 'Settings')),
+    seg('Commentator', Object.entries(VOICES), app.talk.voice.who, (v) => { app.set({ voice: v }); app.talk.use(v); }), h('p.note', 'Pick one to hear him.'),
+    h('button.big', { onclick: () => app.go(to) }, 'Done')));
+}
+
 export function credits(app, el) {
   const a = (href, t) => h('a', { href, target: '_blank', rel: 'noopener' }, t);
   wipe(el, h('div.panel.wide', h('header', back(app, 'home'), h('h2', 'Credits')), h('div.scroll.prose',
     h('p', 'ComPete is a free family game. It is not connected to any club, league or player. Club names and logos belong to their clubs and are here only to show who is playing. Faces in the match are made up, and player ratings are our own. Logo pictures: ', a('logos/SOURCES.md', 'where each one came from'), '.'),
     h('p', 'Squads, heights and most kit colours come from Wikipedia contributors, shared under ', a('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'), '. We reformatted them and measured colours from kit drawings. The data files are shared under the same licence.'),
     h('p', '3D drawing uses ', a('https://threejs.org', 'three.js'), ' (MIT licence). Lettering is ', a('https://github.com/lettersoup/Sofia-Sans', 'Sofia Sans'), ' (SIL Open Font Licence). Player bodies and skin start from ', a('https://static.makehumancommunity.org/', 'MakeHuman'), ' (CC0), then get our own faces, hair, kits and movement. The evening sky is a photograph from ', a('https://polyhaven.com/a/qwantani_moonrise_puresky', 'Poly Haven'), ' (CC0). The menu music, “Seven Up Front”, was written for ComPete.'),
-    h('p', 'The commentator is an AI voice, ', a('https://github.com/QwenLM/Qwen3-TTS', 'Qwen3-TTS'), ' (Apache 2.0), not a copy of a real person. Stadium sounds are recordings from Freesound, shortened and mixed: by Quistard and Pablo-F (', a('https://creativecommons.org/licenses/by/3.0/', 'CC BY 3.0'), '), paulw2k, Dan_AudioFile and Zabuhailo (', a('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), '), and D.jones, Sandermotions, musita182 and bittermelonheart (CC0). The post uses "Oculus Audio Pack 01" by Oculus VR, LLC (CC BY 4.0). ', a('data/sounds/CREDITS.md', 'Full list'), '.'),
+    h('p', 'The commentators are AI voices, ', a('https://github.com/hexgrad/kokoro', 'Kokoro'), ' and ', a('https://github.com/QwenLM/Qwen3-TTS', 'Qwen3-TTS'), ' (Apache 2.0), not copies of real people. Stadium sounds are recordings from Freesound, shortened and mixed: by Quistard and Pablo-F (', a('https://creativecommons.org/licenses/by/3.0/', 'CC BY 3.0'), '), paulw2k, Dan_AudioFile and Zabuhailo (', a('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), '), and D.jones, Sandermotions, musita182 and bittermelonheart (CC0). The post uses "Oculus Audio Pack 01" by Oculus VR, LLC (CC BY 4.0). ', a('data/sounds/CREDITS.md', 'Full list'), '.'),
     h('p', 'Players move from recordings of real people. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.'),
     h('p', 'Your player and settings are saved only on this device. The game collects nothing. When you play with friends, the game sends your player’s look and your moves through our server to the others in the room. Nothing is kept once the room closes.'),
     h('p', 'Peter’s photo is a family photo and may not be reused. The other player photos come from Wikimedia Commons, each under the licence shown. We cut out the background and cropped them, and the CC BY-SA ones stay under the same licence. The players and photographers have no part in this game.'), photoCredits(a))));
@@ -89,7 +96,7 @@ function photoCredits(a) {
 
 export function pause(app, el) {
   const live = app.game?.online;
-  wipe(el, h('div.panel.slim', h('h2', app.game?.online ? 'Match menu' : 'Paused'), h('button.big', { onclick: () => app.resume() }, 'Carry on'), live && app.friends?.room && h('button.mid', { onclick: (e) => share(e.currentTarget, app.friends.room.code) }, 'Invite a friend'), !live && app.view?.tape?.length > 1 && h('button.mid', { onclick: () => app.go('replay') }, 'Replay'), !live && h('button.mid', { onclick: () => app.go('camera') }, 'Free camera'), app.canSub && h('button.mid', { onclick: () => app.go('subs') }, 'Substitutions'), h('button.mid', { onclick: () => app.go('help', 'pause') }, 'Controls'), h('button.mid', { onclick: () => { app.toggleSound(); app.go('pause'); } }, app.sound.on ? 'Sound on' : 'Sound off'), h('button.mid', { onclick: () => app.quit() }, live ? 'Leave the room' : app.match?.practice ? 'Leave practice' : 'Leave match'), live && h('p.note', 'The match keeps going while this is open.')));
+  wipe(el, h('div.panel.slim', h('h2', app.game?.online ? 'Match menu' : 'Paused'), h('button.big', { onclick: () => app.resume() }, 'Carry on'), live && app.friends?.room && h('button.mid', { onclick: (e) => share(e.currentTarget, app.friends.room.code) }, 'Invite a friend'), !live && app.view?.tape?.length > 1 && h('button.mid', { onclick: () => app.go('replay') }, 'Replay'), !live && h('button.mid', { onclick: () => app.go('camera') }, 'Free camera'), app.canSub && h('button.mid', { onclick: () => app.go('subs') }, 'Substitutions'), h('button.mid', { onclick: () => app.go('help', 'pause') }, 'Controls'), h('button.mid', { onclick: () => app.go('settings', 'pause') }, 'Settings'), h('button.mid', { onclick: () => { app.toggleSound(); app.go('pause'); } }, app.sound.on ? 'Sound on' : 'Sound off'), h('button.mid', { onclick: () => app.quit() }, live ? 'Leave the room' : app.match?.practice ? 'Leave practice' : 'Leave match'), live && h('p.note', 'The match keeps going while this is open.')));
 }
 
 export function subs(app, el) {

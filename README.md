@@ -16,7 +16,7 @@ GitHub Pages serves the `main` branch as it is.
 |---|---|---|
 | `src/sim/` | Rules, physics, computer players | Plain data and functions. Never touches the page, sound or graphics. Import only from `sim/index.js` |
 | `src/render/` | Stadium, bodies, animation, camera | Reads the match, never changes it |
-| `src/audio/` | Match sounds and commentary | Reacts to `match.events`. Recordings are in `data/sounds` and `data/voice` |
+| `src/audio/` | Match sounds and commentary | Reacts to `match.events`. Recordings are in `data/sounds` and `data/voice` (a folder for each commentator) |
 | `src/ui/`, `src/input/` | Screens, scoreboard, controls | Input produces one small object per step: `{ x, z, sprint, pass, through, shoot, skill }` |
 | `src/net/`, `server/` | Playing with friends | Only names from a list, never typed text |
 | `data/` | Leagues, teams, players, kits, looks, ratings | One line per player, easy to swap |

@@ -1,5 +1,5 @@
 // The commentator. Turns match events into recorded speech and a caption with the same words.
-// The recordings are in data/voice: one file with every line, and one file per club with its players' names.
+// The recordings are in data/voice, in a folder for each voice: one file with every line, and one file per club with its players' names.
 // A call is a list of parts played one after another, such as a goal shout, the scorer's name and a line about the finish.
 // A club without a recording gets the same match, only without its names.
 // To change what is said or how a name sounds, see tools/voice/README.md.
@@ -12,9 +12,14 @@ const isPeter = (p) => !!p?.star && p.name.trim().toLowerCase() === 'peter'; // 
 const scoreline = (s) => `score_${Math.max(...s)}_${Math.min(...s)}`;
 
 export class Commentary {
-  constructor(show, sound) { this.show = show; this.voice = new Voice(sound); this.bags = {}; this.reset(); }
+  constructor(show, sound, who) { this.show = show; this.voice = new Voice(sound, who); this.bags = {}; this.reset(); }
   reset() { this.wait = 0; this.busy = 0; this.level = 0; this.idle = 0; this.after = null; this.goals = []; this.lastName = -1; this.saidLate = false; this.phase = null; }
 
+  // Changes the commentator, also in the middle of a match, and lets him say something.
+  async use(who) {
+    this.stop(); this.voice.use(who); const v = this.voice, { files } = v; this.bags = {}; await v.load(this.run ? this.teams.map((t) => t.id) : []);
+    if (files === v.files && v.lines) v.play(['goal', 'goal_after'].map((k) => this.line(k)), 1);
+  }
   // --- a match begins and ends
   async start(teams, lineups) {
     this.reset(); this.voice.stop(); this.teams = teams; const run = (this.run = {});
