@@ -111,6 +111,17 @@ function ballOut(m) {
   stopPlay(m, r);
 }
 
+// Arcade: the explosion in the goal sends the defenders near it tumbling away from it.
+function knockBack(m, side, team) {
+  const X = side * m.pitch.length / 2;
+  for (const p of m.players) {
+    const dx = p.x - X, g = hyp(dx, p.z); if (p.team !== team || p.off || g > ARCADE.blast) continue;
+    const a = Math.atan2(-side * Math.max(1, Math.abs(dx)), p.z), push = ARCADE.blastPush * (1 - 0.55 * g / ARCADE.blast);
+    p.act = { type: 'flung', t: 0, dur: ARCADE.floor + 0.35, lock: true, a, spin: rnd(m) < 0.5 ? 1 : -1 };
+    p.vx = Math.sin(a) * push; p.vz = Math.cos(a) * push; p.face = Math.atan2(-p.vx, -p.vz);
+  }
+}
+
 function goal(m, side) {
   const team = dirOf(m, 0) === side ? 0 : 1, b = m.ball, ls = m.lastShot;
   let by = b.last, own = false;
@@ -127,7 +138,7 @@ function goal(m, side) {
     p.act = p.i === by && !own && !(p.act?.type === 'overhead') ? { type: 'celebrate', t: 0, dur: 4.4, lock: false } : p.act?.type === 'overhead' ? p.act : null;
   });
   m.events.push({ type: 'goal', team, p: by, own, assist, score: [...m.score], over: !own && !!ls?.over, dist: own ? 0 : ls?.dist ?? 0, streak: 0 });
-  if (m.arcade) feedFire(m, team, by);
+  if (m.arcade) { knockBack(m, side, other(team)); feedFire(m, team, by); }
 }
 
 // Arcade: three goals in a row and the ball burns, until the other side scores or it has burned long enough.

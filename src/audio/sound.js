@@ -1,6 +1,6 @@
 // Match sounds: crowd, kicks, whistle, net and post. The recordings are in data/sounds; swap a file there to change a sound.
 const AC = window.AudioContext || window.webkitAudioContext;
-const FILES = ['crowd', 'goal-1', 'goal-2', 'goal-3', 'ooh-1', 'ooh-2', 'applause', 'cheer', 'chant', 'kicks', 'net', 'post', 'whistle-1', 'whistle-2', 'whistle-3'];
+const FILES = ['crowd', 'goal-1', 'goal-2', 'goal-3', 'boom', 'eruption', 'ooh-1', 'ooh-2', 'applause', 'cheer', 'chant', 'kicks', 'net', 'post', 'whistle-1', 'whistle-2', 'whistle-3'];
 const LOOP = [0.5, 24.5], KICKS = 5, KICK = 0.25; // seconds: the part of crowd.mp3 that repeats, and the length of each kick in kicks.mp3
 const VERSIONS = { goal: 3, ooh: 2 }; // takes of the same moment, so that it does not sound the same every time
 const between = (a, b) => a + Math.random() * (b - a);
@@ -16,9 +16,12 @@ export class Sound {
   setOn(v) { this.on = v; try { localStorage.setItem('compete.sound', v ? 'on' : 'off'); } catch { /* ignore */ } if (this.out) this.out.gain.setTargetAtTime(v ? 0.9 : 0, this.c.currentTime, 0.05); }
   build() {
     const c = (this.c = new AC()), gain = (v, to) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
-    const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 14; lim.knee.value = 6; lim.attack.value = 0.002; lim.release.value = 0.15; lim.connect((this.master = gain(0.8, c.destination))); // keeps a goal roar from crackling
-    this.out = gain(this.on ? 0.9 : 0, lim); this.pitch = gain(1, this.out); this.voice = gain(1.15, this.out);
-    this.stand = gain(1, this.out); this.murmur = gain(0, this.stand); // everything from the crowd goes through the stand, which drops while the commentator speaks
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 14; lim.knee.value = 6; lim.attack.value = 0.002; lim.release.value = 0.15; lim.connect((this.master = gain(0.8, c.destination))); // keeps everything together from crackling
+    this.out = gain(this.on ? 0.9 : 0, lim); 
+    const bed = c.createDynamicsCompressor(); bed.threshold.value = -10; bed.ratio.value = 10; bed.knee.value = 6; bed.attack.value = 0.003; bed.release.value = 0.25; bed.connect(gain(0.8, this.out)); // a goal's boom and roar press on each other here, never on the commentator
+    this.pitch = gain(1, bed); this.voice = gain(1.15, this.out);
+    const space = (this.space = c.createBiquadFilter()); space.type = 'peaking'; space.frequency.value = 1700; space.Q.value = 0.5; space.gain.value = 0; space.connect(bed); // makes room for speech in the roar
+    this.stand = gain(1, space); this.murmur = gain(0, this.stand); // everything from the crowd goes through the stand, which drops while the commentator speaks
     this.nextChant = between(20, 40); this.load();
   }
   async load() {
@@ -44,13 +47,21 @@ export class Sound {
     this.hush(0.25); const n = VERSIONS[file]; if (n) { const i = (this.turn = (this.turn ?? (Math.random() * 6) | 0) + 1) % n; file += '-' + (i + 1); }
     const p = this.play(file, { v, to: this.stand, delay, rate: between(0.97, 1.03) }); if (p) { this.shouts.add(p); p.s.onended = () => this.shouts.delete(p); }
   }
+  // The explosion and the whole stadium going mad. big: 1 for a normal goal, up to about 1.6.
+  goalBlast(big = 1) {
+    this.play('boom', { v: 0.85 + 0.15 * big, rate: 1.06 - 0.12 * (big - 1) }); if (big > 1.3) this.play('boom', { v: 0.6, rate: 0.72, delay: 0.24 });
+    this.shout('goal', 0.8, 0.1); const p = this.play('eruption', { v: 0.95, to: this.stand, delay: 0.12, rate: between(0.98, 1.02) }); if (p) { this.shouts.add(p); p.s.onended = () => this.shouts.delete(p); }
+  }
   hush(t) { for (const { s, g } of this.shouts) { g.gain.setTargetAtTime(0, this.c.currentTime, t); s.stop(this.c.currentTime + t * 5); } this.shouts.clear(); }
   // One part of the commentary: plays len seconds of a recording and returns a function that cuts it off.
-  speak(buffer, delay, from, len) {
-    const c = this.c, s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer; s.connect(g); g.connect(this.voice); s.start(c.currentTime + delay, from, len);
+  speak(buffer, delay, from, len, volume = 1) {
+    const c = this.c, s = c.createBufferSource(), g = c.createGain(); s.buffer = buffer; s.connect(g); g.gain.value = volume; g.connect(this.voice); s.start(c.currentTime + delay, from, len);
     return () => { g.gain.setTargetAtTime(0, c.currentTime, 0.02); s.stop(c.currentTime + 0.1); };
   }
-  duck(len) { const g = this.stand.gain, t = this.c.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(0.6, t, 0.08); g.setTargetAtTime(1, t + len, 0.4); }
+  duck(len, wait = 0) { // the roar steps back, most of all where speech lies, and swells again afterwards
+    const t = this.c.currentTime + wait, dip = (p, low, high) => { p.cancelScheduledValues(t); p.setTargetAtTime(low, t, 0.08); p.setTargetAtTime(high, t + len - wait, 0.4); };
+    dip(this.stand.gain, 0.5, 1); dip(this.space.gain, -12, 0);
+  }
 
   // Made on the device: the unreal sounds of arcade mode.
   hiss(v, f, len) {
@@ -69,7 +80,7 @@ export class Sound {
     if (joy < 0.2) { this.last ??= t; if (t - this.last > this.nextChant) { this.last = t; this.nextChant = between(35, 70); if (!this.shouts.size) this.shout('chant', 0.3); } }
   }
   quiet() { if (this.c) { this.murmur.gain.setTargetAtTime(0, this.c.currentTime, 0.3); this.hush(0.2); } }
-  onEvents(ev) {
+  onEvents(ev, m) {
     if (!this.c) return;
     for (const e of ev) switch (e.type) {
       case 'pass': this.kick(e.loft ? 0.5 : 0.3, 1.08); break;
@@ -87,7 +98,7 @@ export class Sound {
       case 'save': this.kick(0.5, 1.25); if (e.shot && e.power > 14) this.shout('applause', 0.6, 0.25); break;
       case 'miss': if (e.close) this.shout('ooh', 0.8); break;
       case 'post': this.play('post', { v: 0.7 }); this.shout('ooh', 0.9, 0.12); break;
-      case 'goal': this.play('net', { v: 0.6 }); this.shout('goal', 1, 0.08); this.play('whistle-1', { v: 0.4, delay: 1.1 }); break;
+      case 'goal': this.play('net', { v: 0.6 }); this.goalBlast(!m?.arcade ? 1 : m.fire === e.team || ev.some((o) => o.type === 'fireout' && o.team === e.team) ? 1.6 : 1.25); this.play('whistle-1', { v: 0.4, delay: 1.6 }); break;
       case 'foul': case 'offside': case 'penalty': this.whistle(1); break;
       case 'half': this.whistle(2); this.shout('applause', 0.7, 0.8); break;
       case 'full': this.whistle(3); this.shout('cheer', 0.9, 1); break;

@@ -108,7 +108,7 @@ class App {
         if (ev.length) { evs.push(...ev); this.onSubs(ev); if (slow) this.onBig(ev); this.view.onEvents(ev); }
       }
       const b = m.ball, own = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam; this.input.label(own === this.game.team, m.arcade);
-      this.sound.onEvents(evs); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt, m); this.hud.update(m, dt); this.sound.level(this.view.joy);
+      this.sound.onEvents(evs, m); this.hud.onEvents(evs, m); this.talk.onEvents(evs, (i) => this.infoOf(i), dt, m); this.hud.update(m, dt); this.sound.level(this.view.joy);
       if (m.phase === 'full' && m.phaseT > 3) this.endMatch();
     }
     this.view.draw(this.mode === 'paused' ? 0 : dt, this.acc / DT);
@@ -122,7 +122,8 @@ class App {
   }
   // Trade sharpness for smoothness when a device struggles.
   adapt(dt) {
-    if (dt > 0.25 || !dt) return; this.time += dt; if (++this.frames < 50) return;
+    if (dt > 0.25 || !dt) return; const boom = this.view?.blast; if (boom?.time.value < 1.6) return boom.pace(dt); // a short explosion must not blur the whole match
+    this.time += dt; if (++this.frames < 50) return;
     const fps = this.frames / this.time; this.frames = this.time = 0; let r = this.ratio;
     if (fps < 48) r = Math.max(0.7, r * 0.87); else if (fps > 57 && ++this.slow > 6 && r < this.maxRatio && !this.dropped) { r = Math.min(this.maxRatio, r * 1.12); this.slow = 0; }
     if (r < this.ratio) this.dropped = true;

@@ -34,6 +34,7 @@ The match moves in fixed steps of 1/60 s: `step(match, [input, ...])`. The same 
 - **Free camera:** opened from the pause menu, not in online matches. `render/freecam.js` moves it and keeps it out of the grass, players, stands and roof, `ui/freecam.js` reads touch, keys and mouse. The stand behind the match camera is built only then (`fourthSide` in `render/stadium.js`).
 - **Rules:** fouls, cards, offside, free kicks, penalties and substitutions are in `sim/rules.js`. How strict the referee is: `REF` in `sim/constants.js`. Where players may stand at each restart: `legalSpot` in `sim/rules.js`.
 - **Arcade mode:** format 4. Numbers are in `ARCADE` in `sim/constants.js`, walls and fire in `render/arcade.js`.
+- **Goal explosions:** `render/blast.js`, which any mode can use (its first lines say how). `explode` in `render/view.js` picks the colours and size, `goalBlast` in `audio/sound.js` plays the boom and the roar. Keep the light to one rise and fade: no flickering.
 - **Shooting help:** `HELP` in `sim/constants.js`. Check it with `node tools/shot-report.mjs`.
 
 ### The choosing screens, photos and music

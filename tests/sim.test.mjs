@@ -36,6 +36,16 @@ test('the player taking a kick-off is steered by the human, and a pass starts pl
   for (let i = 0; i < 30 && m.phase === 'set'; i++) step(m, [{ ...emptyInput(), x: -1, pass: i > 3 }]);
   assert.equal(m.phase, 'play');
 });
+test('an arcade goal knocks over defenders near it, nobody else, and all are up again for the kick-off', () => {
+  const m = game({ format: 4 }); let n = 0, seen = 0;
+  while (seen < 3 && n++ < 60 * 400 && m.phase !== 'full') {
+    step(m); const e = m.events.find((q) => q.type === 'goal'); if (!e) continue; seen++;
+    const X = Math.sign(m.ball.x) * m.pitch.length / 2;
+    for (const p of m.players) if (p.act?.type === 'flung' && p.act.t < 0.02) { assert.notEqual(p.team, e.team); assert.ok(Math.hypot(p.x - X, p.z) < 9.5); }
+    while (m.phase === 'goal') step(m); assert.ok(m.players.every((p) => p.act?.type !== 'flung' && Math.abs(p.x) <= m.pitch.length / 2 && Math.abs(p.z) <= m.pitch.width / 2));
+  }
+  assert.ok(seen > 0);
+});
 test('a shot from close range beats an empty goal', () => {
   const m = game({ humans: [{ team: 0 }], difficulty: 'easy' }); m.phase = 'play'; m.restart = null;
   m.players.forEach((p) => { if (p.i) { p.x = -20 + (p.i % 3); p.z = -12 + p.i; } });
