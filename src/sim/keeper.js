@@ -40,10 +40,10 @@ export function runKeeper(m, p, steered) {
     const blind = m.once >= 0 && m.restartWall ? (P.goalW > 7 ? 0.05 : 0.42) : 0; // the wall hides the ball at first
     if (p.reactT > lv.keeper * (0.75 + (100 - p.r.gk) / 100) + blind) {
       const dz = shot.z - p.z;
-      // From a free kick there is time to set, step across and get the hands, not the body, to the ball.
+      // The hands, not the body, go to the ball. From a free kick there is time to set and step across first.
       const set = m.once >= 0;
       if (Math.abs(dz) > 0.75 && shot.t < (set ? (P.goalW > 7 ? 0.5 : 0.36) : P.goalW > 7 ? 0.75 : 0.62)) {
-        const speed = clamp((Math.abs(dz) - (set ? 0.85 : 0)) / Math.max(shot.t, 0.12), set ? 0.8 : 2, 6.2 * lv.reach * (0.7 + p.r.gk / 280) * (m.arcade ? 1.55 : P.goalW > 7 ? 1.35 : 1));
+        const speed = clamp((Math.abs(dz) - 0.85) / Math.max(shot.t, 0.12), set ? 0.8 : 1.2, 6.2 * lv.reach * (0.7 + p.r.gk / 280) * (m.arcade ? 1.55 : P.goalW > 7 ? 1.35 : 1));
         p.act = { type: 'dive', t: 0, dur: 0.95, lock: true, dir: Math.sign(dz), high: clamp((shot.y + (b.shot?.rise ?? 0) * 0.4) / P.goalH, 0, 1), speed, reach: Math.abs(dz) };
         p.vx *= 0.2; p.vz = Math.sign(dz) * speed;
         return;
@@ -102,15 +102,20 @@ export function tryStop(m, p, prev) {
     const bodyY = lerp(0.45, 0.3 + dive.high * 1.75, g.t * f + (1 - f) * 0.4);
     gap = hyp(g.d, Math.max(0, Math.abs(y - bodyY) - 0.35));
     if (y < 0.6 && g.t < 0.5) gap = Math.min(gap, g.d + 0.12);
+    // Arms go up for a ball over the body, too.
+    if (y > 0.8 && y < 2.5) gap = Math.min(gap, Math.max(0, hyp(lerp(prev.x, b.x, s.t) - p.x, lerp(prev.z, b.z, s.t) - p.z - dive.dir * 0.3 * f, (y - 1.35) * 0.7) - 0.45));
   } else {
     if (y > 2.45) return false;
     gap = Math.max(0, s.d - (y < 0.35 ? 0.05 : 0.2));
   }
   const speed = hyp(b.vx, b.vz);
-  if (gap > (b.hot === 2 ? 0.27 : 0.36)) return false;
+  // An arm or a leg shoots out for a shot they have seen coming, further on harder levels and for better goalkeepers.
+  const lv = levelOf(m, p.team), seen = b.shot && b.hot !== 2 && (dive || p.reactT > 0.07) ? lv.hands * (0.4 + p.r.gk / 140) * (P.goalW > 4.5 ? 1.5 : 1) * (y > 2.1 ? 0.5 : 1) : 0;
+  if (gap > (b.hot === 2 ? 0.27 : 0.36) + seen) return false;
   const friendly = b.lastTeam === p.team && !b.shot;
   if (friendly && b.last >= 0 && (b.foot || y < 0.5)) return false; // a back pass is played with the feet
-  const hold = speed < (m.arcade ? 18 : 13) || b.hot !== 2 && (rnd(m) < clamp(1.35 - speed / 26 + (p.r.gk - 75) / 120 - gap - (dive ? 0.25 : 0), 0, 0.9) );
+  const hold = speed < (m.arcade ? 18 : 13) || b.hot !== 2 && rnd(m) < clamp(lv.grip - speed / 55 + (p.r.gk - 75) / 120 - gap * 0.9 - (dive ? 0.08 : 0), 0.04, 0.95);
+  const wide = b.z - p.z;
   const wasShot = b.shot;
   if (b.hot === 2 && !dive) { p.act = { type: 'flung', t: 0, dur: 1.1, lock: true, a: Math.atan2(b.vx, b.vz), spin: 1 }; p.vx = b.vx * 0.12; p.vz = b.vz * 0.12; }
   if (wasShot) { m.stats[1 - p.team].onTarget++; m.stats[p.team].saves++; }
@@ -128,5 +133,6 @@ export function tryStop(m, p, prev) {
     b.blockT = 0.5; m.flag = flag;
     m.events.push({ type: 'save', p: p.i, held: false, shot: !!wasShot, power: speed });
   }
+  if (!dive && gap > 0.3 && b.hot !== 2 && !p.act?.lock) p.act = { type: 'dive', t: 0.1, dur: 0.75, lock: true, dir: Math.sign(wide) || 1, high: clamp(y / P.goalH, 0, 1), speed: 1.5, reach: 1, caught: hold }; // seen as a quick stretch
   return true;
 }
