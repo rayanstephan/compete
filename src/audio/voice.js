@@ -1,7 +1,6 @@
 // Loads the commentator's recordings from data/voice and plays parts of them back to back.
 const at = (f) => new URL('../../data/voice/' + f, import.meta.url);
 const get = async (f) => { const r = await fetch(at(f)); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r; };
-const GAP = 0.12; // seconds between two parts
 
 // Decoding at the recordings' own rate takes half the memory of the device's rate.
 const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -21,10 +20,11 @@ export class Voice {
     for (const r of await Promise.allSettled(jobs)) if (r.status === 'rejected') console.warn('Commentary:', r.reason?.message); // the match goes on without it
   }
   // Returns how long the call lasts, also when sound is off, so that captions keep the same pace.
-  play(clips) {
-    this.stop(); const s = this.sound, on = s.c?.state === 'running'; let t = 0;
-    for (const { file, s: from, d } of clips) { if (on && this.files[file]) this.live.push(s.speak(this.files[file], t, from - 0.03, d + 0.1)); t += d + GAP; }
-    if (this.live.length) s.duck(t); return t;
+  // The heat (0 to 1) of the moment makes the call louder and leaves less breath between its parts.
+  play(clips, heat = 0, delay = 0) {
+    this.stop(); const s = this.sound, on = s.c?.state === 'running', gap = 0.14 - 0.1 * heat; let t = delay;
+    for (const { file, s: from, d } of clips) { if (on && this.files[file]) this.live.push(s.speak(this.files[file], t, from - 0.03, d + 0.1, 0.8 + 0.3 * heat)); t += d + gap; }
+    if (this.live.length) s.duck(t, delay); return t;
   }
   stop() { for (const end of this.live) end(); this.live = []; }
 }

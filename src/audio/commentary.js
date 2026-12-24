@@ -2,9 +2,10 @@
 // The recordings are in data/voice: one file with every line, and one file per club with its players' names.
 // A call is a list of parts played one after another, such as a goal shout, the scorer's name and a line about the finish.
 // To change what is said or how a name sounds, see tools/voice/README.md.
-import { clockMinute } from '../sim/index.js';
+import { clockMinute, dirOf } from '../sim/index.js';
 import { Voice } from './voice.js';
 const LATE = 80; // the minute from which "not long left" fits
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const chance = (x) => Math.random() < x;
 const isPeter = (p) => !!p?.star && p.name.trim().toLowerCase() === 'peter'; // his own lines say his name, so they only fit while the star is called that
 const scoreline = (s) => `score_${Math.max(...s)}_${Math.min(...s)}`;
@@ -39,7 +40,8 @@ export class Commentary {
   call(parts, level, caption = true) {
     if (!this.quiet && level <= this.level) return;
     const clips = parts.map((p) => (typeof p === 'string' ? this.line(p) : p)).filter(Boolean); if (!clips.length) return;
-    this.busy = this.voice.play(clips); this.level = level; this.idle = 0;
+    // A goal shout waits a moment, so that the roar lands first and the shout rides on it.
+    this.busy = this.voice.play(clips, Math.min(1, level / 6), parts[0] === 'goal' ? 0.35 : 0); this.level = level; this.idle = 0;
     if (caption) this.show({ text: clips.map((c) => c.text).join(' '), time: this.busy });
   }
   // Peter has lines of his own. Everyone else gets their name and a general line.
@@ -60,13 +62,13 @@ export class Commentary {
   }
 
   onEvents(ev, info, dt, m) {
-    this.info = info; this.busy -= dt; this.wait -= dt; this.idle += dt;
+    this.info = info; this.busy -= dt; this.wait -= dt; this.idle = this.quiet ? this.idle + dt : 0; // idle: seconds of silence
     for (const e of ev) this.on(e, info(e.p), m);
     if (this.after && this.quiet && (this.after.t += dt) > 0.35) { const { parts } = this.after; this.after = null; this.call(parts, 2); }
     if (this.phase === 'half' && m.phase !== 'half') this.call(['second'], 2);
     this.phase = m.phase; if (m.phase !== 'play' || !this.quiet) return;
     if (!this.saidLate && clockMinute(m) >= LATE) { this.saidLate = true; this.call(['late'], 2); }
-    else if (this.idle > 9) this.call([Math.abs(m.ball.x) > m.pitch.length * 0.3 ? 'pressure' : 'patient'], 1);
+    else if (this.idle > 6) this.call([Math.abs(m.ball.x) > m.pitch.length * 0.3 ? 'pressure' : 'patient'], 1);
   }
   on(e, p, m) {
     switch (e.type) {
@@ -90,14 +92,16 @@ export class Commentary {
       case 'out': return e.kind === 'corner' ? this.call(['corner'], 3) : e.kind === 'freekick' && chance(0.5) && this.call(['freekick'], 3);
       case 'half': this.after = null; return this.call(['half', scoreline(m.score)], 8);
       case 'full': return this.full(m);
-      case 'control': return this.wait <= 0 && this.touch(e.p, p);
+      case 'control': return this.wait <= 0 && this.touch(e.p, p, m);
     }
   }
   // Says who has the ball, but not on every touch.
-  touch(i, p) {
-    if (!p || i === this.lastName || !this.quiet) return; this.lastName = i; this.wait = 1.6 + Math.random() * 2.2;
-    if (isPeter(p)) this.call([chance(0.25) ? 'star_run' : 'star_ball'], 1, false);
-    else this.call([this.name(p, false), chance(0.12) ? 'run' : null], 1, false);
+  // The nearer the ball is to the goal, the faster and the more excited it gets.
+  touch(i, p, m) {
+    if (!p || i === this.lastName || !this.quiet) return; this.lastName = i;
+    const near = clamp((m.ball.x * dirOf(m, m.players[i].team)) / (m.pitch.length / 2), 0, 1), hot = near > 0.35; this.wait = (1.6 + Math.random() * 2) * (1 - 0.75 * near);
+    if (isPeter(p)) this.call([chance(hot ? 0.6 : 0.2) ? 'star_run' : 'star_ball'], hot ? 2 : 1, false);
+    else this.call([this.name(p, hot), chance(hot ? 0.3 : 0.08) ? 'run' : null], hot ? 2 : 1, false);
   }
   full(m) {
     const [a, b] = m.score; this.after = null;
