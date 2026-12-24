@@ -24,10 +24,14 @@ export function powerOf(m, c) {
   return c.key === 'shoot' ? HOLD.shot + (1 - HOLD.shot) * k : k;
 }
 
+// Shoot is still held down as a high ball arrives: meet it with the power so far.
+export const holding = (m, c) => (c && !m.arcade && c.key === 'shoot' && c.charge >= 0 && (m.ball.y > 1.25 || m.practice?.feed) ? { type: 'shot', power: powerOf(m, c) } : null);
+
 const setPlayer = (c, i) => { if (c.player !== i) { c.player = i; c.switchT = 0; } };
 
 export function autoSwitch(m, c) {
   const b = m.ball;
+  if (m.practice) return setPlayer(c, 0);
   c.switchT += DT;
   const taken = (i) => m.controllers.some((o) => o !== c && o.player === i);
   const mine = (i) => i >= 0 && m.players[i].team === c.team && !taken(i);

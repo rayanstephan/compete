@@ -36,9 +36,11 @@ export function runKeeper(m, p, steered) {
 
   const shot = incoming(m, p);
   if (shot) {
-    p.reactT = (p.reactT ?? 0) + DT;
+    // Nobody reads every shot. A misread one is only seen for what it is when it is well on its way.
+    if (m.tick - (p.sawAt ?? -99) > 30) p.late = m.once < 0 && rnd(m) < lv.misread * (b.shot?.quick ? 2.2 : 1) * (1.6 - p.r.gk / 140) ? shot.t * (0.4 + rnd(m) * 0.35) : 0;
+    p.sawAt = m.tick; p.reactT = (p.reactT ?? 0) + DT;
     const blind = m.once >= 0 && m.restartWall ? (P.goalW > 7 ? 0.05 : 0.42) : 0; // the wall hides the ball at first
-    if (p.reactT > lv.keeper * (0.75 + (100 - p.r.gk) / 100) + blind) {
+    if (p.reactT > lv.keeper * (0.75 + (100 - p.r.gk) / 100) + blind + p.late) {
       const dz = shot.z - p.z;
       // The hands, not the body, go to the ball. From a free kick there is time to set and step across first.
       const set = m.once >= 0;
@@ -53,7 +55,7 @@ export function runKeeper(m, p, steered) {
     turnTo(p, Math.atan2(b.x - p.x, b.z - p.z));
     return;
   }
-  p.reactT = 0;
+  p.reactT = 0; if (b.owner >= 0) p.late = 0;
 
   // Come and collect a loose ball in the box, or close down someone clean through.
   const inBox = (q) => (q.x - line) * d < P.boxDepth && Math.abs(q.z) < P.boxHalf;
@@ -110,7 +112,7 @@ export function tryStop(m, p, prev) {
   }
   const speed = hyp(b.vx, b.vz);
   // An arm or a leg shoots out for a shot they have seen coming, further on harder levels and for better goalkeepers.
-  const lv = levelOf(m, p.team), seen = b.shot && b.hot !== 2 && (dive || p.reactT > 0.07) ? lv.hands * (0.4 + p.r.gk / 140) * (P.goalW > 4.5 ? 1.5 : 1) * (y > 2.1 ? 0.5 : 1) : 0;
+  const lv = levelOf(m, p.team), seen = b.shot && b.hot !== 2 && !p.late && (dive || p.reactT > 0.07) ? lv.hands * (0.4 + p.r.gk / 140) * (P.goalW > 4.5 ? 1.5 : 1) * (y > 2.1 ? 0.5 : 1) : 0;
   if (gap > (b.hot === 2 ? 0.27 : 0.36) + seen) return false;
   const friendly = b.lastTeam === p.team && !b.shot;
   if (friendly && b.last >= 0 && (b.foot || y < 0.5)) return false; // a back pass is played with the feet

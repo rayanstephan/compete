@@ -112,3 +112,10 @@ img.badge { object-fit: contain; flex: none; } #hud .side { white-space: nowrap;
 @media (orientation: portrait) { #menu.home.show { align-items: flex-end; } .homebox { width: min(460px, 88vw); margin: 0 auto; padding-bottom: 8px; } .homebox .logo { position: fixed; top: max(22px, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; } }
 @media (orientation: portrait) { .homebox .me { height: 84px; background: linear-gradient(100deg, #f7cf2e, #e8b70f 104px, rgba(20, 29, 52, .82) 105px); } .homebox .me .face { width: 82px; } }
 @media (orientation: portrait) and (max-width: 620px) { .homebox { gap: 9px; } .homebox .mid { min-height: 46px; } }
+
+/* Sharing */
+.sharegame { position: fixed; z-index: 1; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 14px; border-radius: 12px; background: rgba(20, 29, 52, .82); color: #fff; font: 800 21px/1 var(--narrow); } .sharegame:active { transform: scale(.97); }
+.sharegame svg, .invite svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } .invite { display: flex; align-items: center; gap: 7px; } .invite svg { width: 18px; height: 18px; }
+@media (orientation: portrait) and (max-width: 620px) { .sharegame:not(.said) { width: 46px; height: 46px; padding: 0; justify-content: center; } .sharegame:not(.said) span { display: none; } }
+.sharebox { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: 16px; background: rgba(6, 10, 24, .6); }
+.sharelink { width: 100%; min-width: 0; min-height: 48px; font: inherit; font-size: 16px; color: var(--ink); background: rgba(5, 10, 24, .7); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; user-select: text; -webkit-user-select: text; }
