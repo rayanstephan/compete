@@ -260,7 +260,7 @@ export class Animator {
   constructor(mesh, seed = 0) {
     this.m = mesh; const half = mesh.bones.legL.position.x, d = { ...mesh.dims, half }; this.leg = (d.thigh + d.shin) / LEGS.leg;
     this.hand = new Poser(mesh, seed); this.move = new Mover(seed % 1); this.blend = new Blend(); this.feet = new Feet(d); this.q = new Float32Array(76); this.h = [0, 0, 0]; this.look = 0; this.yaw = null; this.src = ''; this.tmp = new Float32Array(4); this.lean = this.wide = 0;
-    this.tilt = [0, 0]; this.acc = [0, 0]; this.wv = null; this.sit = 0; this.still = true; this.carry = [0, 0]; this.from = null; this.stag = 0; this.pump = 0; this.aim = null; this.aimW = 0; this.push = [0, 0, 0];
+    this.tilt = [0, 0]; this.acc = [0, 0]; this.wv = null; this.sit = 0; this.still = true; this.carry = [0, 0]; this.from = null; this.stag = 0; this.pump = this.loose = 0; this.aim = null; this.aimW = 0; this.push = [0, 0, 0];
   }
 
   // s: { speed, forward, side, lean, act, holding, stamina, lookAt, idle, ready, left, diveSide } all in the player's own frame.
@@ -311,6 +311,9 @@ export class Animator {
       // Sprinting: the arms drive harder than in the recorded runs, which are slower.
       this.pump += (ss(5.6, 7.6, v) * (s.forward > 0 ? 1 : 0) - this.pump) * min(1, dt * 4);
       if (this.pump > 0.02 && !part && !kick) { const sw = q[ORDER.indexOf('legR') * 4] - q[ORDER.indexOf('legL') * 4]; mulL(q, ORDER.indexOf('armL'), -sw * 0.55 * this.pump, 0, 0, tmp); mulL(q, ORDER.indexOf('armR'), sw * 0.55 * this.pump, 0, 0, tmp); mulL(q, ORDER.indexOf('foreL'), -0.3 * this.pump, 0, 0, tmp); mulL(q, ORDER.indexOf('foreR'), -0.3 * this.pump, 0, 0, tmp); }
+      // Walking and jogging: arms hang looser than on the recorded runners, and the shoulders turn against the hips.
+      this.loose += (ss(0.6, 1.6, v) * (1 - ss(4.6, 6, v)) - this.loose) * min(1, dt * 4);
+      if (this.loose > 0.02 && !part && !kick) { const k = this.loose, sw = q[ORDER.indexOf('legR') * 4] - q[ORDER.indexOf('legL') * 4]; mulL(q, ORDER.indexOf('chest'), 0, -sw * 0.16 * k, 0, tmp); mulL(q, ORDER.indexOf('armL'), -sw * 0.32 * k, 0, 0, tmp); mulL(q, ORDER.indexOf('armR'), sw * 0.32 * k, 0, 0, tmp); const open = 0.32 * k * (1 - ss(2.5, 4.5, v) * 0.6); mulL(q, ORDER.indexOf('foreL'), open, 0, 0, tmp); mulL(q, ORDER.indexOf('foreR'), open, 0, 0, tmp); }
       // Knocked off balance by a tackle: the legs keep going while the body pitches forward, the arms fly out and the knees give.
       this.stag += ((stumble ? key(s.act.t / s.act.dur, [[0, 0], [0.3, 1], [0.6, 0.85], [1, 0]]) : 0) - this.stag) * min(1, dt * 16);
       if (this.stag > 0.01) { const k = this.stag, z = s.left ? 1 : -1; mulL(q, ORDER.indexOf('spine'), 0.28 * k, 0, z * 0.1 * k, tmp); mulL(q, ORDER.indexOf('chest'), 0.2 * k, z * 0.25 * k, 0, tmp); mulL(q, ORDER.indexOf('armL'), -0.35 * k, 0, 0.75 * k, tmp); mulL(q, ORDER.indexOf('armR'), 0.25 * k, 0, -0.6 * k, tmp); mulL(q, ORDER.indexOf('head'), -0.25 * k, 0, 0, tmp); }

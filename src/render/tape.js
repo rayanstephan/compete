@@ -26,7 +26,7 @@ const _q = new T.Quaternion();
 export class Tape {
   constructor(view) {
     this.v = view; this.frames = []; this.events = []; this.now = 0; this.playing = false; this.running = false; this.speed = 1; this.t = 0;
-    this.bones = view.players[0].mesh.mesh.skeleton.bones.length; this.each = 11 + this.bones * 4; this.size = HEAD + this.each * view.players.length;
+    this.bones = view.players[0].mesh.mesh.skeleton.bones.length; this.each = 11 + this.bones * 4; this.size = HEAD + this.each * view.people.length;
     this.boom = listen(view.blast, 'go'); this.sign = view.sign && listen(view.sign, 'show');
   }
   get start() { return this.frames[0]?.t ?? 0; }
@@ -42,7 +42,7 @@ export class Tape {
     if (last && this.now - last.t < 1 / RATE - 0.004) return;
     const v = this.v, m = v.m, old = this.frames[0] && this.now - this.frames[0].t > KEEP ? this.frames.shift() : null, d = old?.d ?? new Float32Array(this.size), b = v.ball, c = v.cam, s = v.sun;
     b.position.toArray(d, 0); b.quaternion.toArray(d, 3); c.position.toArray(d, 7); c.quaternion.toArray(d, 10); d[14] = c.fov; d[15] = c.near; s.position.toArray(d, 16); s.target.position.toArray(d, 19);
-    v.players.forEach((q, i) => {
+    v.people.forEach((q, i) => {
       let k = HEAD + i * this.each; const g = q.mesh.group, B = q.mesh.mesh.skeleton.bones; d[k++] = g.visible ? 1 : 0; g.position.toArray(d, k); g.quaternion.toArray(d, k + 3); q.mesh.bones.hips.position.toArray(d, k + 7); k += 10;
       for (let j = 0; j < B.length; j++, k += 4) B[j].quaternion.toArray(d, k);
     });
@@ -90,10 +90,11 @@ export class Tape {
     const dt = this.t - from, n = this.find(this.t), f = this.frames[n], g = this.frames[n + 1] ?? f, u = g === f || g.cut ? 0 : clamp((this.t - f.t) / (g.t - f.t), 0, 1), a = f.d, b = g.d;
     const mid = (o, k, far) => { const w = Math.hypot(b[k] - a[k], b[k + 1] - a[k + 1], b[k + 2] - a[k + 2]) > far ? 0 : u; o.set(lerp(a[k], b[k], w), lerp(a[k + 1], b[k + 1], w), lerp(a[k + 2], b[k + 2], w)); return w; };
     mid(v.ball.position, 0, 4); turn(v.ball.quaternion, a, b, 3, u);
-    v.players.forEach((_, i) => {
-      this.dress(i, f.infos[i]); const q = v.players[i], G = q.mesh.group, B = q.mesh.mesh.skeleton.bones; let k = HEAD + i * this.each; G.visible = a[k++] > 0; if (!G.visible) return;
+    v.people.forEach((q, i) => {
+      if (i < f.infos.length) this.dress(i, f.infos[i]); const G = q.mesh.group, B = q.mesh.mesh.skeleton.bones; let k = HEAD + i * this.each; G.visible = a[k++] > 0; if (!G.visible) return;
       const w = mid(G.position, k, 1.5); turn(_q, a, b, k + 3, w); G.rotation.set(0, 2 * Math.atan2(_q.y, _q.w), 0); mid(q.mesh.bones.hips.position, k + 7, 9); k += 10; for (let j = 0; j < B.length; j++, k += 4) turn(B[j].quaternion, a, b, k, w);
     });
+    v.lamps.update(v.people);
     for (const m of [...v.rings, v.tri, v.drop]) m.visible = false; v.kick.hide();
     v.veil(!v.free && f.veil); v.stand(!!v.free || f.stand);
 

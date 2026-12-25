@@ -115,12 +115,12 @@ export function paintAtlas(canvas, info, kit, look) {
     if (kit.pattern === 'sash') { g.strokeStyle = kit.shirt2; g.lineWidth = w * 0.17; g.beginPath(); const f = side === 'front' ? 1 : -1; g.moveTo(cx - f * w * 0.36, y); g.lineTo(cx + f * w * 0.36, y + h); g.stroke(); }
     const plain = kit.pattern === 'plain'; // fine shadow stripes in the weave
     if (plain) { g.fillStyle = lum(kit.shirt) > 0.5 ? 'rgba(0,0,0,.022)' : 'rgba(255,255,255,.03)'; for (let i = 0; i < 14; i++) g.fillRect(x + (i * w) / 14, y, w / 28, h); }
-    for (const e of [0, 1]) { g.fillStyle = trim; g.globalAlpha = 0.85; g.fillRect(x + e * w - (e ? w * 0.035 : 0), y + h * 0.3, w * 0.035, h * 0.7); g.globalAlpha = 1; } // side piping
+    // No piping down the sides: the cloth there is stretched wide, and a thin line turns into a patch.
     const ink = kit.number, edge = lum(ink) > 0.5 ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.8)';
     const text = (t, tx, ty, size, stretch = 1) => { g.font = `900 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(tx, ty); g.scale(side === 'back' ? -stretch : stretch, 1); if (!plain) { g.lineJoin = 'round'; g.lineWidth = size * 0.14; g.strokeStyle = edge; g.strokeText(t, 0, 0); } g.fillStyle = ink; g.fillText(t, 0, 0); g.restore(); };
     if (side === 'back') {
-      let size = h * 0.085; g.font = `900 ${size}px ${FONT}`; const wide = g.measureText(info.shirt).width; if (wide * 1.15 > w * 0.56) size *= (w * 0.56) / (wide * 1.15);
-      text(info.shirt, cx, y + h * 0.2, size, 1.15); text(String(info.n), cx, y + h * 0.42, h * 0.33, 1.1);
+      let size = h * 0.068; g.font = `900 ${size}px ${FONT}`; const wide = g.measureText(info.shirt).width; if (wide * 1.15 > w * 0.56) size *= (w * 0.56) / (wide * 1.15);
+      text(info.shirt, cx, y + h * 0.2, size, 1.15); text(String(info.n), cx, y + h * 0.4, h * 0.26, 1.1);
     } else {
       text(String(info.n), cx - w * 0.13, y + h * 0.29, h * 0.085, 1.1);
       const bx = cx + w * 0.15, by = y + h * 0.285, r = w * 0.042, logo = logoNow(kit.club); // the club's logo over the heart, or a made-up crest
@@ -128,13 +128,13 @@ export function paintAtlas(canvas, info, kit, look) {
       else { g.fillStyle = kit.number; g.beginPath(); g.moveTo(bx - r, by - r); g.lineTo(bx + r, by - r); g.lineTo(bx + r, by + r * 0.3); g.quadraticCurveTo(bx, by + r * 1.9, bx - r, by + r * 0.3); g.fill();
       g.fillStyle = kit.shirt; g.beginPath(); g.arc(bx, by - r * 0.1, r * 0.42, 0, 7); g.fill(); }
     }
-    g.fillStyle = rgba(kit.sleeves === kit.shirt ? kit.shirt2 : kit.sleeves, 0.9); g.fillRect(x, y + h * 0.978, w, h * 0.022);
+    // No band along the hem either: below the arms the cloth is stretched as well.
     g.restore();
   }
   { const [x, y, w, h] = box('front'); const c = tinted(PIC.collar, trim, Math.round(w * 2), Math.round(h)); g.drawImage(c, x, y, w * 2, h); }
   for (const k of ['sleeveL', 'sleeveR']) {
     const [x, y, w, h] = box(k); g.fillStyle = look.keeper ? kit.shirt : kit.sleeves; g.fillRect(x, y, w, h); if (kit.pattern === 'hoops') pattern(g, x, y, w, h, kit, 3);
-    g.fillStyle = kit.shirt2 !== kit.sleeves ? kit.shirt2 : trim; g.fillRect(x, y + h * 0.88, w, h * 0.12);
+    g.fillStyle = kit.shirt; g.fillRect(x, y + h * 0.88, w, h * 0.12); // this strip is on the hip, not the cuff
   }
   if (look.keeper) { // long sleeves and gloves
     const [x, y, w, h] = box('limbs'); g.fillStyle = kit.shirt; g.fillRect(x + w * 0.44, y, w * 0.28, h); g.fillStyle = '#eef1ec'; g.fillRect(x, y, w * 0.44, h); g.fillStyle = '#31c065'; for (let i = 0; i < 5; i++) g.fillRect(x, y + (i * h) / 5, w * 0.44, h / 16); }

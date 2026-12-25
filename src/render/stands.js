@@ -165,7 +165,7 @@ export function makeStand({ x0, H, closing, sideEnd, closeR, low, art, ribbon, t
   // Fans, an arm's length apart in every row, none on the stairs or in a doorway. Away fans keep to one corner.
   const gap = low ? 0.68 : 0.53, blot = (s, o) => 0.5 + 0.25 * Math.sin(s * 0.31 + o * 0.2) + 0.25 * Math.sin(s * 0.113 - o * 0.37 + 2);
   tiers.forEach((t, i) => { for (let r = 0; r < t.n; r++) { const o = t.o + (r + 0.62) * t.tread, y = t.y + r * t.rise; for (let s = 0.4 + Math.random() * 0.3; s < LEN - 0.3; s += gap / wide(s, o)) {
-    const k = wide(s, o); if (stairs[i].some((a) => Math.abs(s - a) * k < 0.78) || inDoor(i, s, r, 0.45) || Math.random() < (i ? 0.075 : 0.035) + 0.05 * blot(s * 2, o)) continue;
+    const k = wide(s, o); if (stairs[i].some((a) => Math.abs(s - a) * k < 0.78) || inDoor(i, s, r, 0.45) || Math.random() < (i ? 0.09 : 0.05) + 0.3 * Math.max(0, blot(s * 1.7 + 9, o * 1.4) - 0.6)) continue;
     const [x, , z] = pt(s + ((Math.random() - 0.5) * 0.12) / k, o, y); if (!closing && z > near + 1) continue; const away = !closing && s > side + arc + far * 0.86 && s < LEN - side * 0.45;
     people.push([x, y, z, light(i, r) * (0.82 + 0.3 * blot(s, o)), FAN, away ? 1 : 0]); } } });
   return { group, people, tiers, edge, back, roof: ry, corner: [side + arc / 2, LEN - side - arc / 2], pt, at, LEN, side, arc, far };

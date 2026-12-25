@@ -30,6 +30,13 @@ export const RUN = {
   plant: 0.2,          // seconds a foot is planted for a sharp turn at speed
 };
 
+// How players without the ball go about the match, outside arcade. Measured against tracked players in real matches:
+// they stand or walk about 55% of the time, jog 30%, and sprint about 1%.
+//  ball, turn: seconds the shape takes to follow the ball, and to go from attack to defence
+//  free: metres their place may shift before they move, at 11 a side    near: metres from the ball where they wake up
+//  walk, jog: m/s    rate: m/s for each metre still to go    show: how hard someone comes short for a pass, 0..1    ease: how gently they speed up, brake and turn away from the ball, as a share of RUN
+export const CALM = { ball: 2.2, turn: 3.4, free: 5, near: 6.5, walk: 1.3, jog: 3.4, rate: 0.23, show: 0.3, ease: 0.42 };
+
 // Feel of the ball at a player's feet. Between touches it rolls free and can be stolen.
 export const DRIBBLE = {
   reach: 1.12,         // a foot can touch the ball within this distance

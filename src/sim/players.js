@@ -24,6 +24,7 @@ export function newPlayer(i, team, slot, info) {
     safe: 0, leaving: false,         // arcade: cannot be knocked over again yet. leaving: shown a red card
     // computer brain
     tx: 0, tz: 0, sprint: false, thinkT: 0, runT: 0, runX: 0, runZ: 0, dirX: 0, dirZ: 0,
+    pace: 1, hx: 0, hz: 0,           // how hard they are going, 0..1, and the place in the shape they have settled on
   };
 }
 
@@ -39,11 +40,12 @@ const bend = (sp) => lerp(RUN.turnSlow, RUN.turnFast, clamp((sp - 1.5) / 6.5, 0,
 
 // Move p towards the direction (dx,dz), length 0..1. Speed changes take time, and fast players
 // cannot turn on the spot: that is where the feeling of weight comes from.
-export function movePlayer(p, dx, dz, sprint, mult = 1) {
+// ease: below 1 for someone in no hurry, who speeds up, slows down and turns more gently.
+export function movePlayer(p, dx, dz, sprint, mult = 1, ease = 1) {
   const len = hyp(dx, dz);
   if (len > 1) { dx /= len; dz /= len; }
   sprint = sprint && len > 0.3;
-  const boost = p.arcade ? ARCADE.accel : 1, hold = p.arcade ? ARCADE.grip : 1;
+  const boost = p.arcade ? ARCADE.accel : ease, hold = p.arcade ? ARCADE.grip : 1;
   if (p.stun > 0) mult *= 0.2;
   const top = topSpeed(p, sprint) * mult;
   const wx = dx * top, wz = dz * top;
@@ -63,7 +65,7 @@ export function movePlayer(p, dx, dz, sprint, mult = 1) {
     const agility = 0.8 + 0.25 * (p.r.dri / 75);
     const up = RUN.accel * boost * Math.max(0.16, 1 - Math.pow(sp / (top + 0.6), 1.6));
     const a = clamp(along, -RUN.brake * boost * DT, up * DT);
-    const grip = Math.min(bend(sp / hold) * sp, RUN.turnMax) * agility * hold * DT;
+    const grip = Math.min(bend(sp / hold) * sp, RUN.turnMax) * agility * hold * Math.min(1, boost + 0.1) * DT;
     const s = clamp(side, -grip, grip);
     p.vx += ux * a - uz * s; p.vz += uz * a + ux * s;
     p.lean = lerp(p.lean, clamp(s / DT / 15, -1, 1) * Math.min(1, sp / 6), 0.15);
@@ -92,13 +94,14 @@ export function integrate(p) {
 
 // Keep bodies from passing through each other.
 export function separate(players) {
+  const near = players[0]?.arcade ? 0.6 : 0.72; // metres between two bodies
   for (let i = 0; i < players.length; i++) {
     const a = players[i];
     for (let j = i + 1; j < players.length; j++) {
       const b = players[j];
       const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
-      if (d2 > 0.36 || d2 < 1e-9) continue;
-      const d = Math.sqrt(d2), push = (0.6 - d) * 0.5;
+      if (d2 > near * near || d2 < 1e-9) continue;
+      const d = Math.sqrt(d2), push = (near - d) * 0.5;
       const wa = b.r.phy / (a.r.phy + b.r.phy);
       const ux = dx / d, uz = dz / d;
       a.x -= ux * push * 2 * wa; a.z -= uz * push * 2 * wa;

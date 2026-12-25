@@ -14,9 +14,9 @@ export function makeCrowd(people, { pictures, dye, home, away, u, fog }) {
   const seat = new Float32Array(n * 4), tint = new Float32Array(n * 4), c = new T.Color(), kits = [home, away], { random } = Math;
   people.forEach(([x, y, z, light, kind, side, colour], i) => {
     const k = kits[side], r = random(); let club = false;
-    if (colour) c.set(colour); else if (r < 0.36) { c.set(k.shirt); club = true; } else if (r < 0.44) { c.set(k.shirt2); club = true; } else c.set(PLAIN[(random() * PLAIN.length) | 0]);
-    c.offsetHSL((random() - 0.5) * 0.016, club ? -0.12 : -0.04, (random() - 0.62) * 0.12); if (club) c.multiplyScalar(0.72 + random() * 0.2);
-    seat.set([x, y, z, light * (0.74 + random() * 0.4)], i * 4); tint.set([c.r, c.g, c.b, ((random() * PEOPLE) | 0) + 100 * kind + 1000 * side], i * 4);
+    if (colour) c.set(colour); else if (r < 0.2 + 0.16 * Math.sin(x * 0.21 + z * 0.17 + y)) { c.set(k.shirt); club = true; } else if (r > 0.96) { c.set(k.shirt2); club = true; } else c.set(PLAIN[(random() * PLAIN.length) | 0]);
+    c.offsetHSL((random() - 0.5) * 0.016, club ? -0.12 : -0.04, (random() - 0.6) * 0.17); if (club) c.multiplyScalar(0.5 + random() * 0.4); // colours come in patches, and most people wear a coat
+    seat.set([x, y, z, light * (kind ? 1 : 0.72) * (0.7 + random() * 0.45)], i * 4); tint.set([c.r, c.g, c.b, ((random() * PEOPLE) | 0) + 100 * kind + 1000 * side], i * 4);
   });
   geo.setAttribute('seat', new T.InstancedBufferAttribute(seat, 4)); geo.setAttribute('tint', new T.InstancedBufferAttribute(tint, 4)); geo.instanceCount = n;
   const wool = (k) => { const a = new T.Color(k.shirt), b = new T.Color(k.shirt2); if (Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) < 0.25) b.set(a.r + a.g + a.b > 1.4 ? '#1a2036' : '#d8d8d4'); return [a.multiplyScalar(0.8), b.multiplyScalar(0.8)]; }; // a scarf needs two colours
