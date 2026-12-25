@@ -1,4 +1,4 @@
-import { DT, DIFFICULTY, TEAMMATE } from './constants.js';
+import { CALM, DT, DIFFICULTY, TEAMMATE } from './constants.js';
 import { clamp, dist, hyp, lerp, rnd, rndN, segDist } from './util.js';
 import { predictBall } from './ball.js';
 import { topSpeed } from './players.js';
@@ -43,17 +43,45 @@ function lastLine(m, team) {
   return Math.max(xs[1] ?? 0, m.ball.x * d, 0);
 }
 
+// The game as a team feels it: where the play is and who has the upper hand, a moment behind the ball itself.
+// Eleven people don't turn round because of one pass or one lost ball.
+function readFlow(m, ours) {
+  const f = m.flow, b = m.ball;
+  if (f.cut !== m.cut) { f.cut = m.cut; f.x = b.x; f.z = b.z; f.up = ours; return; }
+  const k = DT / CALM.ball, u = DT / CALM.turn;
+  f.x += (b.x - f.x) * k; f.z += (b.z - f.z) * k; f.up += (ours - f.up) * u;
+}
+
 // Where the shape says a player should be right now.
 export function shapeSpot(m, p, attacking) {
-  const P = m.pitch, d = dirOf(m, p.team), s = p.slot;
-  const ballUp = clamp((m.ball.x * d) / P.length + 0.5, 0, 1);
-  let x = s.x + (ballUp - 0.5) * 0.6 + (attacking ? 0.09 : -0.07);
-  x = clamp(x, attacking ? 0.12 : 0.06, 0.93);
-  const squeeze = attacking ? 1 : 0.66;
-  let z = s.z * squeeze * (P.width / 2 - 1.5) * 0.92 + m.ball.z * (attacking ? 0.12 : 0.34);
+  const P = m.pitch, d = dirOf(m, p.team), s = p.slot, calm = !m.arcade, f = calm ? m.flow : m.ball;
+  const up = !calm ? +attacking : p.team ? 1 - m.flow.up : m.flow.up; // 0: defending, 1: attacking
+  const ballUp = clamp((f.x * d) / P.length + 0.5, 0, 1);
+  let x = s.x + (ballUp - 0.5) * 0.6 + lerp(-0.07, 0.09, up);
+  x = clamp(x, lerp(0.06, 0.12, up), 0.93);
+  let z = s.z * lerp(0.66, 1, up) * (P.width / 2 - 1.5) * 0.92 + f.z * lerp(0.34, 0.12, up);
   z = clamp(z, -P.width / 2 + 1.5, P.width / 2 - 1.5);
   return { x: (x - 0.5) * P.length * d, z };
 }
+
+// Go to a place in the shape the way real players do: stay put while it is near enough, walk over a short gap, jog over
+// a longer one, and only run when the ball is close or the goal is in danger. In real matches players stand or walk more
+// than half the time and sprint for one second in a hundred.
+function amble(m, p, x, z, hurry) {
+  const size = m.pitch.length / 115, free = CALM.free * Math.max(0.5, size) * (0.7 + ((p.i * 7) % 10) / 15) * (1 - 0.75 * hurry);
+  if (hyp(x - p.hx, z - p.hz) > free || hurry > 0.8) { p.hx = x; p.hz = z; }
+  const g = hyp(p.hx - p.x, p.hz - p.z);
+  p.tx = p.hx; p.tz = p.hz;
+  const near = g < (p.pace < 0.1 ? 1.2 : 0.4) && hurry < 0.5; // there: stand, until the place moves on
+  const want = near ? 0 : lerp(clamp(g * CALM.rate, CALM.walk, CALM.jog), 5.5, hurry), now = want / topSpeed(p, false);
+  p.pace += (Math.min(1, now) - p.pace) * DT / 0.35; // ease from a walk into a jog and back
+  p.sprint = hurry > 0.6 && g > 7;
+}
+// How much a defender must hurry, 0..1: the ball near them, or near their goal.
+const alarm = (m, p) => {
+  const d = dirOf(m, p.team), b = m.ball, P = m.pitch, home = 0.5 + (b.x * d) / P.length;
+  return Math.max(clamp(1.5 - dist(p, b) / CALM.near, 0, 1), clamp((0.36 - home) / 0.12, 0, 1));
+};
 
 // Twice a second, share out the jobs around the player on the ball: one runs in behind,
 // one comes short, one stays wide. Everyone else keeps the shape.
@@ -105,6 +133,10 @@ function offBall(m, p, lv) {
     const line = lastLine(m, p.team);
     if (P.offside && m.ball.owner >= 0) x = d * Math.min(x * d, line - 0.5 - 0.9 * (1 - lv.lead));
     p.tx = x; p.tz = p.runZ; p.sprint = !P.offside || p.runT > 0 || Math.abs(p.tx - p.x) > 4;
+    if (!m.arcade) { // a sprint when the ball can really come, a jog into position before that
+      const on = p.runT > 0 || (c.x * d > -P.length * 0.12 && dist(p, c) < 32);
+      p.sprint &&= on; p.pace = on ? 1 : CALM.jog / topSpeed(p, false);
+    }
     return;
   }
   if (plan && plan.short === p.i) spot = { x: c.x + plan.sx, z: c.z + plan.sz };
@@ -133,7 +165,8 @@ function offBall(m, p, lv) {
   if (P.offside) x = d * Math.min(x * d, lastLine(m, p.team) - 0.3);
   p.tx = clamp(x, -P.length / 2 + 1.5, P.length / 2 - 1.5);
   p.tz = clamp(z, -P.width / 2 + 1, P.width / 2 - 1);
-  p.sprint = hyp(p.tx - p.x, p.tz - p.z) > 9;
+  if (m.arcade) p.sprint = hyp(p.tx - p.x, p.tz - p.z) > 9;
+  else amble(m, p, p.tx, p.tz, plan?.short === p.i ? CALM.show : 0);
 }
 
 function defend(m, p, lv, rank) {
@@ -143,7 +176,7 @@ function defend(m, p, lv, rank) {
   if (b.held && c?.gk) {
     // Their keeper has it in their hands: nobody goes near, and everyone gets out of the box.
     const s = shapeSpot(m, p, false);
-    p.tx = d * Math.min(s.x * d, P.length / 2 - P.boxDepth - 1); p.tz = s.z; p.sprint = false;
+    p.tx = d * Math.min(s.x * d, P.length / 2 - P.boxDepth - 1); p.tz = s.z; p.sprint = false; p.pace = 1;
     return;
   }
   // A human presses with their own player, so computer teammates mostly jockey.
@@ -156,7 +189,7 @@ function defend(m, p, lv, rank) {
     const deep = Math.abs(c.x - goal.x) < P.length * 0.33;
     const off = helped && !deep ? 2.4 : rnd(m) < 0.5 ? 0.3 : 0.7;
     p.tx = cx + ((goal.x - cx) / g) * off; p.tz = cz + ((goal.z - cz) / g) * off;
-    p.sprint = dist(p, c) > (lv.lead > 0.9 ? 1.6 : 2.4);
+    p.sprint = dist(p, c) > (lv.lead > 0.9 ? 1.6 : 2.4); p.pace = 1;
     return;
   }
   const spot = shapeSpot(m, p, false);
@@ -180,7 +213,8 @@ function defend(m, p, lv, rank) {
     }
   }
   p.tx = spot.x; p.tz = spot.z;
-  p.sprint = hyp(spot.x - p.x, spot.z - p.z) > (lv.lead > 0.9 ? 4 : 7);
+  if (m.arcade) p.sprint = hyp(spot.x - p.x, spot.z - p.z) > (lv.lead > 0.9 ? 4 : 7);
+  else amble(m, p, spot.x, spot.z, rank === hunters ? 1 : alarm(m, p));
 }
 
 // Decide what to do with the ball. Returns an order for the match to carry out, or null.
@@ -267,7 +301,8 @@ function onBall(m, p, lv) {
 
 // Run the brain for every player that no human is steering.
 export function runBrains(m, order, tackle) {
-  const b = m.ball;
+  const b = m.ball, side = b.owner >= 0 ? m.players[b.owner].team : b.lastTeam;
+  readFlow(m, side === 0 ? 1 : side === 1 ? 0 : 0.5);
   for (const team of [0, 1]) {
     const lv = levelOf(m, team);
     const ours = b.owner >= 0 ? m.players[b.owner].team === team : b.target >= 0 && b.lastTeam === team;
@@ -276,6 +311,7 @@ export function runBrains(m, order, tackle) {
     const byBall = mates.filter((p) => !m.steered[p.i] && !(p.stun > 0) && !p.act?.lock).sort((a, c) => dist(a, b) - dist(c, b));
     for (const p of mates) {
       if (m.steered[p.i] || p.act?.lock) continue;
+      const pace = p.pace; p.pace = 1;
       if (b.owner === p.i) {
         const o = onBall(m, p, lv);
         if (o) order(p, o);
@@ -287,8 +323,7 @@ export function runBrains(m, order, tackle) {
         p.sprint = dist(p, p.chase) > 1.2;
         // Going to arrive early: keep coming to the ball rather than waiting for it.
         if (b.target === p.i && dist(p, b) < 9 && dist(p, p.chase) < 1) { p.tx = lerp(p.tx, b.x, 0.3); p.tz = lerp(p.tz, b.z, 0.3); }
-      } else if (ours) offBall(m, p, lv);
-      else defend(m, p, lv, rank);
+      } else { p.pace = pace; if (ours) offBall(m, p, lv); else defend(m, p, lv, rank); }
 
       const c = m.players[b.owner];
       if (c && c.team !== team && !b.held && p.tackleCd <= 0 && dist(p, b) < 1.25 && rnd(m) < lv.tackle * DT * (c.guard > 0 ? 0.4 : 1)) tackle(p, false);
@@ -319,6 +354,6 @@ export function meetPass(m, p) {
 export function steer(p) {
   const dx = p.tx - p.x, dz = p.tz - p.z, L = hyp(dx, dz);
   if (L < 0.25) return { x: 0, z: 0 };
-  const k = Math.min(1, L / 1.6) / L;
+  const k = (Math.min(1, L / 1.6) / L) * p.pace;
   return { x: dx * k, z: dz * k };
 }

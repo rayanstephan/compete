@@ -1,6 +1,6 @@
 // The match itself: one plain-data state object and a step function that moves it on by 1/60 s.
 // No drawing, sound or page code in here, so it can run in tests, or on a host for online play.
-import { ARCADE, BALL_R, DRIBBLE, DT, FORMATS, HELP, HOLD, SETKICK } from './constants.js';
+import { CALM, ARCADE, BALL_R, DRIBBLE, DT, FORMATS, HELP, HOLD, SETKICK } from './constants.js';
 import { clamp, dist, hyp, lerp, rnd } from './util.js';
 import { flyBall, hitWalls, newBall } from './ball.js';
 import { integrate, movePlayer, newPlayer, separate, turnTo } from './players.js';
@@ -39,6 +39,7 @@ export function createMatch(o) {
     arcade: !!FORMATS[format]?.arcade, streak: [0, 0], fire: -1, fireLeft: 0,      // arcade: goals in a row, and who is on fire
     flag: null, freeKick: false, restartWall: 0,                                                   // offside: see rules.js
     bench: (o.benches ?? [[], []]).map((l) => l.map((p) => ({ ...p }))), subsUsed: [0, 0], subQueue: [],
+    flow: { x: 0, z: 0, up: 0.5, cut: -1 },                                        // the run of play, for the teams' shape: see ai.js
     plans: [null, null],                                                           // who is making which run: see ai.js
     controllers: (o.humans ?? []).map((h) => newController(h.team, h.name)),
     human: [false, false], steered: {}, events: [], useBuffer: null, tick: 0,
@@ -448,13 +449,13 @@ export function step(m, inputs = []) {
         // The ball is out in front after a long touch: go and get it before doing anything else.
         const g = dist(p, b); v = { x: lerp(v.x, (b.x - p.x) / g, 0.85), z: lerp(v.z, (b.z - p.z) / g, 0.85) }; mult *= 1.04;
       }
-      if (p.act?.type !== 'skill') movePlayer(p, v.x, v.z, sprint, mult);
+      if (p.act?.type !== 'skill') movePlayer(p, v.x, v.z, sprint, mult, inp || has || p.gk || m.arcade ? 1 : lerp(1, CALM.ease, clamp((dist(p, b) - 3) / 6, 0, 1)));
       const sp = hyp(p.vx, p.vz);
       if (p.act?.type === 'smash') { /* shoulder first */ }
       else if (p.act?.type === 'skill' && p.act.kind === 'roulette') p.face += p.act.side * (2 * Math.PI) / p.act.dur * DT;
       else if (has && hyp(v.x, v.z) > 0.25) turnTo(p, Math.atan2(v.x, v.z), 12 - sp * 0.5);
-      else if (sp > 1.2) turnTo(p, Math.atan2(p.vx, p.vz));
-      else turnTo(p, Math.atan2(b.x - p.x, b.z - p.z), 6);
+      else if (sp > (inp || m.arcade ? 1.2 : 1.3)) turnTo(p, Math.atan2(p.vx, p.vz)); // at a slow walk they keep their chest to the ball, stepping sideways or back
+      else turnTo(p, Math.atan2(b.x - p.x, b.z - p.z), inp || m.arcade ? 6 : 4);
     }
     runAction(m, p);
     integrate(p);

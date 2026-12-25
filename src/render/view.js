@@ -10,9 +10,13 @@ import { fieldView } from './field-view.js';
 import { Arcade } from './arcade.js';
 import { Blast } from './blast.js';
 import { GoalSign, SIGN } from './goal-sign.js';
+import { LampShadows } from './lamp-shadows.js';
+import { Officials } from './officials.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const SIDE_FOV = 30;
+// The side camera, as television has it: far back with a long lens, so the stand fills the top and near and far players are
+// much the same size. TILT: how far it looks down, radians.
+const SIDE_FOV = 21, TILT = 0.275;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const KEEPER_KITS = [
   { shirt: '#39c06c', shirt2: '#39c06c', pattern: 'plain', sleeves: '#39c06c', shorts: '#1c5c38', socks: '#39c06c', number: '#0d1a14' },
@@ -25,9 +29,9 @@ export class MatchView {
     const s = (this.scene = new T.Scene()), P = match.pitch;
     this.cam = new T.PerspectiveCamera(30, 1, 0.5, 400);
     const { sky, map } = makeSky(renderer); s.add(sky); s.environment = map; s.environmentIntensity = 0.8; this.env = map;
-    s.fog = new T.Fog('#26324a', 45, 260);
-    s.add(new T.HemisphereLight('#dbe6ff', '#46503f', 1.05));
-    const sun = (this.sun = new T.DirectionalLight('#fff8ec', 3.5)); sun.castShadow = true;
+    s.fog = new T.Fog('#2b3547', 70, 330);
+    s.add(new T.HemisphereLight('#dbe6ff', '#4a5236', 1.3));
+    const sun = (this.sun = new T.DirectionalLight('#fff8ec', 3.15)); sun.castShadow = true; sun.shadow.intensity = 0.72;
     const area = 17; Object.assign(sun.shadow.camera, { left: -area * 1.25, right: area * 1.25, top: area, bottom: -area, near: 5, far: 80 });
     sun.shadow.mapSize.setScalar(quality === 'low' ? 1024 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; s.add(sun, sun.target);
     const rim = new T.DirectionalLight('#bcd4ff', 1.1); rim.position.set(-20, 24, -30); s.add(rim);
@@ -41,6 +45,8 @@ export class MatchView {
       s.add(mesh.group);
       return { mesh, anim: new Animator(mesh, (i * 0.37) % 1), prev: { x: p.x, z: p.z, face: p.face }, info };
     });
+    if (!match.arcade && !match.practice && !match.shootout) this.officials = new Officials(s, match, [...kits, ...this.keeperKits]);
+    this.people = [...this.players, ...(this.officials?.list ?? [])]; this.lamps = new LampShadows(s, this.people.length);
     this.ball = makeBall(); s.add(this.ball); this.prevBall = { ...match.ball };
 
     // Marker under the player you are steering, and an arrow at whoever a pass would find.
@@ -64,10 +70,10 @@ export class MatchView {
   resize(w, h) {
     this.cam.aspect = w / h; this.w = w; this.h = h;
     // Show a steady width of pitch: a phone held upright sees taller, not tiny players.
-    const P = this.m.pitch, want = P.length > 80 ? 36 : P.length > 60 ? 30 : 25.5;
+    const P = this.m.pitch, want = P.length > 80 ? 41 : P.length > 60 ? 30 : 25.5;
     const vis = this.cam.aspect > 1.2 ? want : want * lerp(0.55, 1, clamp((this.cam.aspect - 0.45) / 0.75, 0, 1));
     this.dist = vis / 2 / (Math.tan((SIDE_FOV * Math.PI) / 360) * this.cam.aspect);
-    this.dist = clamp(this.dist, 17, 62);
+    this.dist = clamp(this.dist, 24, 90);
     this.cam.updateProjectionMatrix();
   }
 
@@ -190,6 +196,8 @@ export class MatchView {
       if (holding && act?.type !== 'throw') { const h = v.mesh.bones; h.handL.getWorldPosition(_a); h.handR.getWorldPosition(_b); this.ball.position.copy(_a.add(_b).multiplyScalar(0.5)); this.ball.position.y += act?.type === 'ready' ? 0.06 : 0.02; this.ball.position.x += sn * 0.06; this.ball.position.z += cs * 0.06; }
     });
 
+    this.officials?.update(dt); this.lamps.update(this.people);
+
     // Markers
     let lead = null;
     m.controllers.forEach((c, i) => {
@@ -233,10 +241,10 @@ export class MatchView {
     const k = jump ? 1 : 1 - Math.exp(-dt * (near < 0.6 ? 3 : 4.2));
     this.focus.x += (tx - this.focus.x) * k; this.focus.z += (tz - this.focus.z) * k; this.zoom += (near - this.zoom) * (jump ? 1 : 1 - Math.exp(-dt * 2.2));
     this.tilt = lerp(this.tilt ?? 0, low, jump ? 1 : 1 - Math.exp(-dt * 2.2));
-    const d = this.dist * this.zoom, up = lerp(0.42, 0.17, this.tilt);
-    this.shake *= Math.exp(-dt * 7); const n = (this.clock = (this.clock ?? 0) + dt * 1000), shake = this.shake + this.blast.quake * 0.011 * d;
+    const d = this.dist * this.zoom, up = lerp(TILT, 0.17, this.tilt);
+    this.shake *= Math.exp(-dt * 7); const n = (this.clock = (this.clock ?? 0) + dt * 1000), shake = this.shake + this.blast.quake * 0.008 * d;
     this.cam.position.set(this.focus.x * 0.94 + Math.sin(n * 0.05) * shake, d * Math.sin(up) + 0.8 + Math.cos(n * 0.061) * shake, this.focus.z + d * Math.cos(up));
-    this.cam.lookAt(this.focus.x, 0.7 + this.tilt * 0.35, this.focus.z - (1 - this.tilt) * this.dist * 0.045);
+    this.cam.lookAt(this.focus.x, 0.7 + this.tilt * 0.35, this.focus.z - (1 - this.tilt) * this.dist * 0.05);
     this.sun.position.set(this.focus.x + 13, 30, this.focus.z + 15); this.sun.target.position.set(this.focus.x, 0, this.focus.z - 1);
   }
 
@@ -259,6 +267,6 @@ export class MatchView {
     this.near = i; this.players[i]?.mesh.closeUp(true);
   }
 
-  dispose() { this.players.forEach((p) => p.mesh.dispose()); this.stadium.dispose(); this.arcade?.dispose(); this.blast.dispose(); this.kick.dispose(); this.sign?.dispose(); this.env.dispose(); this.sun.shadow.dispose?.(); this.scene.clear(); }
+  dispose() { this.players.forEach((p) => p.mesh.dispose()); this.officials?.dispose(); this.lamps.dispose(); this.stadium.dispose(); this.arcade?.dispose(); this.blast.dispose(); this.kick.dispose(); this.sign?.dispose(); this.env.dispose(); this.sun.shadow.dispose?.(); this.scene.clear(); }
 }
 const _a = new T.Vector3(), _b = new T.Vector3();

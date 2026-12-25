@@ -17,10 +17,10 @@ function pitchMarks(P, W, H, size) {
   const blot = (x, y, r, col) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${col})`); q.addColorStop(1, `rgba(${col.replace(/[^,]+$/, '0')})`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
   for (let i = 0; i < 1500; i++) blot(Math.random() * c.width, Math.random() * c.height, (0.3 + Math.random() ** 2 * 5) * k, `0,${Math.random() < 0.5 ? 60 : 200},0,${0.05 + Math.random() * 0.09}`);
   g.globalCompositeOperation = 'lighter';
-  for (const e of [-1, 1]) for (let i = 0; i < 60; i++) blot(X(e * (L / 2 - Math.random() ** 1.6 * 5)), Y((Math.random() + Math.random() - 1) * P.goalW * 0.62), (0.15 + Math.random() * 0.75) * k, `0,0,255,${0.04 + Math.random() * 0.09}`);
+  for (const e of [-1, 1]) for (let i = 0; i < 60; i++) blot(X(e * (L / 2 - Math.random() ** 1.6 * 5)), Y((Math.random() + Math.random() - 1) * P.goalW * 0.62), (0.15 + Math.random() * 0.75) * k, `0,0,255,${0.06 + Math.random() * 0.13}`);
   for (let i = 0; i < 90; i++) blot(X((Math.random() - 0.5) * L), Y((Math.random() - 0.5) * B), (0.05 + Math.random() * 0.16) * k, '0,0,255,.12');
   g.strokeStyle = g.fillStyle = 'rgb(240,0,0)'; g.lineWidth = Math.max(2, 0.115 * k);
-  const rect = (x, y, w, h) => g.strokeRect(X(x), Y(y), w * k, h * k), arc = (x, y, r, a = 0, b = 7) => { g.beginPath(); g.arc(X(x), Y(y), r * k, a, b); g.stroke(); }, dot = (x, y) => { g.beginPath(); g.arc(X(x), Y(y), 0.14 * k, 0, 7); g.fill(); };
+  const rect = (x, y, w, h) => g.strokeRect(X(x), Y(y), w * k, h * k), arc = (x, y, r, a = 0, b = 7) => { g.beginPath(); g.arc(X(x), Y(y), r * k, a, b); g.stroke(); }, dot = (x, y) => { g.beginPath(); g.arc(X(x), Y(y), 0.11 * k, 0, 7); g.fill(); };
   rect(-L / 2, -B / 2, L, B); g.beginPath(); g.moveTo(X(0), Y(-B / 2)); g.lineTo(X(0), Y(B / 2)); g.stroke(); arc(0, 0, P.circle); dot(0, 0);
   for (const e of [-1, 1]) {
     rect(e < 0 ? -L / 2 : L / 2 - P.boxDepth, -P.boxHalf, P.boxDepth, P.boxHalf * 2);
@@ -42,16 +42,23 @@ const shade = (hex, k) => `#${new T.Color(hex).multiplyScalar(k).getHexString()}
 const lum = (hex) => { const c = new T.Color(hex); return c.r * 0.3 + c.g * 0.59 + c.b * 0.11; };
 const fit = (g, p, x, y, w, h) => { if (!p) return; const a = p.naturalWidth || p.width, b = p.naturalHeight || p.height, k = Math.min(w / a, h / b); g.drawImage(p, x - (a * k) / 2, y - (b * k) / 2, a * k, b * k); };
 
-// The screens round the pitch: long, dark adverts with a glow, and each club's name beside its badge.
-function paintBoards(c, home, away, badges) {
-  const g = c.getContext('2d'), A = home.kits.home, B = away.kits.home, items = [['ComPete', '#070b18', '#16244a', '#f2c230'], [home.name, shade(A.shirt, 0.16), shade(A.shirt, 0.72), lum(A.shirt) > 0.4 ? '#ffffff' : A.number, badges[0]], ['Play fair', '#04140e', '#0d4a32', '#e9f4ee'], [away.name, shade(B.shirt, 0.16), shade(B.shirt, 0.72), lum(B.shirt) > 0.4 ? '#ffffff' : B.number, badges[1]]];
-  items.forEach(([t, dark, bright, ink, badge], i) => {
-    const x = i * 512, q = g.createLinearGradient(x, 0, x + 512, 0); q.addColorStop(0, dark); q.addColorStop(0.5, bright); q.addColorStop(1, dark); g.save(); g.beginPath(); g.rect(x, 0, 512, 128); g.clip(); g.fillStyle = q; g.fillRect(x, 0, 512, 128);
-    g.globalAlpha = 0.09; g.fillStyle = '#ffffff'; for (let j = -2; j < 14; j++) { g.beginPath(); g.moveTo(x + j * 44, 128); g.lineTo(x + j * 44 + 70, 0); g.lineTo(x + j * 44 + 76, 0); g.lineTo(x + j * 44 + 6, 128); g.fill(); }
-    g.globalAlpha = 1; g.fillStyle = ink; g.font = FONT.replace('{}', 74); g.textAlign = 'center'; g.textBaseline = 'middle'; const w = Math.min(badge ? 360 : 440, g.measureText(t.toUpperCase()).width), off = badge ? 54 : 0; g.fillText(t.toUpperCase(), x + 256 + off, 68, badge ? 360 : 440); fit(g, badge, x + 256 - w / 2 - 8, 64, 92, 104); g.restore();
+// The screens round the pitch. As at a real ground one name at a time fills the whole length, over and over, and every few
+// seconds the next one takes its place. ADS made-up names, each with its own lettering; the two clubs come in between.
+const ADS = [['ComPete', '#0a1226', '#f2c230', '900 84px "Sofia Narrow", "Arial Narrow", Arial, sans-serif', true], ['play fair', '#f2f3ef', '#0d6a43', 'italic 700 80px Georgia, "Times New Roman", serif'], ['GOAL FRUIT', '#c8401c', '#fff3dc', '800 66px "Trebuchet MS", Verdana, sans-serif'], ['nightowl radio', '#2a1a52', '#d9c8ff', '600 70px "Helvetica Neue", Arial, sans-serif'], ['Boot Room', '#e8e4da', '#1a1c20', 'italic 900 78px "Arial Black", Arial, sans-serif']];
+const ROW = 128, ROWS = ADS.length + 2;
+function paintBoards(c, light, home, away, badges) { // light: a small picture of the same rows, for the glow on the grass
+  const g = c.getContext('2d'), club = (t, badge) => [t.name.toUpperCase(), shade(t.kits.home.shirt, 0.62), lum(t.kits.home.shirt) > 0.4 ? '#14161c' : '#ffffff', FONT.replace('{}', 80), true, badge], rows = [ADS[0], club(home, badges[0]), ADS[1], ADS[2], club(away, badges[1]), ADS[3], ADS[4]];
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  rows.forEach(([t, back, ink, font, caps, badge], r) => {
+    const y = r * ROW; g.save(); g.beginPath(); g.rect(0, y, 2048, ROW); g.clip(); g.fillStyle = back; g.fillRect(0, y, 2048, ROW); light.fillStyle = back; light.fillRect(0, r * 8, 8, 8);
+    const words = caps ? t.toUpperCase() : t; g.font = font; const icon = badge || r === 0 || r % 3 === 0 ? 96 : 0, gap = 76, one = g.measureText(words).width + icon + gap, n = Math.max(2, Math.round(2048 / one)), k = 2048 / n / one;
+    for (let i = 0; i < n; i++) { g.save(); g.translate((i * 2048) / n + (gap * k) / 2, y + 66); g.scale(k, Math.min(1.08, k)); if (badge) fit(g, badge, 42, -2, 84, 98); else if (icon) { g.strokeStyle = ink; g.lineWidth = 11; g.beginPath(); g.arc(40, -4, 27, r, r + 5); g.stroke(); g.fillStyle = ink; g.beginPath(); g.arc(40, -4, 10, 0, 7); g.fill(); } g.fillStyle = ink; g.fillText(words, icon, 0); g.restore(); }
+    g.restore();
   });
-  g.fillStyle = 'rgba(0,0,0,.14)'; for (let x = 0; x < 2048; x += 4) g.fillRect(x, 0, 1, 128); for (let y = 0; y < 128; y += 4) g.fillRect(0, y, 2048, 1); // lamps of the screen
+  g.fillStyle = 'rgba(0,0,0,.12)'; for (let x = 0; x < 2048; x += 4) g.fillRect(x, 0, 1, ROW * ROWS); for (let y = 0; y < ROW * ROWS; y += 4) g.fillRect(0, y, 2048, 1); // lamps of the screen
 }
+// Show row r on every screen. part: 0..1, how far the next one has rolled in.
+const showRow = (boards, r, part = 0) => { for (const t of boards) t.offset.y = 1 - (r + 1 + part) / ROWS; };
 // The big screens show the score, as in the match.
 function paintScore(c, home, away, badges, score, minute) {
   const g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 0, 512); q.addColorStop(0, '#060a16'); q.addColorStop(1, '#13264a'); g.fillStyle = q; g.fillRect(0, 0, 1024, 512); g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -75,27 +82,35 @@ function townPicture() {
   return tex(c);
 }
 
+// No two pitches are the same green or mown the same way. TURF: colour of the light bands and of the dark ones.
+const TURF = [[[0.72, 1.22, 0.10], [0.56, 1.02, 0.07]], [[0.66, 1.18, 0.20], [0.53, 1.01, 0.15]], [[0.62, 1.20, 0.13], [0.48, 1.00, 0.10]], [[0.78, 1.20, 0.15], [0.63, 1.04, 0.11]]];
+const MOW = [[5.5, 0], [9.5, 0], [5.5, 5.5], [8, 8], [5.5, 0], [12, 0]]; // metres: width of the bands across the pitch, and of those along it (0: none)
+const pickBy = (id, k, list) => { let h = 2166136261 ^ k; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return list[((h ^ (h >>> 13)) >>> 0) % list.length]; };
+
 export function makeStadium(P, home, away, quality) {
   const group = new T.Group(), ground = group, W = P.length + 14, H = P.width + 12, u = { time: { value: 0 }, joy: { value: 0 }, wave: { value: new T.Vector4(0, 0, 0, 0) }, glow: { value: new T.Color(0, 0, 0) } }, low = quality === 'low';
   // Pitch: a ray-traced tile of real blades, read at two sizes so the repeat never shows.
-  const mat = new T.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.12 }), marks = { value: pitchMarks(P, W, H, low ? 2048 : P.length > 80 ? 4096 : 2560) };
-  const bands = Math.round(P.length / 5.5 / 2) * 2, sz = { value: new T.Vector4(W, H, P.length / bands, P.length / 2) };
+  const mat = new T.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0 }), marks = { value: pitchMarks(P, W, H, low ? 2048 : P.length > 80 ? 4096 : 2560) };
+  const [across, along] = pickBy(home.id, 3, MOW), even = (len, w) => len / (Math.max(1, Math.round(len / w / 2)) * 2), sz = { value: new T.Vector4(W, H, even(P.length, across), P.length / 2) };
+  const mow = { value: new T.Vector2(along ? even(P.width, along) : 0, P.width / 2) }, turf = { value: pickBy(home.id, 7, TURF).map((c) => new T.Vector3(...c)) };
   mat.onBeforeCompile = (s) => {
-    s.uniforms.blades = { value: GRASS }; s.uniforms.marks = marks; s.uniforms.sz = sz;
+    s.uniforms.blades = { value: GRASS }; s.uniforms.marks = marks; s.uniforms.sz = sz; s.uniforms.mow = mow; s.uniforms.turfs = turf;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = position.xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform sampler2D blades, marks; uniform vec4 sz;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform sampler2D blades, marks; uniform vec4 sz; uniform vec2 mow; uniform vec3 turfs[2];')
       .replace('#include <map_fragment>', `#include <map_fragment>
         const vec3 MEAN = vec3(0.091, 0.148, 0.040);
         vec3 g1 = texture2D(blades, vG / 0.8).rgb, g2 = texture2D(blades, mat2(0.8, 0.6, -0.6, 0.8) * vG / 5.3, 3.2).rgb, g3 = texture2D(blades, mat2(0.28, -0.96, 0.96, 0.28) * vG / 31.0, 4.6).rgb; // the last two blurred: tufts and patches
         vec3 m = texture2D(marks, vec2(vG.x / sz.x + 0.5, 0.5 - vG.y / sz.y)).rgb;
         float fine = dot(g1, vec3(0.3, 0.6, 0.1)) / 0.12, mid = dot(g2, vec3(0.3, 0.6, 0.1)) / 0.12, big = dot(g3, vec3(0.3, 0.6, 0.1)) / 0.12;
-        float band = sin((vG.x + sz.w) / sz.z * 3.14159), stripe = smoothstep(-0.12, 0.12, band + (mid - 1.0) * 0.12) * 2.0 - 1.0; // rolled towards us, then away
-        if (abs(vG.x) > sz.w) stripe *= 0.4;
-        vec3 turf = mix(MEAN, g1, 0.95) * mix(1.0, mid, 0.26) * mix(1.0, big, 0.45) * (1.0 + (m.g - 0.5) * 1.1);
-        turf *= (1.0 + 0.15 * stripe) * mix(vec3(0.66, 0.98, 0.36), vec3(0.72, 0.98, 0.34), 0.5 - 0.5 * stripe);
+        float edge = (mid - 1.0) * 0.05, band = smoothstep(-0.05, 0.05, sin((vG.x + sz.w) / sz.z * 3.14159) + edge) * 2.0 - 1.0; // rolled towards us, then away, with a clean edge
+        if (mow.x > 0.0) band = band * 0.5 + (smoothstep(-0.05, 0.05, sin((vG.y + mow.y) / mow.x * 3.14159) + edge) - 0.5);
+        if (abs(vG.x) > sz.w) band *= 0.4;
+        vec3 grain = mix(MEAN, g1, 0.95) / MEAN * mix(1.0, mid, 0.14) * mix(1.0, big, 0.07) * (1.0 + (m.g - 0.5) * 0.22); // hardly any clouds: real turf is even, with fine grain
+        vec3 turf = vec3(0.158, 0.15, 0.142) * mix(vec3(dot(grain, vec3(0.3, 0.6, 0.1))), grain, 0.35) * mix(turfs[1], turfs[0], 0.5 + 0.62 * band);
         turf = mix(turf, vec3(0.17, 0.135, 0.07) * (0.5 + 0.5 * fine), clamp(m.b * (0.75 + 0.6 * (mid - 1.0)), 0.0, 0.65));
-        float line = smoothstep(0.28, 0.62, m.r + (fine - 1.0) * 0.10); turf = mix(turf, vec3(0.86, 0.89, 0.84) * (0.62 + 0.38 * min(fine, 1.5)), line * 0.93);
-        diffuseColor.rgb = turf * 0.54;`);
+        float line = smoothstep(0.28, 0.62, m.r + (fine - 1.0) * 0.10); turf = mix(turf, vec3(0.74, 0.78, 0.66) * (0.45 + 0.55 * min(fine, 1.5)), line * 0.86);
+        diffuseColor.rgb = turf * 0.54;`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.15;'); // grass has no shine: it would wash the green out to grey
   };
   const pitch = new T.Mesh(new T.PlaneGeometry(W, H).rotateX(-Math.PI / 2), mat); pitch.receiveShadow = true; group.add(pitch);
   const paving = CONCRETE.clone(); paving.repeat.set((W + 60) / 4, (H + 60) / 4); const apron = new T.Mesh(new T.PlaneGeometry(W + 60, H + 60).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: paving, color: '#3d4248', roughness: 0.95, envMapIntensity: 0.2 })); apron.position.y = -0.03; group.add(apron);
@@ -108,7 +123,7 @@ export function makeStadium(P, home, away, quality) {
     const gx = (e * P.length) / 2, w = P.goalW, h = P.goalH, d = 1.5, top = 0.9;
     for (const z of [-1, 1]) { bar(h, gx, h / 2, (z * w) / 2); bar(Math.hypot(h, d - top), gx + e * (d + top) / 2, h / 2, (z * w) / 2, 0, e * Math.atan2(d - top, h), 0.025); bar(top, gx + e * top / 2, h, (z * w) / 2, 0, Math.PI / 2, 0.025); }
     bar(w + 0.12, gx, h, 0, Math.PI / 2);
-    const nm = (rx, ry) => { const t = net.clone(); t.repeat.set(rx, ry); return new T.MeshBasicMaterial({ map: t, color: '#dfe6ea', transparent: true, opacity: 0.62, side: T.DoubleSide, depthWrite: false }); };
+    const nm = (rx, ry) => { const t = net.clone(); t.repeat.set(rx, ry); return new T.MeshBasicMaterial({ map: t, color: '#dfe6ea', transparent: true, opacity: 0.8, side: T.DoubleSide, depthWrite: false }); };
     // One bendable sheet: up the back, then over the top.
     const nu = 16, nv = 12, g = new T.PlaneGeometry(1, 1, nu, nv), pos = g.attributes.position, rest = [];
     for (let i = 0; i < pos.count; i++) {
@@ -129,13 +144,13 @@ export function makeStadium(P, home, away, quality) {
   }
 
   // Screens round three sides, with a gap for the tunnel, and their light on the grass in front of them.
-  const badges = [], [bc] = canvas(2048, 128), [sc] = canvas(1024, 512), [fc] = canvas(1024, 512), bt = tex(bc, { wrapS: T.RepeatWrapping }), st = tex(sc), ft = tex(fc), boards = [], shell = new T.MeshBasicMaterial({ color: '#0c0e12' });
+  const badges = [], [bc] = canvas(2048, ROW * ROWS), [sc] = canvas(1024, 512), [fc] = canvas(1024, 512), [lc] = canvas(8, ROWS * 8), gt = tex(lc, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.NearestFilter, minFilter: T.NearestFilter, generateMipmaps: false }), bt = tex(bc, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }), st = tex(sc), ft = tex(fc), boards = [], shell = new T.MeshBasicMaterial({ color: '#0c0e12' });
   let said = '', gone = false; const score = (s = [0, 0], minute = "0'") => { const now = s.join() + minute; if (now === said) return; said = now; paintScore(sc, home, away, badges, s, minute); st.needsUpdate = true; };
-  const paint = () => { paintBoards(bc, home, away, badges); paintFlags(fc, home, badges[0]); const was = said; said = ''; if (was) paintScore(sc, home, away, badges, ...last); else score(); said = was || said; for (const t of [st, ft, ...boards]) t.needsUpdate = true; }; let last = [[0, 0], "0'"];
+  const paint = () => { paintBoards(bc, lc.getContext('2d'), home, away, badges); paintFlags(fc, home, badges[0]); const was = said; said = ''; if (was) paintScore(sc, home, away, badges, ...last); else score(); said = was || said; for (const t of [st, ft, ...boards]) t.needsUpdate = true; }; let last = [[0, 0], "0'"];
   const board = (len, x, z, ry, y = 0.5, h = 0.95, m = 16, bright = 1.05, into = group) => {
-    const t = bt.clone(); t.repeat.x = len / m; const b = new T.Mesh(new T.BoxGeometry(len, h, 0.14), [shell, shell, shell, shell, new T.MeshBasicMaterial({ map: t, color: new T.Color(bright, bright, bright) }), shell]); b.position.set(x, y, z); b.rotation.y = ry; into.add(b); boards.push(t);
-    const g = new T.PlaneGeometry(len, 2.6, 1, 4), p = g.attributes.position, c = [], uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const d = 0.5 - p.getY(i) / 2.6, l = 0.16 * (1 - d) ** 2.4; c.push(l, l, l); uv.setY(i, 0.5); } g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
-    const glow = new T.Group(), f = new T.Mesh(g.rotateX(-Math.PI / 2).translate(0, 0, 1.37), new T.MeshBasicMaterial({ map: Object.assign(t.clone(), { minFilter: T.LinearMipmapNearestFilter }), vertexColors: true, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); f.material.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, 6.0);'); }; boards.push(f.material.map); f.position.y = 0.018; glow.add(f); glow.position.set(x, 0, z); glow.rotation.y = ry; into.add(glow);
+    const t = bt.clone(); t.repeat.set(len / m, 1 / ROWS); const b = new T.Mesh(new T.BoxGeometry(len, h, 0.14), [shell, shell, shell, shell, new T.MeshBasicMaterial({ map: t, color: new T.Color(bright, bright, bright) }), shell]); b.position.set(x, y, z); b.rotation.y = ry; into.add(b); boards.push(t);
+    const g = new T.PlaneGeometry(len, 2.6, 1, 4), p = g.attributes.position, c = [], uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const d = 0.5 - p.getY(i) / 2.6, l = 0.07 * (1 - d) ** 2.4; c.push(l, l, l); uv.setY(i, 0.5); } g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+    const glow = new T.Group(), f = new T.Mesh(g.rotateX(-Math.PI / 2).translate(0, 0, 1.37), new T.MeshBasicMaterial({ map: gt.clone(), vertexColors: true, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));  f.material.map.repeat.set(1, 1 / ROWS); boards.push(f.material.map); f.position.y = 0.018; glow.add(f); glow.position.set(x, 0, z); glow.rotation.y = ry; into.add(glow);
   };
   const arcade = !!P.corner, open = arcade ? 0 : 3.4, half = (W - 1) / 2 - open; if (open) for (const e of [-1, 1]) board(half, e * (open + half / 2), -H / 2 + 0.4, 0); else board(W - 1, 0, -H / 2 + 0.4, 0); board(H - 6, -W / 2 + 0.4, -1, Math.PI / 2); board(H - 6, W / 2 - 0.4, -1, -Math.PI / 2);
 
@@ -143,7 +158,7 @@ export function makeStadium(P, home, away, quality) {
   // The stands round the left, far and right sides. The fourth side is left open for the match camera. bowl(true) builds
   // the stand that shuts it; fourthSide() makes it the first time a camera turns that way.
   const bowl = (closing) => {
-    const ribbon = bt.clone(); boards.push(ribbon); const s = makeStand({ x0, H, closing, sideEnd, closeR, low, art, ribbon, tunnel: !arcade }), { group: g, pt, at, LEN } = s, { random } = Math; ground.add(g); const crew = [];
+    const ribbon = bt.clone(); ribbon.repeat.y = 1 / ROWS; boards.push(ribbon); const s = makeStand({ x0, H, closing, sideEnd, closeR, low, art, ribbon, tunnel: !arcade }), { group: g, pt, at, LEN } = s, { random } = Math; ground.add(g); const crew = [];
     for (const c of s.corner) { const [x, y, z] = pt(c, s.edge + 0.6, s.roof - 4.1), [, , nx, nz] = at(c), m = new T.Mesh(new T.BoxGeometry(10.4, 5.2, 0.5), [shell, shell, shell, shell, new T.MeshBasicMaterial({ map: st, color: new T.Color(1.15, 1.15, 1.15), fog: false }), shell]); m.position.set(x, y, z); m.rotation.set(0.1, Math.atan2(-nx, -nz), 0, 'YXZ'); g.add(m); }
     { const b = new Batch(); let k = 0; for (let c = 5; c < LEN - 6; c += 8 + random() * 7) { const w = 3.4 + random() * 1.6; if (Math.abs(c - LEN / 2) < 14 || at(c - w)[2] !== at(c + w)[2]) continue; const i = k++ % 8, u0 = (i % 2) / 2, v1 = 1 - (i >> 1) / 4, a = -0.03; b.quad([pt(c - w / 2, a, 0.12), pt(c + w / 2, a, 0.12), pt(c + w / 2, a, 1.24), pt(c - w / 2, a, 1.24)], [[u0, v1 - 0.25], [u0 + 0.5, v1 - 0.25], [u0 + 0.5, v1], [u0, v1]], [0.6, 0.6, 0.85, 0.85]); }
       if (!arcade && !closing) b.quad([pt(LEN / 2 - 2.6, -0.2, 2.72), pt(LEN / 2 + 2.6, -0.2, 2.72), pt(LEN / 2 + 2.6, -0.2, 3.5), pt(LEN / 2 - 2.6, -0.2, 3.5)], [[0, 0.5], [0.5, 0.5], [0.5, 0.75], [0, 0.75]], 0.95); g.add(b.mesh({ map: ft })); }
@@ -169,7 +184,7 @@ export function makeStadium(P, home, away, quality) {
     }
     g.add(solid.mesh(), cover.mesh({ transparent: true, opacity: 0.32, depthWrite: false, color: '#dfeaf2' }));
   };
-  const main = bowl(false); let fourth = null; paint(); [home, away].forEach((t, i) => badgeImage(t).then((p) => { badges[i] = p; if (!gone) paint(); }).catch(() => {}));
+  const main = bowl(false); u.time.value = Math.random() * 60; let fourth = null; paint(); [home, away].forEach((t, i) => badgeImage(t).then((p) => { badges[i] = p; if (!gone) paint(); }).catch(() => {}));
 
   return {
     group, stats: { crowd: main.crowd }, seats: main.fans, score(s, minute) { last = [[...s], minute]; score(s, minute); },
@@ -180,7 +195,7 @@ export function makeStadium(P, home, away, quality) {
     update(dt, joy, hit, blast) {
       if (blast) { const t = blast.time.value; u.wave.value.set(blast.at.x, blast.at.z, blast.ending ? u.wave.value.z * Math.exp(-dt * 2) : t < 6 ? Math.min(1, blast.power) : 0, t); u.glow.value.copy(blast.colour).multiplyScalar(blast.lit * 0.8); }
       u.time.value += dt; u.joy.value += (joy - u.joy.value) * Math.min(1, dt * 3);
-      boards.forEach((t) => { t.offset.x = (t.offset.x + dt * 0.012) % 1; });
+      const show = u.time.value / 11, r = Math.floor(show); showRow(boards, r % ROWS, Math.max(0, (show - r - 0.95) / 0.05));
       flags.forEach((f, i) => { f.rotation.y = Math.sin(u.time.value * 1.7 + i) * 0.4; });
       for (const e of [-1, 1]) {
         const q = nets[e], on = hit && hit.side === e ? hit : null; if (!on && !q.live) continue; q.live = !!on;
