@@ -22,6 +22,12 @@ const [D] = await Promise.all([load(), loadPaint()]);
 export const BONES = D.bones;
 const TURN_IN = 0.35, DOWN = new T.Vector3(0, -1, 0), ONE = new T.Vector3(1, 1, 1);
 
+// MakeHuman starts the upper arm well out in the shoulder muscle. The real joint is further in and up, in line with the arm: 3.5 cm on an adult.
+for (const who of ['adult', 'child']) for (const s of ['L', 'R']) {
+  const arm = D[who]['arm' + s], fore = D[who]['fore' + s];
+  for (const i of [1, 2, 3]) arm[i] -= (fore[i] - arm[i]) * 0.135;
+}
+
 // The skeleton at rest, for the adult and for the ten-year-old.
 function rig(who) {
   const at = {}, turn = {}, inv = [], off = {};
@@ -40,6 +46,46 @@ const HEAD_SIZE = { adult: 1, child: 0.96 };
 
 const hash = (s, k) => { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; };
+
+// Arms need more than one bone for each half. The upper arm turns about its own length little by little from the shoulder down, and the
+// forearm from the elbow to the hand; with the whole turn in one joint, sleeve and skin are wrung there. And a bent elbow has a point at
+// the back and a crease in front, where skin shared by two bones would go round like a hose. So the skin also hangs on helpers, which
+// follow the real bones: nobody else needs to know about them.
+const HELPERS = ['L', 'R'].flatMap((s) => [
+  { at: 'arm' + s, turn: 'arm' + s, k: -1 }, { at: 'arm' + s, turn: 'arm' + s, k: -0.5 }, // the upper arm without its turn, and with half of it
+  { at: 'fore' + s, turn: 'hand' + s, k: 1 }, // the forearm, turned as far as the hand
+  { at: 'fore' + s, elbow: true }]); // half way through the bend, and pushed out a little
+const step01 = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, _t = new T.Matrix4(), _h = new T.Quaternion(), _d = new T.Vector3();
+function helpers(bones) {
+  const list = HELPERS.map(() => new T.Bone());
+  const follow = () => HELPERS.forEach(({ at, turn, k, elbow }, i) => {
+    const b = bones[at], to = list[i].matrixWorld;
+    if (elbow) {
+      _d.set(0, -1, 0).applyQuaternion(b.quaternion); const bend = Math.sqrt(Math.max(0, (1 + _d.y) / 2)); _d.y = 0; _d.normalize().multiplyScalar(-0.016 * step01(0.1, 0.75, bend)); // away from where the forearm goes
+      _t.compose(_d.add(b.position), _h.identity().slerp(b.quaternion, 0.5), ONE); to.multiplyMatrices(b.parent.matrixWorld, _t);
+    } else {
+      const { y, w } = bones[turn].quaternion, sure = step01(0.04, 0.2, y * y + w * w); let a = 2 * Math.atan2(y, w); a -= 2 * Math.PI * Math.round(a / (2 * Math.PI)); // straight overhead there is no telling turn from swing
+      to.multiplyMatrices(b.matrixWorld, _t.makeRotationY(a * k * sure));
+    }
+  });
+  return { list, follow };
+}
+// Shares the weight of the arm bones out over the helpers. pos: the adult at rest, point: which place in it each vertex is.
+function shareArms(si, sw, pos, point) {
+  const { at } = RIGS.adult, d = new T.Vector3(), id = (n) => D.bones.indexOf(n), line = (a, b) => { const u = at[b].clone().sub(at[a]); return { from: at[a], u: u.divideScalar(u.lengthSq()) }; };
+  const arms = ['L', 'R'].map((s, k) => ({ arm: id('arm' + s), fore: id('fore' + s), first: D.bones.length + k * 4, upper: line('arm' + s, 'fore' + s), lower: line('fore' + s, 'hand' + s) }));
+  for (let i = 0; i < point.length; i++) {
+    const w = new Map(), add = (j, v) => { if (v > 0) w.set(j, (w.get(j) ?? 0) + v); }, along = (l) => d.fromArray(pos, point[i] * 3).divideScalar(18000).sub(l.from).dot(l.u);
+    for (let k = 0; k < 4; k++) add(si[i * 4 + k], sw[i * 4 + k]);
+    for (const A of arms) {
+      const up = w.get(A.arm) ?? 0, low = w.get(A.fore) ?? 0, sum = up + low; if (!sum) continue; w.delete(A.arm); w.delete(A.fore);
+      const e = step01(0.12, 0.88, low / sum), mid = 1 - Math.abs(2 * e - 1), a = sum * Math.max(0, 1 - 2 * e), f = sum * Math.max(0, 2 * e - 1), t = 2 * Math.min(1, Math.max(0, (along(A.upper) - 0.05) / 0.8)), h = step01(0.25, 1, along(A.lower));
+      add(A.first, a * (1 - t)); add(A.first + 1, a * (1 - Math.abs(1 - t))); add(A.arm, a * (t - 1)); add(A.first + 3, sum * mid); add(A.fore, f * (1 - h)); add(A.first + 2, f * h);
+    }
+    const top = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((a, [, v]) => a + v, 0) || 1; let left = 255;
+    for (let k = 3; k >= 0; k--) { const [j, v] = top[k] ?? [0, 0], q = k ? Math.round((v / sum) * 255) : left; si[i * 4 + k] = j; sw[i * 4 + k] = q; left -= q; }
+  }
+}
 
 // Fills in what a look leaves out. Players without measurements (see data/faces) get a made-up look that stays the same.
 const PLAIN = { long: 'wavy', bun: 'tied', curly: 'curls' }, OWN = [];
@@ -88,6 +134,7 @@ function geometry(level, look, mix) {
   if (!shared.has(level)) {
     const uv = new Float32Array(V * 2), si = new Uint8Array(V * 4), sw = new Uint8Array(V * 4);
     for (let i = 0; i < V; i++) { uv[i * 2] = L.uv[i * 2] / 65535; uv[i * 2 + 1] = 1 - L.uv[i * 2 + 1] / 65535; const a = L.point[i] * 4; for (let k = 0; k < 4; k++) { si[i * 4 + k] = L.joints[a + k]; sw[i * 4 + k] = L.weights[a + k]; } }
+    shareArms(si, sw, L.pos, L.point);
     shared.set(level, { uv: new T.BufferAttribute(uv, 2), skinIndex: new T.BufferAttribute(si, 4), skinWeight: new T.BufferAttribute(sw, 4, true), index: new T.BufferAttribute(L.index.slice(), 1) });
   }
   const g = new T.BufferGeometry(), s = shared.get(level); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3));
@@ -153,7 +200,9 @@ export function makePlayerMesh(info, kit, { keeper = false, detail = 512, shadow
     hair.forEach((h, k) => { if (h) h.visible = k === i; });
   };
   const home = detail >= 1024 ? 0 : 1; level(home);
-  mesh.bind(new T.Skeleton(list, R.inv), new T.Matrix4());
+  const extra = helpers(bones), skeleton = new T.Skeleton([...list, ...extra.list], [...R.inv, ...HELPERS.map((h) => R.inv[D.bones.indexOf(h.at)])]);
+  skeleton.update = function () { extra.follow(); T.Skeleton.prototype.update.call(this); };
+  mesh.bind(skeleton, new T.Matrix4());
   mesh.castShadow = shadow; mesh.receiveShadow = shadow; mesh.frustumCulled = false;
   const k = info.height / (look.young ? 160 : 180); root.scale.setScalar(k);
   const setKit = (kk) => {
