@@ -4,7 +4,7 @@ import * as T from '../../vendor/three.js';
 import { canvas } from './stands.js';
 
 // Which way each falls, how long for someone 1 m tall, and how dark.
-const LAMPS = [[1.05, 0.5, 1.2, 0.12], [0.75, -0.8, 1.4, 0.08], [-1, -0.62, 1.3, 0.09]].map(([x, z, long, dark]) => ({ yaw: Math.atan2(x, z), long, dark }));
+const LAMPS = [[1.05, 0.5, 1.6, 0.26], [0.75, -0.8, 1.9, 0.17], [-1, -0.62, 1.7, 0.2]].map(([x, z, long, dark]) => ({ yaw: Math.atan2(x, z), long, dark }));
 
 function figure() { // somebody seen as a shadow: feet at the bottom, sharp there and softer towards the head
   const [c, g] = canvas(64, 128); g.lineCap = 'round'; g.strokeStyle = g.fillStyle = '#fff';

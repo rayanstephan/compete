@@ -82,6 +82,18 @@ function townPicture() {
   return tex(c);
 }
 
+// Grass grows in clumps: lumps from half a metre down to a few centimetres, in a tile that repeats without a seam.
+const TUFTS = (() => {
+  const n = 512, sum = new Float32Array(n * n), px = new Uint8Array(n * n * 4); let seed = 7; const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 - 0.5; };
+  for (const [r, k] of [[14, 0.16], [6, 0.3], [3, 0.5], [1.4, 0.8], [0.7, 0.8]]) { // plain noise, smoothed to round lumps r dots wide
+    let a = Float32Array.from({ length: n * n }, rnd), b = new Float32Array(n * n); const R = Math.ceil(r * 2.5), w = [...Array(R * 2 + 1)].map((_, i) => Math.exp(-(((i - R) / r) ** 2) / 2)), all = w.reduce((x, y) => x + y), power = 0.2887 * w.reduce((x, y) => x + y * y, 0) / all / all; // how much is left of the noise
+    for (let turn = 0; turn < 2; turn++) { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let v = 0; for (let i = -R; i <= R; i++) v += w[i + R] * a[y * n + ((x + i) & (n - 1))]; b[x * n + y] = v / all; } [a, b] = [b, a]; } // along the rows, twice, turning the picture each time
+    for (let i = 0; i < n * n; i++) sum[i] += (a[i] / power) * k * 0.2;
+  }
+  for (let i = 0; i < n * n; i++) px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = Math.max(0, Math.min(255, 127.5 + sum[i] * 150));
+  const t = new T.DataTexture(px, n, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+})();
+
 // No two pitches are the same green or mown the same way. TURF: colour of the light bands and of the dark ones.
 const TURF = [[[0.72, 1.22, 0.10], [0.56, 1.02, 0.07]], [[0.66, 1.18, 0.20], [0.53, 1.01, 0.15]], [[0.62, 1.20, 0.13], [0.48, 1.00, 0.10]], [[0.78, 1.20, 0.15], [0.63, 1.04, 0.11]]];
 const MOW = [[5.5, 0], [9.5, 0], [5.5, 5.5], [8, 8], [5.5, 0], [12, 0]]; // metres: width of the bands across the pitch, and of those along it (0: none)
@@ -94,21 +106,24 @@ export function makeStadium(P, home, away, quality) {
   const [across, along] = pickBy(home.id, 3, MOW), even = (len, w) => len / (Math.max(1, Math.round(len / w / 2)) * 2), sz = { value: new T.Vector4(W, H, even(P.length, across), P.length / 2) };
   const mow = { value: new T.Vector2(along ? even(P.width, along) : 0, P.width / 2) }, turf = { value: pickBy(home.id, 7, TURF).map((c) => new T.Vector3(...c)) };
   mat.onBeforeCompile = (s) => {
-    s.uniforms.blades = { value: GRASS }; s.uniforms.marks = marks; s.uniforms.sz = sz; s.uniforms.mow = mow; s.uniforms.turfs = turf;
+    s.uniforms.blades = { value: GRASS }; s.uniforms.marks = marks; s.uniforms.tufts = { value: TUFTS }; s.uniforms.sz = sz; s.uniforms.mow = mow; s.uniforms.turfs = turf;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = position.xz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform sampler2D blades, marks; uniform vec4 sz; uniform vec2 mow; uniform vec3 turfs[2];')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; uniform sampler2D blades, marks, tufts; uniform vec4 sz; uniform vec2 mow; uniform vec3 turfs[2];')
       .replace('#include <map_fragment>', `#include <map_fragment>
         const vec3 MEAN = vec3(0.091, 0.148, 0.040);
         vec3 g1 = texture2D(blades, vG / 0.8).rgb, g2 = texture2D(blades, mat2(0.8, 0.6, -0.6, 0.8) * vG / 5.3, 3.2).rgb, g3 = texture2D(blades, mat2(0.28, -0.96, 0.96, 0.28) * vG / 31.0, 4.6).rgb; // the last two blurred: tufts and patches
         vec3 m = texture2D(marks, vec2(vG.x / sz.x + 0.5, 0.5 - vG.y / sz.y)).rgb;
         float fine = dot(g1, vec3(0.3, 0.6, 0.1)) / 0.12, mid = dot(g2, vec3(0.3, 0.6, 0.1)) / 0.12, big = dot(g3, vec3(0.3, 0.6, 0.1)) / 0.12;
-        float edge = (mid - 1.0) * 0.05, band = smoothstep(-0.05, 0.05, sin((vG.x + sz.w) / sz.z * 3.14159) + edge) * 2.0 - 1.0; // rolled towards us, then away, with a clean edge
+        float edge = (mid - 1.0) * 0.12, band = smoothstep(-0.05, 0.05, sin((vG.x + sz.w) / sz.z * 3.14159) + edge) * 2.0 - 1.0; // rolled towards us, then away, with a clean edge
         if (mow.x > 0.0) band = band * 0.5 + (smoothstep(-0.05, 0.05, sin((vG.y + mow.y) / mow.x * 3.14159) + edge) - 0.5);
         if (abs(vG.x) > sz.w) band *= 0.4;
-        vec3 grain = mix(MEAN, g1, 0.95) / MEAN * mix(1.0, mid, 0.14) * mix(1.0, big, 0.07) * (1.0 + (m.g - 0.5) * 0.22); // hardly any clouds: real turf is even, with fine grain
-        vec3 turf = vec3(0.158, 0.15, 0.142) * mix(vec3(dot(grain, vec3(0.3, 0.6, 0.1))), grain, 0.35) * mix(turfs[1], turfs[0], 0.5 + 0.62 * band);
+        float t1 = texture2D(tufts, mat2(0.94, 0.34, -0.34, 0.94) * vG / 4.3).r, t2 = texture2D(tufts, mat2(0.5, -0.87, 0.87, 0.5) * vG / 9.7 + 0.3).r, t3 = texture2D(tufts, vG * vec2(0.05, 0.0045) + 0.6, 2.0).r; // clumps, and the mower's tracks
+        float clump = 1.0 + (t1 - 0.5) * 0.75 + (t2 - 0.5) * 0.45 + (t3 - 0.5) * 0.22;
+        vec3 grain = mix(MEAN, g1, mix(0.3, 0.75, smoothstep(26.0, 7.0, length(vViewPosition)))) / MEAN * mix(1.0, mid, 0.26) * mix(1.0, big, 0.20) * clamp(clump, 0.35, 1.8) * (1.0 + (m.g - 0.5) * 0.34);
+        vec3 turf = vec3(0.158, 0.15, 0.142) * mix(vec3(dot(grain, vec3(0.3, 0.6, 0.1))), grain, 0.35) * mix(turfs[1], turfs[0], 0.5 + 0.5 * band);
         turf = mix(turf, vec3(0.17, 0.135, 0.07) * (0.5 + 0.5 * fine), clamp(m.b * (0.75 + 0.6 * (mid - 1.0)), 0.0, 0.65));
-        float line = smoothstep(0.28, 0.62, m.r + (fine - 1.0) * 0.10); turf = mix(turf, vec3(0.74, 0.78, 0.66) * (0.45 + 0.55 * min(fine, 1.5)), line * 0.86);
+        float away = smoothstep(0.03, 0.14, max(fwidth(vG.x), fwidth(vG.y))); // far off a line is thinner than a dot of the picture: it pales instead of breaking up
+        float line = mix(smoothstep(0.22, 0.70, m.r + (fine - 1.0) * 0.12 + (clump - 1.0) * 0.35), min(1.0, m.r * 1.15), away); turf = mix(turf, vec3(0.98, 1.0, 0.90) * (0.45 + 0.55 * min(fine, 1.5)) * (0.75 + 0.25 * clump), line * 0.88);
         diffuseColor.rgb = turf * 0.54;`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.15;'); // grass has no shine: it would wash the green out to grey
   };

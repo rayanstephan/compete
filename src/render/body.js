@@ -1,11 +1,13 @@
 // Puts a player together: a human body (MakeHuman, CC0) with a made-up face, kit, boots and hair.
 // The shapes come from assets/players.bin, made by the scripts in tools/art.
 //
-// makePlayerMesh returns { group, root, bones, mesh, scale, dims, setKit(kit), closeUp(on), dispose() }.
+// makePlayerMesh returns { group, root, bones, mesh, mood, heat (see moods.js), scale, dims, setKit(kit), closeUp(on), dispose() }.
 // anim.js turns the bones; at zero turn a player stands straight with arms hanging.
 import * as T from '../../vendor/three.js';
 import { loadLogo, logoNow } from '../data/logos.js';
-import { paintAtlas, loadPaint, relief, shade } from './atlas.js';
+import { paintAtlas, loadPaint } from './atlas.js';
+import { makeTeeth, moodAttributes, MOODS } from './moods.js';
+import { playerMaterial } from './skin.js';
 import { makeHair } from './hair.js';
 import { makeLook, shapeFace, shapeScalp, STYLES } from './looks.js';
 
@@ -127,6 +129,7 @@ function smoothNormals(p, idx, of = null) {
   return n;
 }
 
+const FIXED = ['uv', 'skinIndex', 'skinWeight', ...MOODS.map((_, i) => 'mood' + i)];
 const shared = new Map(); // parts of the geometry that do not change from player to player
 function geometry(level, look, mix) {
   const L = D.levels[level], pt = shape(L, look, mix, level), nr = smoothNormals(pt, L.index, L.point), V = L.point.length, P = new Float32Array(V * 3), N = new Float32Array(V * 3);
@@ -135,16 +138,16 @@ function geometry(level, look, mix) {
     const uv = new Float32Array(V * 2), si = new Uint8Array(V * 4), sw = new Uint8Array(V * 4);
     for (let i = 0; i < V; i++) { uv[i * 2] = L.uv[i * 2] / 65535; uv[i * 2 + 1] = 1 - L.uv[i * 2 + 1] / 65535; const a = L.point[i] * 4; for (let k = 0; k < 4; k++) { si[i * 4 + k] = L.joints[a + k]; sw[i * 4 + k] = L.weights[a + k]; } }
     shareArms(si, sw, L.pos, L.point);
-    shared.set(level, { uv: new T.BufferAttribute(uv, 2), skinIndex: new T.BufferAttribute(si, 4), skinWeight: new T.BufferAttribute(sw, 4, true), index: new T.BufferAttribute(L.index.slice(), 1) });
+    shared.set(level, { uv: new T.BufferAttribute(uv, 2), skinIndex: new T.BufferAttribute(si, 4), skinWeight: new T.BufferAttribute(sw, 4, true), index: new T.BufferAttribute(L.index.slice(), 1), ...Object.fromEntries(moodAttributes(level, L.point)) });
   }
   const g = new T.BufferGeometry(), s = shared.get(level); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3));
-  for (const k of ['uv', 'skinIndex', 'skinWeight']) g.setAttribute(k, s[k]); g.setIndex(s.index);
+  for (const k of FIXED) g.setAttribute(k, s[k]); g.setIndex(s.index);
   return look.style === 'bald' ? roundSkull(roundSkull(g, L.point)) : g;
 }
 
 // The skull is made of large flat pieces, which hair hides. On a bald head they are split and rounded.
 function roundSkull(g, point = g.point) {
-  const names = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'], A = names.map((k) => Array.from(g.attributes[k].array)), size = names.map((k) => g.attributes[k].itemSize), old = g.index.array, idx = [], P = A[0], N = A[1], made = new Map(), pt = Array.from(point), points = new Map();
+  const names = ['position', 'normal', ...FIXED], A = names.map((k) => Array.from(g.attributes[k].array)), size = names.map((k) => g.attributes[k].itemSize), old = g.index.array, idx = [], P = A[0], N = A[1], made = new Map(), pt = Array.from(point), points = new Map();
   let top = -9, next = 0; for (let i = 1; i < P.length; i += 3) top = Math.max(top, P[i]); for (const q of pt) next = Math.max(next, q + 1);
   const middle = (a, b) => { // the point half way along an edge, moved out to where a round surface would be; null for short edges and below the skull
     const key = a < b ? a * 1e6 + b : b * 1e6 + a; if (made.has(key)) return made.get(key);
@@ -152,7 +155,7 @@ function roundSkull(g, point = g.point) {
     if (Math.min(P[i + 1], P[j + 1]) > top - 0.15 && Math.hypot(...d) > 0.007) {
       const wa = d[0] * N[i] + d[1] * N[i + 1] + d[2] * N[i + 2], wb = -(d[0] * N[j] + d[1] * N[j + 1] + d[2] * N[j + 2]), n = [0, 1, 2].map((k) => N[i + k] + N[j + k]), l = Math.hypot(...n) || 1;
       id = P.length / 3; for (let k = 0; k < 3; k++) { P.push((P[i + k] + P[j + k]) / 2 - (wa * N[i + k] + wb * N[j + k]) / 8); N.push(n[k] / l); }
-      for (let k = 0; k < 2; k++) A[2].push((A[2][a * 2 + k] + A[2][b * 2 + k]) / 2); for (const m of [3, 4]) for (let k = 0; k < 4; k++) A[m].push(A[m][a * 4 + k]);
+      for (let k = 0; k < 2; k++) A[2].push((A[2][a * 2 + k] + A[2][b * 2 + k]) / 2); for (let m = 3; m < names.length; m++) for (let k = 0; k < 4; k++) A[m].push(A[m][a * 4 + k]);
       const q = Math.min(pt[a], pt[b]) * 1e6 + Math.max(pt[a], pt[b]); if (!points.has(q)) points.set(q, next++); pt.push(points.get(q));
     }
     made.set(key, id); return id;
@@ -174,17 +177,7 @@ export function makePlayerMesh(info, kit, { keeper = false, detail = 512, shadow
   for (const n of D.bones) { const b = new T.Bone(), par = D[who][n][0]; b.name = n; b.position.copy(R.off[n]); bones[n] = b; list.push(b); if (par) bones[par].add(b); }
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = detail;
   const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
-  const mat = new T.MeshStandardMaterial({ map, normalMap: relief, aoMap: shade, roughnessMap: shade, roughness: 1, metalness: 0, side: T.DoubleSide, envMapIntensity: 0.9 });
-  mat.normalScale.set(1, 1);
-  mat.onBeforeCompile = (s) => { // skin lets a little light through: warm the edge of the shadow
-    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
-      { bool skin = (vMapUv.x < 0.5 && vMapUv.y > 0.5) || (vMapUv.x > 0.5 && vMapUv.y < 0.5 && vMapUv.y > 0.28);
-        #if NUM_DIR_LIGHTS > 0
-        if (skin) { float d = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * vec3(0.10, 0.028, 0.014) * exp(-d * d * 7.0); }
-        #endif
-      }`);
-  };
-  mat.customProgramCacheKey = () => 'player';
+  const { mat, mood, heat } = playerMaterial(map, { keeper, young: look.young, seed: hash(info.id ?? info.name, 9) });
   const mesh = new T.SkinnedMesh(undefined, mat); mesh.add(bones.hips); const group = new T.Group(), root = new T.Group(); root.add(mesh); group.add(root);
 
   let worn, gone = false;
@@ -195,7 +188,7 @@ export function makePlayerMesh(info, kit, { keeper = false, detail = 512, shadow
       const scalp = { pos: p, nor, grow: Array.from(S.grow, (v) => v / 255), index: S.index }, seed = 1 + hash(info.id ?? info.name, 5) * 1e6, near = i === 0; let list;
       if (look.young || OWN.includes(look.style)) list = [makeHair(look.style, scalp, look.hair, { seed, near, scale: HEAD_SIZE[who] })];
       else { const L = D.levels[0], at = look.band || (near && look.beard[3] >= 3.5) ? shape(L, look, mix, 0) : null, points = at && Array.from(at, (v, k) => v - o.getComponent(k % 3)); if (at) for (let k = 0; k < at.length; k++) at[k] -= L.pos[k] / 18000; list = makeLook(look, scalp, at && { moved: at, points, at: o.toArray(), normals: smoothNormals }, { near, seed }); }
-      hair[i] = new T.Group(); for (const h of list) if (h) { h.castShadow = shadow; h.receiveShadow = shadow && near; hair[i].add(h); } bones.head.add(hair[i]);
+      hair[i] = new T.Group(); if (near) hair[i].add(makeTeeth(i, shape(D.levels[i], look, mix, i), o)); for (const h of list) if (h) { h.castShadow = shadow; h.receiveShadow = shadow && near; hair[i].add(h); } bones.head.add(hair[i]);
     }
     hair.forEach((h, k) => { if (h) h.visible = k === i; });
   };
@@ -211,6 +204,6 @@ export function makePlayerMesh(info, kit, { keeper = false, detail = 512, shadow
   };
   const sharp = (px) => { if (canvas.width === px) return; canvas.width = canvas.height = px; map.dispose(); setKit(worn); }; // a finer picture of the face for close-ups
   setKit(kit);
-  return { group, root, mesh, bones, scale: info.height / 180, size: k, dims: R.dims, setKit, closeUp(on, fine = true) { level(on ? 0 : home); if (home && fine) sharp(on ? 1024 : detail); },
-    dispose() { gone = true; map.dispose(); mat.dispose(); mesh.skeleton.dispose(); geo.forEach((g) => g?.dispose()); hair.forEach((g) => g?.children.forEach((h) => { h.geometry.dispose(); h.material.dispose(); })); group.removeFromParent(); } };
+  return { group, root, mesh, bones, mood, heat, scale: info.height / 180, size: k, dims: R.dims, setKit, closeUp(on, fine = true) { level(on ? 0 : home); if (home && fine) sharp(on ? 1024 : detail); },
+    dispose() { gone = true; map.dispose(); mat.dispose(); mesh.skeleton.dispose(); geo.forEach((g) => g?.dispose()); hair.forEach((g) => g?.children.forEach((h) => { h.geometry.dispose(); if (!h.userData.keep) h.material.dispose(); })); group.removeFromParent(); } };
 }
