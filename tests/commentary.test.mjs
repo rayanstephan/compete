@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-globalThis.window ??= {};
+globalThis.window ??= {}; window.OfflineAudioContext = class { decodeAudioData(b, ok) { ok(b); } };
 const { Commentary } = await import('../src/audio/commentary.js'), { Voice, VOICES } = await import('../src/audio/voice.js');
 const read = (f) => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url)));
 const lines = read('voice/british/lines.json'), leagues = readdirSync(new URL('../data/leagues', import.meta.url)).map((f) => read('leagues/' + f));
@@ -10,7 +10,7 @@ const lines = read('voice/british/lines.json'), leagues = readdirSync(new URL('.
 const squad = (id) => leagues.flatMap((l) => l.teams).find((t) => t.id === id).squad.slice(0, 5).map((p) => ({ ...p, team: id, id: `${id}-${p.n}` }));
 async function booth(star) {
   const said = [], c = new Commentary((x) => said.push(x.text), {}), line = [squad('al-nassr'), squad('real-madrid')]; if (star) line[0][4] = star;
-  c.voice = { lines, teams: { 'al-nassr': read('voice/british/teams/al-nassr.json'), 'real-madrid': read('voice/british/teams/real-madrid.json') }, load: async () => {}, stop() {}, play: (k) => k.reduce((a, x) => a + x.d, 0) };
+  c.voice = { lines, teams: { 'al-nassr': read('voice/british/teams/al-nassr.json'), 'real-madrid': read('voice/british/teams/real-madrid.json') }, has: () => true, load: async () => {}, stop() {}, play: (k) => k.reduce((a, x) => a + x.d, 0) };
   await c.start([{ id: 'al-nassr' }, { id: 'real-madrid' }], line);
   const m = { score: [0, 0], phase: 'play', period: 1, time: 10, half: 120, ball: { x: 0 }, pitch: { length: 40 }, ends: 1, players: line.flat().map((_, i) => ({ team: (i / 5) | 0 })) }, info = (i) => (i >= 0 ? line[(i / 5) | 0][i % 5] : null);
   return { said, c, m, line, send: (...ev) => c.onEvents(ev, info, 0.016, m), wait: (s) => { for (let t = 0; t < s; t += 0.1) c.onEvents([], info, 0.1, m); } };
@@ -27,6 +27,23 @@ test('every club and player has a recording in each voice', () => {
 });
 test('each voice has the same kinds of line', () => {
   const [a, b] = Object.keys(VOICES).map((w) => Object.keys(read(`voice/${w}/lines.json`)).sort()); assert.deepEqual(a, b);
+});
+test('every line is in a recording that exists, and a kind with several takes is not all in one file', () => {
+  for (const who of Object.keys(VOICES)) for (const [kind, all] of Object.entries(read(`voice/${who}/lines.json`))) {
+    for (const l of all) assert.ok(existsSync(new URL(`../data/voice/${who}/lines-${l[3]}.mp3`, import.meta.url)), `${who} ${kind}`);
+    if (all.length > 1) assert.ok(new Set(all.map((l) => l[3])).size > 1, `${who} ${kind} is all in one file`);
+  }
+});
+test('while some recordings are missing, only lines that can be heard are picked', async () => {
+  const b = await booth(PETER), only = lines.shot[2][3]; b.c.voice.has = (f) => f === 'lines-' + only;
+  for (let i = 0; i < 20; i++) assert.equal(b.c.line('shot').file, 'lines-' + only);
+});
+test('a recording that fails to load is asked for again', async () => {
+  const real = [globalThis.fetch, globalThis.setTimeout, console.warn], asked = {};
+  globalThis.setTimeout = (f, ms) => real[1](f, ms > 15000 ? ms : 0); console.warn = () => {};
+  globalThis.fetch = async (u) => { const f = String(u).split('/').at(-1); asked[f] = (asked[f] ?? 0) + 1; if (asked[f] < 3) throw new Error('offline'); return new Response('{"goal":[]}'); };
+  try { const v = new Voice({}, 'british'); await v.load(['lens']); await Promise.all(Object.values(v.jobs)); for (let i = 1; i < 9; i++) assert.ok(v.has('lines-' + i)); assert.ok(v.lines && v.has('lens') && v.teams.lens); assert.equal(asked['lines-1.mp3'], 3); }
+  finally { [globalThis.fetch, globalThis.setTimeout, console.warn] = real; }
 });
 test('a voice nobody knows, such as an old saved one, becomes the default', async () => {
   const v = new Voice({}, 'nobody'); assert.equal(v.who, 'british'); v.use('northern'); assert.equal(v.who, 'northern');
