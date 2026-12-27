@@ -9,7 +9,7 @@ Run in this order:
 1. `python3 garments.py shirt` and `python3 garments.py shorts`: cloth hung on the body.
 2. `python3 assemble.py`: body, kit, socks and boots with one texture layout.
 3. `python3 finish.py`: face shapes, the ten-year-old, two detail levels. Writes `players.bin`.
-4. `python3 textures.py skins`, then `relief`, then `marks`: skin, folds, eyes, hairline. Then `finish.py` again.
+4. `python3 textures.py skins`, then `relief`, then `marks`: skin, folds, eyes, hairline. Then `finish.py` again. After every `finish.py`, run `python3 moods.py`: how each face breathes, blinks, strains and shouts. Writes `moods.bin`, which belongs to exactly this `players.bin`.
 5. `python3 scene.py grass`: a tile of modelled grass blades.
 6. `python3 fans.py draw 0 32`, then `python3 fans.py sheet`: the spectators, in real clothes. Takes a minute or two; ranges can run side by side.
 7. `python3 backdrop.py picture.png`: the blurred stadium behind the menus, from a picture of `tools/dev/match.html` without its players.

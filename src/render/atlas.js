@@ -75,21 +75,21 @@ function paintFace(g, box, look) {
   const bald = look.style === 'bald', sc = tinted(PIC['hairline-peter'], look.hair, 256, 256); if (look.young) { g.globalAlpha = bald ? 0.12 : 0.88; g.drawImage(sc, x, y, w, h); g.globalAlpha = 1; }
   if (look.young) for (const k of [-1, 1]) blot(0.498 + k * 0.13, 0.63, 0.1, 0.1, 'rgba(214,84,48,.17)');
   // Brows, hair by hair
-  const [thick, dense] = look.brows ?? [1, 1], bc = look.brow ?? look.hair, n = Math.round(260 * (0.6 + 0.4 * thick)), hair = mix(bc, '#000000', lum(bc) > 0.4 ? 0.45 : 0.25);
+  const [thick, dense] = look.brows ?? [1, 1], bc = look.brow && lum(look.hair) > 0.4 && lum(look.skin) > 0.6 ? mix(look.brow, look.hair, 0.75) : look.brow ?? look.hair, n = Math.round(230 * (0.6 + 0.4 * thick)), hair = mix(mix(bc, '#000000', lum(bc) > 0.4 ? 0.4 : 0.1), look.skin, 0.12);
   if (!look.young) { // Peter's are in his own face picture
     const curve = (us, vs, u) => { let i = 1; while (i < us.length - 1 && u > us[i]) i++; const t = (u - us[i - 1]) / (us[i] - us[i - 1]), q = Math.min(1, Math.max(0, t)), m = (j) => j <= 0 || j >= us.length - 1 ? (vs[Math.min(us.length - 1, j + (j ? 0 : 1))] - vs[j ? j - 1 : 0]) / (us[Math.min(us.length - 1, j + (j ? 0 : 1))] - us[j ? j - 1 : 0]) : (vs[j + 1] - vs[j - 1]) / (us[j + 1] - us[j - 1]), h = us[i] - us[i - 1]; return (2 * q ** 3 - 3 * q * q + 1) * vs[i - 1] + (q ** 3 - 2 * q * q + q) * h * m(i - 1) + (3 * q * q - 2 * q ** 3) * vs[i] + (q ** 3 - q * q) * h * m(i); };
     const BU = [0.027, 0.056, 0.079, 0.099, 0.117], BV = look.arch ?? [0.449, 0.435, 0.4335, 0.441, 0.4545]; // how far from the middle, and how high, the brow runs
     const LU = [0.042, 0.052, 0.066, 0.08, 0.0875], LV = [0.4965, 0.481, 0.4775, 0.483, 0.4895]; // edge of the upper lid, corner to corner
     for (const k of [-1, 1]) {
-      for (let i = 0; i < 5; i++) blot(0.498 + k * BU[i], BV[i] + (i ? 0 : -0.006), 0.021, 0.009 * thick * (1 - 0.1 * i), rgba(bc, 0.22 * dense));
+      for (let i = 0; i < 5; i++) blot(0.498 + k * BU[i], BV[i] + (i ? 0 : -0.006), 0.021, 0.009 * thick * (1 - 0.1 * i), rgba(bc, 0.17 * dense));
       // the hollow above the eye and at its inner corner, the lashes, and the soft line under the eye
       const L = lum(look.skin), sh = `rgba(${rgb(look.skin).map((v, i) => Math.round(v * [0.42, 0.3, 0.26][i])).join(',')},`; for (let i = 0; i < 5; i++) blot(0.498 + k * (0.044 + i * 0.0105), curve(LU, LV, 0.044 + i * 0.0105) - 0.011, 0.02, 0.013, sh + '.2)'); blot(0.498 + k * 0.036, 0.478, 0.014, 0.026, sh + '.3)');
       for (let i = 0; i < 6; i++) blot(0.498 + k * (0.045 + i * 0.008), 0.513 - 0.002 * Math.abs(i - 2.5), 0.017, 0.011, sh + '.13)');
-      g.lineCap = 'round'; for (const [up, wide, al] of [[0.0015, 0.0085, 0.55], [0.001, 0.0045, 0.95]]) { g.strokeStyle = `rgba(20,12,9,${al})`; g.lineWidth = w * wide * (L > 0.3 ? 1 : 0.8); g.beginPath(); for (let i = 0; i <= 16; i++) { const u = LU[0] + (LU[4] + 0.003 - LU[0]) * (i / 16); g[i ? 'lineTo' : 'moveTo'](X(0.498 + k * u), Y(curve(LU, LV, u) - up)); } g.stroke(); }
+      g.lineCap = 'round'; for (const [up, wide, al] of [[0.0015, 0.0075, 0.4], [0.001, 0.0036, 0.8]]) { g.strokeStyle = `rgba(20,12,9,${al})`; g.lineWidth = w * wide * (L > 0.3 ? 1 : 0.8); g.beginPath(); for (let i = 0; i <= 16; i++) { const u = LU[0] + (LU[4] + 0.003 - LU[0]) * (i / 16); g[i ? 'lineTo' : 'moveTo'](X(0.498 + k * u), Y(curve(LU, LV, u) - up)); } g.stroke(); }
       g.strokeStyle = 'rgba(40,22,16,.35)'; g.lineWidth = w * 0.0035; g.beginPath(); [[0.0875, 0.4905], [0.077, 0.504], [0.066, 0.5085], [0.054, 0.505], [0.044, 0.4985]].forEach(([u, v], i) => g[i ? 'lineTo' : 'moveTo'](X(0.498 + k * u), Y(v))); g.stroke();
       for (let i = 0; i < n; i++) {
         const t = i / n, u = 0.021 + t * 0.102, wide = 0.0105 * thick * (0.75 + 0.5 * Math.min(1, t * 4)) * (1 - 0.72 * t * t), v = curve(BU, BV, u) + (t < 0.12 ? -0.006 * (1 - t / 0.12) : 0) + (r() - 0.5) * wide * 1.5;
-        g.strokeStyle = hair; g.globalAlpha = Math.min(1, dense * (0.22 + 0.4 * r())) * Math.min(1, 0.3 + t * 6) * Math.min(1, (1 - t) * 4); g.lineWidth = Math.max(0.6, w * 0.0021); g.beginPath(); g.moveTo(X(0.498 + k * u), Y(v)); g.lineTo(X(0.498 + k * (u + 0.011 + 0.006 * r())), Y(v - 0.011 * (1 - t * 1.5))); g.stroke();
+        g.strokeStyle = hair; g.globalAlpha = Math.min(1, dense * (0.13 + 0.34 * r())) * Math.min(1, 0.15 + t * 5) * Math.min(1, (1 - t) * 4); g.lineWidth = Math.max(0.5, w * 0.0017); g.beginPath(); g.moveTo(X(0.498 + k * u), Y(v)); g.lineTo(X(0.498 + k * (u + 0.011 + 0.006 * r())), Y(v - 0.011 * (1 - t * 1.5))); g.stroke();
       }
       g.globalAlpha = 1;
     }
