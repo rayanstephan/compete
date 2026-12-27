@@ -81,11 +81,17 @@ export class Stay extends Move {
   }
 }
 
+const swingTo = (bone, turn, w) => { bone.parent.getWorldQuaternion(qb); bone.quaternion.slerp(qb.invert().multiply(turn), w); bone.updateWorldMatrix(false, true); };
+// Bend shoulder and elbow until the wrist (now at H) is at G. S, E and H are the joints as they are.
+// low: how much the elbow hangs down instead of staying where it was, 0..1.
+function bend(arm, fore, hand, low = 0) {
+  const u = S.distanceTo(E), f = E.distanceTo(H), d = clamp(S.distanceTo(G), abs(u - f) + 0.01, (u + f) * 0.995), c = (u * u + d * d - f * f) / (2 * u * d);
+  A.copy(G).sub(S).normalize(); P.copy(E).sub(S); P.addScaledVector(A, -P.dot(A)); if (P.lengthSq() < 1e-5) P.set(0, -1, 0).addScaledVector(A, A.y); P.normalize(); P.y -= 3 * low; P.addScaledVector(A, -P.dot(A)).normalize();
+  G.copy(S).addScaledVector(A, d); B.copy(S).addScaledVector(A, u * c).addScaledVector(P, u * sqrt(max(0, 1 - c * c))); // hand, elbow
+  swing(arm, A.copy(E).sub(S), P.copy(B).sub(S)); fore.getWorldPosition(E); hand.getWorldPosition(H); swing(fore, A.copy(H).sub(E), P.copy(G).sub(E));
+}
 // Bring both hands to a point, both palms on it, by bending shoulders and elbows. w: how far to go, 0..1.
 const S = new T.Vector3(), E = new T.Vector3(), H = new T.Vector3(), G = new T.Vector3(), A = new T.Vector3(), B = new T.Vector3(), P = new T.Vector3(), q = new T.Quaternion(), qa = new T.Quaternion(), qb = new T.Quaternion();
-export const cradle = (mesh, hands, w) => { // where a caught ball goes: out of the hands' reach and in to the chest
-  mesh.bones.chest.getWorldPosition(P); A.set(0, 0.02, 0.36).multiplyScalar(mesh.size).applyQuaternion(mesh.bones.chest.getWorldQuaternion(qa)); return hands.lerp(P.add(A), w);
-};
 const swing = (bone, a, b) => { q.setFromUnitVectors(a.normalize(), b.normalize()); bone.getWorldQuaternion(qa); bone.parent.getWorldQuaternion(qb); bone.quaternion.copy(qb.invert().multiply(q.multiply(qa))); bone.updateWorldMatrix(false, true); };
 export function reachFor(mesh, to, w) {
   if (w < 0.01) return; const { bones: b, size, group } = mesh; group.updateWorldMatrix(true, true);
@@ -94,9 +100,40 @@ export function reachFor(mesh, to, w) {
     // the palm is a little past the wrist, and the two hands sit either side of the ball
     A.set(0, -0.09 * size, 0).applyQuaternion(hand.getWorldQuaternion(qa)); b.clavL.getWorldPosition(B); b.clavR.getWorldPosition(G); B.sub(G).normalize().multiplyScalar(side === 'L' ? 0.09 : -0.09);
     G.set(to.x, to.y, to.z).add(B).sub(A).lerp(H, 1 - w);
-    const u = S.distanceTo(E), f = E.distanceTo(H), d = clamp(S.distanceTo(G), abs(u - f) + 0.01, (u + f) * 0.995), c = (u * u + d * d - f * f) / (2 * u * d);
-    A.copy(G).sub(S).normalize(); P.copy(E).sub(S); P.addScaledVector(A, -P.dot(A)); if (P.lengthSq() < 1e-5) P.set(0, -1, 0).addScaledVector(A, A.y); P.normalize();
-    G.copy(S).addScaledVector(A, d); B.copy(S).addScaledVector(A, u * c).addScaledVector(P, u * sqrt(max(0, 1 - c * c))); // hand, elbow
-    swing(arm, A.copy(E).sub(S), P.copy(B).sub(S)); fore.getWorldPosition(E); hand.getWorldPosition(H); swing(fore, A.copy(H).sub(E), P.copy(G).sub(E));
+    bend(arm, fore, hand);
+  }
+}
+
+// A ball held in both hands: a palm on either side of it, fingers forward, in to the chest within half a second of the catch and clear of
+// the body and the legs. It turns with the hands and not by itself.
+const BALL = 0.11, PALM = 0.022, AWAY = [['spine', 'neck', 0.13], ['legL', 'shinL', 0.085], ['legR', 'shinR', 0.085], ['shinL', 'footL', 0.06], ['shinR', 'footR', 0.06]]; // half a hand's thickness; how thick the body is
+const at = new T.Vector3(), across = new T.Vector3(), ahead = new T.Vector3(), over = new T.Vector3(), slip = new T.Vector3(), turned = new T.Quaternion(), M = new T.Matrix4(), side1 = new T.Vector3();
+export class Grip {
+  constructor(mesh) { this.mesh = mesh; this.t = -1; this.w = 0; this.gap = new T.Vector3(); this.as = new T.Quaternion(); this.turn = new T.Quaternion(); }
+  // ball: the ball's mesh, as it was drawn last. held: in these hands now
+  update(dt, ball, held) {
+    if (!held) { this.w = this.t < 0 ? 0 : max(0, this.w - dt * 5); if (this.w <= 0) { this.t = -1; return; } } else { this.w = 1; this.t = max(0, this.t) + (this.t < 0 ? 0 : dt); }
+    const { bones: b, size, group } = this.mesh, caught = held && this.t === 0, k = ss(0, 0.45, this.t); group.updateWorldMatrix(true, true);
+    // where the hands are in the recording, and the line from one to the other
+    b.handL.getWorldPosition(S); b.handR.getWorldPosition(E); A.set(0, -0.09 * size, 0); S.add(P.copy(A).applyQuaternion(b.handL.getWorldQuaternion(qa))); E.add(P.copy(A).applyQuaternion(b.handR.getWorldQuaternion(qa)));
+    at.copy(S).add(E).multiplyScalar(0.5); across.copy(S).sub(E); b.clavL.getWorldPosition(S); b.clavR.getWorldPosition(E); side1.copy(S).sub(E).normalize(); S.add(E).multiplyScalar(0.5);
+    b.chest.getWorldQuaternion(qa); b.chest.getWorldPosition(P); at.lerp(P.add(A.set(0, 0.04, 0.33).multiplyScalar(size).applyQuaternion(qa)), k);
+    if (caught) this.gap.copy(ball.position).sub(at).clampLength(0, 0.3); else this.gap.multiplyScalar(exp(-dt * 12)); at.add(this.gap);
+    for (const [from, to, r] of AWAY) { b[from].getWorldPosition(E); b[to].getWorldPosition(H); H.sub(E); P.copy(at).sub(E); const u = clamp(P.dot(H) / H.lengthSq(), 0, 1); P.addScaledVector(H, -u); const d = P.length(), need = BALL + r * size; if (d < need && d > 1e-4) at.addScaledVector(P, ((need - d) / d) * ss(0, 0.15, this.t)); }
+    at.y = max(at.y, BALL + 0.02);
+    // fingers point from the shoulders to the ball; at the chest, straight ahead
+    ahead.copy(at).sub(S).normalize().lerp(A.set(0, 0.1, 1).applyQuaternion(qa), k).normalize();
+    across.normalize().lerp(side1, max(k, 0.25)); across.addScaledVector(ahead, -across.dot(ahead)).normalize();
+    // x across, y back along the fingers, z the rest. Hands on a ball turn no faster than this, as seen from the chest
+    turned.setFromRotationMatrix(M.makeBasis(across, A.copy(ahead).negate(), over.crossVectors(across, A))).premultiply(q.copy(qa).invert()); if (caught) this.as.copy(turned); else this.as.rotateTowards(turned, dt * 6);
+    turned.copy(qa).multiply(this.as); across.set(1, 0, 0).applyQuaternion(turned); ahead.set(0, -1, 0).applyQuaternion(turned); slip.set(0, 0, 0);
+    const low = 0.8 * ss(0.3, 1.1, this.t) * max(0, over.set(0, 1, 0).applyQuaternion(qa).y); // standing, the elbows hang
+    for (const side of ['L', 'R']) {
+      const arm = b['arm' + side], fore = b['fore' + side], hand = b['hand' + side], g = side === 'L' ? 1 : -1; arm.getWorldPosition(S); fore.getWorldPosition(E); hand.getWorldPosition(H);
+      B.copy(at).addScaledVector(across, g * (BALL + PALM * size)).addScaledVector(ahead, -0.09 * size); G.copy(H).lerp(B, this.w); side1.copy(G); bend(arm, fore, hand, low * this.w); swingTo(hand, turned, this.w); slip.add(hand.getWorldPosition(H).sub(side1));
+    }
+    if (!held) return;
+    if (caught) this.turn.copy(turned).invert().multiply(ball.quaternion);
+    ball.position.copy(at).addScaledVector(slip, 0.5); ball.quaternion.copy(turned).multiply(this.turn); // what the arms could not reach, the ball gives way
   }
 }

@@ -6,7 +6,7 @@ import { makeStadium, makeSky } from './stadium.js';
 import { aimed, clockMinute, dirOf } from '../sim/index.js';
 import { makeBall } from './ball.js';
 import { KickMarks, aimCamera, behindBall, behindGoal, goalPoint, guard, stance } from './kick-view.js';
-import { CLIPS, DIVES, Dive, KICKS, PARTIES, Party, Stay, Strike, cradle, reachFor } from './moves.js';
+import { CLIPS, DIVES, Dive, KICKS, PARTIES, Party, Stay, Strike, Grip, reachFor } from './moves.js';
 import { fieldView } from './field-view.js';
 import { Arcade } from './arcade.js';
 import { Blast } from './blast.js';
@@ -189,7 +189,7 @@ export class MatchView {
     if (this.tape?.playing) return this.tape.draw();
     const m = this.m, b = m.ball, P = m.pitch, jump = m.cut !== this.cut; this.cut = m.cut; if (jump) { this.blast.end(); this.sign?.end(); this.kick.clear(); }
     const bx = jump ? b.x : lerp(this.prevBall.x, b.x, a), by = jump ? b.y : lerp(this.prevBall.y, b.y, a), bz = jump ? b.z : lerp(this.prevBall.z, b.z, a);
-    this.ball.position.set(bx, by, bz); this.ball.spin(b.sx, b.sy, b.sz, dt);
+    this.ball.position.set(bx, by, bz); if (!b.held) this.ball.spin(b.sx, b.sy, b.sz, dt);
 
     this.tv = this.down && m.phase === 'goal' && Math.sign(b.x) !== this.heading; // a goal at your own end would blow up in the camera's face: show it from the side
 
@@ -235,7 +235,8 @@ export class MatchView {
       g.position.set(x, 0, z); g.rotation.y = face;
       const sn = Math.sin(face), cs = Math.cos(face), fwd = vx * sn + vz * cs, side = vx * cs - vz * sn;
       const holding = b.held && b.owner === i;
-      let act = show ? played : p.act;
+      if (show instanceof Dive) v.dived = true; else if (p.act?.type !== 'dive') v.dived = false;
+      let act = show ? played : v.dived ? null : p.act; // up again before the match says the dive is over
       if (act?.type === 'dive') act = act; else if (holding && m.phase === 'set' && !act) act = { type: 'ready', t: 1, dur: 2 };
       v.anim.update(dt, {
         speed: Math.hypot(vx, vz), forward: fwd, side, lean: p.lean, act, holding: holding && !act, stamina: p.stamina, left: p.left,
@@ -244,12 +245,11 @@ export class MatchView {
         ready: m.phase !== 'play' ? 0 : p.gk ? 2 : Math.hypot(bx - x, bz - z) < 16 ? 1 : 0,
         ball: (b.owner === i && !b.held) || (p.act?.at && p.act.t <= p.act.hit) ? [((bx - x) * cs - (bz - z) * sn) / v.mesh.size, by / v.mesh.size, ((bx - x) * sn + (bz - z) * cs) / v.mesh.size] : null,
       });
-      if (show instanceof Dive && holding) { // caught: in to the chest while getting up
-        const h = v.mesh.bones; show.held = Math.min(1, (show.held ?? 0) + dt * 2.2); h.handL.getWorldPosition(_a); h.handR.getWorldPosition(_b); const at = cradle(v.mesh, _a.add(_b).multiplyScalar(0.5), show.held * show.held * (3 - 2 * show.held)); at.y = Math.max(at.y, 0.13); reachFor(v.mesh, _c.copy(at), 1); v.hug = 1;
-      } else if (show?.reach) reachFor(v.mesh, b.owner < 0 && Math.hypot(b.x - show.to.x, b.z - show.to.z) < 0.7 ? { x: show.to.x, y: by, z: bz } : show.to, show.reach);
-      else if (v.hug > 0) { v.hug = holding ? v.hug - dt * 2 : 0; if (v.hug > 0) reachFor(v.mesh, _c.copy(cradle(v.mesh, _a.set(0, 0, 0), 1)), v.hug); } // and stays in both hands
+      const grip = holding && (!act || show instanceof Dive);
+      if (!grip && show?.reach) reachFor(v.mesh, b.owner < 0 && Math.hypot(b.x - show.to.x, b.z - show.to.z) < 0.7 ? { x: show.to.x, y: by, z: bz } : show.to, show.reach);
+      if (grip || v.grip) (v.grip ??= new Grip(v.mesh)).update(dt, this.ball, grip);
       this.brace(p, i, dt);
-      if (holding && act?.type !== 'throw') { const h = v.mesh.bones; h.handL.getWorldPosition(_a); h.handR.getWorldPosition(_b); this.ball.position.copy(_a.add(_b).multiplyScalar(0.5)); this.ball.position.y += act?.type === 'ready' ? 0.06 : 0.02; this.ball.position.x += sn * 0.06; this.ball.position.z += cs * 0.06; }
+      if (holding && !grip && act?.type !== 'throw') { const h = v.mesh.bones; h.handL.getWorldPosition(_a); h.handR.getWorldPosition(_b); this.ball.position.copy(_a.add(_b).multiplyScalar(0.5)); this.ball.position.y += act?.type === 'ready' ? 0.06 : 0.02; this.ball.position.x += sn * 0.06; this.ball.position.z += cs * 0.06; }
     });
 
     this.officials?.update(dt); this.lamps.update(this.people);
