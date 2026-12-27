@@ -11,7 +11,7 @@ HERE=os.path.dirname(os.path.abspath(__file__));DATA=dict(np.load(os.path.join(H
 BONES='hips spine chest neck head clavL armL foreL handL clavR armR foreR handR legL shinL footL legR shinR footR'.split()
 PARENT=[-1,0,1,2,3,2,5,6,7,2,9,10,11,0,13,14,0,16,17]
 TH,SH,AN,HALF,DROP=.4335,.457,.0886,.1117,.04
-OFFS=np.array([[0,0,0],[0,.054,-.022],[0,.1236,0],[0,.355,.041],[0,.0997,.037],[.0235,.278,.052],[.191,-.0306,-.004],[0,-.2572,0],[0,-.279,0],[-.0235,.278,.052],[-.191,-.0306,-.004],[0,-.2572,0],[0,-.279,0],[HALF,-DROP,0],[0,-TH,0],[0,-SH,0],[-HALF,-DROP,0],[0,-TH,0],[0,-SH,0]])
+OFFS=np.array([[0,0,0],[0,.054,-.022],[0,.1236,0],[0,.355,.041],[0,.0997,.037],[.0235,.278,.052],[.168,-.0043,-.0036],[0,-.2922,0],[0,-.279,0],[-.0235,.278,.052],[-.168,-.0043,-.0036],[0,-.2922,0],[0,-.279,0],[HALF,-DROP,0],[0,-TH,0],[0,-SH,0],[-HALF,-DROP,0],[0,-TH,0],[0,-SH,0]])
 def between(a,b):
     a=a/np.linalg.norm(a);b=b/np.linalg.norm(b);c=np.cross(a,b);d=a@b;s=np.linalg.norm(c);return Rot.from_rotvec(c/max(s,1e-9)*np.arctan2(s,d)).as_matrix()
 yaw=lambda a:Rot.from_rotvec(np.multiply.outer(np.asarray(a,float),[0.,1,0])).as_matrix()
@@ -36,6 +36,11 @@ def smooth(Rs,s): # light smoothing of turns, odd frames damped
     m=gf(m,s,axis=0,mode='nearest');return Rot.from_quat(m/np.linalg.norm(m,axis=1)[:,None])
 def load(name,cut=None,fps=16.,pitch=0.,roll=0.,Ftrue=1800.,drift=1.,yawfix=True,turnby=None,keep=None): # one stretch of film: turns of every bone, upright, and its times
     a,b=cut or (0,len(DATA[name]));W=rowmat(DATA[name][a:b].reshape(-1,4)).reshape(-1,19,3,3)
+    for c,g in ((5,1),(9,-1)): # collar bones: how they lie with the arms hanging is how they lie at rest in the game. An arm on its way up takes its shoulder along, so then less is taken off
+        up=np.degrees(np.arccos(np.clip(np.einsum('ti,ti->t',W[:,c+1,:,1],W[:,2,:,1]),-1,1)));k=np.clip((up-75)/70,0,1);k=1-.8*k*k*(3-2*k)
+        W[:,c]=W[:,c]@Rot.from_rotvec(np.multiply.outer(k,[4.3,22.9*g,11.7*g]),degrees=True).as_matrix().transpose(0,2,1)
+    for f,g in ((7,1),(11,-1)): # hands are small in the film and measured bent back all the time: take away half of what they are off on average, and keep part of the rest
+        h=Rot.from_matrix(W[:,f].transpose(0,2,1)@W[:,f+1]);W[:,f+1]=W[:,f]@Rot.from_rotvec((Rot.from_rotvec([-1,8*g,12*g],degrees=True).inv()*h).as_rotvec()*.7).as_matrix()
     W=np.einsum('ij,tbjk->tbik',Rot.from_euler('zx',[roll,pitch],degrees=True).as_matrix(),W)
     if yawfix:
         pan=DATA[name+'.pan'][a:b];ang=np.cumsum(np.r_[0,pan[1:,0]])/Ftrue*drift;W=np.einsum('tij,tbjk->tbik',yaw(ang),W) # the picture slides right when the camera turns left
