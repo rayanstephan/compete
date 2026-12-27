@@ -6,6 +6,7 @@ import { makeStadium, makeSky } from './stadium.js';
 import { aimed, clockMinute, dirOf } from '../sim/index.js';
 import { makeBall } from './ball.js';
 import { KickMarks, aimCamera, behindBall, behindGoal, goalPoint, guard, stance } from './kick-view.js';
+import { CLIPS, DIVES, Dive, KICKS, PARTIES, Party, Stay, Strike, cradle, reachFor } from './moves.js';
 import { fieldView } from './field-view.js';
 import { Arcade } from './arcade.js';
 import { Blast } from './blast.js';
@@ -132,7 +133,7 @@ export class MatchView {
   kicking(dt) {
     const m = this.m, r = m.restart, c = m.controllers[0], mine = m.phase === 'set' && aimed(r) && r.taker === c?.player, keep = m.phase === 'set' && aimed(r) && !!c && m.duel?.k === c.player;
     if (mine || keep) this.spot = { x: r.x, z: r.z, d: dirOf(m, r.team), keep, free: !!r.shot, taker: r.taker, k: m.duel?.k ?? -1, t: 0, wait: 1.7 };
-    else if (this.spot && !this.free) { const s = this.spot; s.t += dt; if (m.cut !== this.spotCut || m.phase === 'set' || (m.phase === 'play' && !m.ball.shot ? (s.wait -= dt * 2.2) <= 0 : (s.wait -= m.phase === 'play' ? dt * 0.4 : dt) <= 0)) this.spot = null; }
+    else if (this.spot && !this.free) { const s = this.spot; s.t += dt; if (m.cut !== this.spotCut || m.phase === 'set' || (m.phase === 'play' && !m.ball.shot ? (s.wait -= dt * 2.2) <= 0 : (s.wait -= m.phase === 'play' ? dt * 0.4 : dt * (m.phase === 'goal' ? 1.7 : 1)) <= 0)) this.spot = null; }
     this.spotCut = m.cut; const s = this.free ? null : this.spot, keeping = !!s?.keep; if (!this.free) this.stand(keeping || (this.down && !this.tv));
     this.veil(keeping && !m.net); if (!s) this.kick.show(); this.kick.streak(m.ball, !!s && ((m.phase === 'play' && !!m.ball.shot) || (m.phase === 'goal' && !m.net)), dt);
     if (!s) { if (this.lens) { this.lens = null; this.cam.fov = SIDE_FOV; this.cam.near = 0.5; this.resize(this.w, this.h); } return false; }
@@ -144,9 +145,43 @@ export class MatchView {
   // Goalkeeper on bent knees, wall with hands in front.
   brace(p, i, dt) {
     const s = this.spot, m = this.m; if (!s || this.free) return; const act = p.act?.type;
-    if (i === s.k) { const want = (act && act !== 'block') || m.ball.held || m.phase === 'goal' ? 0 : 1, k = (s.bend = lerp(s.bend ?? 1, want, Math.min(1, dt * (want ? 6 : 22)))); if (k > 0.01) stance(this.players[i].mesh, k, act === 'block' && p.act.low ? 1 : 0, i); }
+    if (i === s.k) { if (this.players[i].show) return void (s.bend = 0); const want = (act && act !== 'block') || m.ball.held || m.phase === 'goal' ? 0 : 1, k = (s.bend = lerp(s.bend ?? 1, want, Math.min(1, dt * (want ? 6 : m.phase === 'goal' ? 4.5 : 22)))); if (k > 0.01) stance(this.players[i].mesh, k, act === 'block' && p.act.low ? 1 : 0, i); }
     else if (s.free && !act && m.phase === 'set' && m.restart.men?.includes(i)) guard(this.players[i].mesh.bones);
   }
+
+  // Which of the movements in moves.js this player is in now, if any. at: where they are drawn. fresh: the scene has just changed.
+  cast(p, i, v, at, dt) {
+    const m = this.m, now = v.show, type = p.act?.type, r = m.restart;
+    if (m.phase === 'set' && aimed(r) && r.taker === i && type !== 'pass' && type !== 'clear') { // a free kick at goal or a penalty
+      const s = now instanceof Strike && now.cut === m.cut ? now : Object.assign(new Strike({ ball: r, dir: Math.atan2(dirOf(m, r.team) * m.pitch.length / 2 - r.x, -r.z), size: v.mesh.size, left: p.left, clip: KICKS[(m.cut + (m.seed >>> 0)) % KICKS.length] }), { cut: m.cut, time: -9 });
+      const left = r.ran && p.act ? p.act.t - p.act.hit : r.go ? -0.13 - Math.max(0, Math.hypot(p.x - r.x, p.z - r.z) - 0.95) / Math.max(2.5, Math.hypot(p.vx, p.vz)) : -9; s.time = left < -8 ? -9 : Math.max(left, s.time); return s;
+    }
+    if (now instanceof Strike && now.time > -0.2 && now.time < 0.55 && type !== 'celebrate') return Object.assign(now, { time: now.time + dt }); // and the follow-through
+    if (m.duel?.k === i && !p.act && m.phase === 'set' && Math.abs(p.vz) < 0.3) return this.stay(now, at, 'wait', this.sway());
+    if (type === 'celebrate' || (now instanceof Party && m.phase === 'goal')) return now instanceof Party ? now : this.toCamera(this.party(i, at, m.scorers.length, this.crowd(at)));
+    if (type === 'dive') return now instanceof Dive ? now : this.dive(i, at, p.act.dir * (p.act.reach ?? 2), p.act.y ?? 0.3 + p.act.high * 1.7);
+    if (now instanceof Dive && m.phase !== 'set' && !m.ball.held && !now.done && (m.phase !== 'play' || Math.hypot(p.vx, p.vz) < 0.6)) return now; // nobody jumps straight up again
+    const mood = (i * 7 + m.scorers.length * 3) % 5, sad = p.team === m.kickTeam; // not everybody does the same: some just stand there
+    if (m.phase === 'goal' && m.phaseT > 0.5 && !p.act && (p.gk || mood < (sad ? 2 : 3)) && !(this.spot?.k === i && this.spot.bend > 0.06) && Math.hypot(p.vx, p.vz) < (now instanceof Stay ? 1 : 0.35) && (now instanceof Stay || !v.join || at.speed < 0.6)) return this.stay(now, at, sad ? 'sad' : 'roar', { wait: mood * 0.45, mirror: i % 2 === 1 });
+    return null;
+  }
+  // Something to do on the spot, if there is a recording of it. clip: its name.
+  stay(now, at, clip, o) { return !CLIPS[clip] ? null : now instanceof Stay && now.clip === clip ? now : new Stay(at, { clip, ...o }); }
+  sway() { const n = this.m.cut + (this.m.seed >>> 0) % 97; return { loop: true, mirror: n % 2 === 1, from: n * 2.4 }; } // a goalkeeper waiting, another way each time
+  crowd(at) { const P = this.m.pitch, d = Math.sign(at.x) || 1; return Math.atan2(d * (P.length / 2 - 3) - at.x, P.width / 2 + 4 - at.z); } // towards the corner on the camera's side
+  party(i, at, n, aim, run = 0.6) { // n: how many came before, so that they differ. Only those with room before the advertising boards
+    const P = this.m.pitch, far = (p, d, edge) => (Math.abs(d) < 0.05 ? 99 : (edge - p * Math.sign(d)) / Math.abs(d)), room = Math.min(far(at.x, Math.sin(aim), P.length / 2 + 2), far(at.z, Math.cos(aim), P.width / 2 + 2)) - run * 4.4;
+    const some = PARTIES.filter((k) => CLIPS[k].go < room), from = some.length ? some : PARTIES.filter((k) => CLIPS[k].go < 4);
+    return new Party(at, { aim, run, clip: from[(i * 5 + n + (this.m.seed >>> 0)) % from.length], mirror: (i + n) % 2 === 1 });
+  }
+  toCamera(party) { const f = CLIPS[party.clip].face, off = (g) => Math.abs(wrap(party.aim + f * g)); if (f > 1) party.mirror = off(-1) < off(1); return party; } // one who ends up sideways turns towards the main camera
+  dive(i, at, dz, y) {
+    const side = -Math.sin(at.yaw) * dz || 0.01, size = this.players[i].mesh.size, far = Math.abs(side) / size; // the recording that has to be stretched least
+    const off = (k) => Math.abs(Math.log(clamp((far - CLIPS[k].hand[0]) / CLIPS[k].hip, 0.1, 4))), clip = DIVES.reduce((a, k) => (off(k) < off(a) ? k : a));
+    return new Dive(at, { clip, to: { side, y }, size });
+  }
+  // Where a player's hips really are, which in a dive or a celebration is not where the match has them.
+  hips(i, o) { const v = this.players[i], g = v.mesh.group, h = v.mesh.bones.hips.position, k = v.mesh.size, c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y); o.x = g.position.x + (h.x * c + h.z * s) * k; o.y = h.y * k; o.z = g.position.z + (h.z * c - h.x * s) * k; return o; }
 
   // a: how far we are between the last two simulation steps, 0..1
   draw(dt, a) {
@@ -171,19 +206,35 @@ export class MatchView {
         const e = Math.hypot(x - nx, z - nz); if (e > 0.45) { v.x = x + (nx - x) * 0.45 / e; v.z = z + (nz - z) * 0.45 / e; }
         x = v.x; z = v.z;
       }
+      // Everyone runs to the scorer, who is where the celebration has taken them and not where the match has them.
+      const hero = m.phase === 'goal' && m.scorers?.at(-1), star = hero && !hero.own ? this.players[hero.by] : null;
+      if (star?.show instanceof Party && i !== hero.by && p.team === hero.team && !p.gk) {
+        const h = this.hips(hero.by, _h), s = m.players[hero.by], w = v.join ??= { x: 0, z: 0 }, ex = h.x - s.x - w.x, ez = h.z - s.z - w.z, d = Math.hypot(ex, ez), go = Math.min(d, 3 * dt) / (d || 1);
+        if (!(v.show instanceof Stay)) { w.x += ex * go; w.z += ez * go; if (dt > 0) { vx += (ex * go) / dt; vz += (ez * go) / dt; } }
+        x += w.x; z += w.z;
+      } else v.join = null;
       let face = far ? p.face : q.face + wrap(p.face - q.face) * a;
-      if (p.act?.type === 'celebrate') face -= wrap(face - (this.tv ? 0 : -this.heading * Math.PI / 2)) * clamp((p.act.t - 1.8) / 0.35, 0, 1); // turn to the camera to celebrate
       // The match may turn a player on the spot in one step, into a tackle or a header: show the turn, quick but whole.
       // A body cannot spin as fast as the match turns it: the shoulders come round after the feet have changed
       // direction, slower the faster he runs. For a moment he steps sideways or backwards, as real players do.
       const sp = Math.hypot(vx, vz), own = b.owner === i, quick = p.act || p.gk, top = quick ? 14 : lerp(own ? 11 : 9.5, own ? 7 : 5, clamp((sp - 2.5) / 4.5, 0, 1)), w = quick ? 20 : own ? 13 : 9.5;
       if (far || v.yaw == null || dt <= 0) { v.yaw = face; v.turn = 0; }
       else { const e = wrap(face - v.yaw); v.turn = clamp(v.turn + (w * w * e - 2 * w * v.turn) * dt, -top, top); if (Math.abs(v.turn * dt) > Math.abs(e) && Math.abs(e) < 0.02) { v.yaw = face; v.turn *= 0.5; } else v.yaw += v.turn * dt; }
+      // Dives, penalty kicks and celebrations: who is where comes from moves.js until it is over.
+      if (jump) { v.show = null; v.anim.move.stand((i * 0.37 + m.cut * 0.618 + ((m.seed >>> 0) % 97) * 0.13) % 1); }
+      const show = far && !jump ? null : this.cast(p, i, v, { x, z, yaw: v.yaw, speed: sp }, dt) ?? null; let played = null;
+      if (show !== (v.show ?? null)) {
+        if (v.show) { const r = v.anim.land(), k = v.mesh.size, c = Math.cos(v.yaw), s = Math.sin(v.yaw), to = { x: v.show.x + (r.x * c + r.z * s) * k, z: v.show.z + (r.z * c - r.x * s) * k }; v.yaw += r.a; v.turn = 0; if (show && !(show instanceof Strike)) Object.assign(show, to, { yaw: v.yaw, speed: v.show.exit ?? 0 }); else v.off = { x: to.x - x, z: to.z - z }; }
+        v.show = show;
+      }
+      if (jump) v.off = null;
+      if (show) { played = show.step(dt, show.time ?? p.act); x = show.x; z = show.z; v.yaw = show.yaw; vx = show.vx; vz = show.vz; v.off = null; }
+      else if (v.off) { const k = Math.exp(-dt * (0.5 + sp * 0.9)); v.off.x *= k; v.off.z *= k; x += v.off.x; z += v.off.z; if (Math.hypot(v.off.x, v.off.z) < 0.02) v.off = null; }
       face = v.yaw;
       g.position.set(x, 0, z); g.rotation.y = face;
       const sn = Math.sin(face), cs = Math.cos(face), fwd = vx * sn + vz * cs, side = vx * cs - vz * sn;
       const holding = b.held && b.owner === i;
-      let act = p.act;
+      let act = show ? played : p.act;
       if (act?.type === 'dive') act = act; else if (holding && m.phase === 'set' && !act) act = { type: 'ready', t: 1, dur: 2 };
       v.anim.update(dt, {
         speed: Math.hypot(vx, vz), forward: fwd, side, lean: p.lean, act, holding: holding && !act, stamina: p.stamina, left: p.left,
@@ -192,6 +243,10 @@ export class MatchView {
         ready: m.phase !== 'play' ? 0 : p.gk ? 2 : Math.hypot(bx - x, bz - z) < 16 ? 1 : 0,
         ball: (b.owner === i && !b.held) || (p.act?.at && p.act.t <= p.act.hit) ? [((bx - x) * cs - (bz - z) * sn) / v.mesh.size, by / v.mesh.size, ((bx - x) * sn + (bz - z) * cs) / v.mesh.size] : null,
       });
+      if (show instanceof Dive && holding) { // caught: in to the chest while getting up
+        const h = v.mesh.bones; show.held = Math.min(1, (show.held ?? 0) + dt * 2.2); h.handL.getWorldPosition(_a); h.handR.getWorldPosition(_b); const at = cradle(v.mesh, _a.add(_b).multiplyScalar(0.5), show.held * show.held * (3 - 2 * show.held)); at.y = Math.max(at.y, 0.13); reachFor(v.mesh, _c.copy(at), 1); v.hug = 1;
+      } else if (show?.reach) reachFor(v.mesh, b.owner < 0 && Math.hypot(b.x - show.to.x, b.z - show.to.z) < 0.7 ? { x: show.to.x, y: by, z: bz } : show.to, show.reach);
+      else if (v.hug > 0) { v.hug = holding ? v.hug - dt * 2 : 0; if (v.hug > 0) reachFor(v.mesh, _c.copy(cradle(v.mesh, _a.set(0, 0, 0), 1)), v.hug); } // and stays in both hands
       this.brace(p, i, dt);
       if (holding && act?.type !== 'throw') { const h = v.mesh.bones; h.handL.getWorldPosition(_a); h.handR.getWorldPosition(_b); this.ball.position.copy(_a.add(_b).multiplyScalar(0.5)); this.ball.position.y += act?.type === 'ready' ? 0.06 : 0.02; this.ball.position.x += sn * 0.06; this.ball.position.z += cs * 0.06; }
     });
@@ -230,7 +285,7 @@ export class MatchView {
     if (m.phase === 'goal') {
       const h = m.scorers[m.scorers.length - 1], s = m.players[h.by], go = this.sign ? SIGN : 1.5;
       // Stay on the goal while it blows up, then go to the scorer.
-      if (m.phaseT < go) { tx = Math.sign(b.x) * (P.length / 2 - 2.5); tz = bz * 0.4 - 1.5; } if (m.phaseT > go - 0.2) this.star(h.by); if (m.phaseT > go) { tx = s.x; tz = s.z; near = 0.42; low = 1; }
+      if (m.phaseT < go) { tx = Math.sign(b.x) * (P.length / 2 - 2.5); tz = bz * 0.4 - 1.5; } if (m.phaseT > go - 0.2) this.star(h.by); if (m.phaseT > go) { const at = this.hips(h.by, _a); tx = at.x; tz = at.z; near = 0.42; low = 1; }
     } else if (m.phase === 'out' && ['freekick', 'penalty'].includes(m.restart.type) && this.foul !== null && m.phaseT > 0.25) { const s = m.players[this.foul]; tx = s.x; tz = s.z; near = 0.5; low = 0.45; } // a closer look at the foul
     else if (m.phase === 'full' || m.phase === 'half') near = 0.85;
     if (this.down && !this.tv) return this.downField(dt, bx, bz, tx, tz, near, low, jump);
@@ -269,4 +324,4 @@ export class MatchView {
 
   dispose() { this.players.forEach((p) => p.mesh.dispose()); this.officials?.dispose(); this.lamps.dispose(); this.stadium.dispose(); this.arcade?.dispose(); this.blast.dispose(); this.kick.dispose(); this.sign?.dispose(); this.env.dispose(); this.sun.shadow.dispose?.(); this.scene.clear(); }
 }
-const _a = new T.Vector3(), _b = new T.Vector3();
+const _a = new T.Vector3(), _b = new T.Vector3(), _c = new T.Vector3(); const _h = { x: 0, y: 0, z: 0 };

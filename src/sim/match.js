@@ -418,8 +418,8 @@ export function step(m, inputs = []) {
     else if (p.act?.lock || p.feeder) { /* committed to a tackle, dive or fall. Practice moves whoever sets the ball up */ }
     else if (m.phase === 'goal') {
       const hero = m.scorers[m.scorers.length - 1], s = m.players[hero.by];
-      if (p === s && !hero.own) { const d = dirOf(m, p.team); p.tx = d * (P.length / 2 - 4); p.tz = (Math.sign(p.z) || 1) * (P.width / 2 - 3); const v = m.phaseT < 2 ? steer(p) : { x: 0, z: 0 }; movePlayer(p, v.x, v.z, true, 0.85); }
-      else if (p.team === hero.team && !p.gk && !hero.own) { p.tx = s.x; p.tz = s.z; const v = dist(p, s) > 1.8 ? steer(p) : { x: 0, z: 0 }; movePlayer(p, v.x, v.z, true, 0.9); }
+      if (p === s && !hero.own) { const d = dirOf(m, p.team); p.tx = d * (P.length / 2 - 4); p.tz = P.width / 2 + 4; const v = m.phaseT < 1.35 ? steer(p) : { x: 0, z: 0 }; movePlayer(p, v.x, v.z, true, 0.85); }
+      else if (p.team === hero.team && !p.gk && !hero.own) { p.tx = s.x; p.tz = s.z; const v = dist(p, s) > 2.4 + ((p.i * 7) % 5) * 0.35 ? steer(p) : { x: 0, z: 0 }; movePlayer(p, v.x, v.z, true, 0.9); }
       else movePlayer(p, 0, 0, false);
       if (hyp(p.vx, p.vz) > 0.6) turnTo(p, Math.atan2(p.vx, p.vz));
     } else if (m.phase === 'out') {
