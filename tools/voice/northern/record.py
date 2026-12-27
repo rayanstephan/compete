@@ -4,6 +4,8 @@ from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import voice as V
+sys.path.append(str(Path(__file__).parents[1]))
+from parts import save_lines
 
 ROOT = Path(__file__).resolve().parents[3]; OUT = ROOT / 'data/voice/northern'
 GAP = int(.2 * V.SR)
@@ -30,10 +32,7 @@ def name_clips(p, league):
     s = V.player_sound(p, league); said = (V.NAMES['spoken'].get(p['name']) or V.said(p)).rstrip('.'); return [clip(f'{said}{end} {s}', s, 'name', said + end, other=V.plain(s) + end) for end in '.!']
 
 def cut(c): return V.saved(c['text'])['x']
-def lines():
-    r, out = Reel(), {}
-    for kind, text, c in line_clips(): out.setdefault(kind, []).append([*r.add(cut(c)), text])
-    r.save('lines', out); return f'lines {r.n / V.SR:.0f}s'
+def lines(): return f'lines {save_lines(OUT, ((kind, text, cut(c)) for kind, text, c in line_clips()), V.SR, 48):.0f}s'
 
 def team(t, league):
     r = Reel(); say = {k: [*r.add(cut(c)), text] for k, text, c in team_clips(t)}

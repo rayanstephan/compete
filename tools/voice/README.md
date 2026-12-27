@@ -11,6 +11,8 @@ The game plays recordings and never makes speech itself. These scripts make them
 | A squad | `data/leagues/*.json` | `record.py <team-id>` |
 | The crowd, kicks and whistle | `sounds.py` | `sounds.py <folder of recordings>` |
 
+The lines are saved in eight small files (`parts.py`), with the takes of each kind spread over them. If one does not load on somebody's device, the commentator uses the others.
+
 `npm test` says which club is missing a recording. When a line's kind is new, call it from `src/audio/commentary.js`.
 
 ## Set up

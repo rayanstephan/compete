@@ -1,5 +1,5 @@
 // The commentator. Turns match events into recorded speech and a caption with the same words.
-// The recordings are in data/voice, in a folder for each voice: one file with every line, and one file per club with its players' names.
+// The recordings are in data/voice, in a folder for each voice: small files with the lines, and one file per club with its players' names.
 // A call is a list of parts played one after another, such as a goal shout, the scorer's name and a line about the finish.
 // A club without a recording gets the same match, only without its names.
 // To change what is said or how a name sounds, see tools/voice/README.md.
@@ -32,10 +32,12 @@ export class Commentary {
 
   // --- saying things
   line(kind) { // the next line of a kind, in a shuffled order so that none repeats too soon
-    const all = this.voice.lines?.[kind]; if (!all) return null;
+    const all = this.voice.lines?.[kind]; if (!all) { if (!this.voice.lines) this.voice.job('lines.json'); return null; }
     const b = (this.bags[kind] ??= { left: [], last: -1 });
     if (!b.left.length) b.left = all.map((_, i) => i).filter((i) => all.length === 1 || i !== b.last);
-    b.last = b.left.splice((Math.random() * b.left.length) | 0, 1)[0]; const [s, d, text] = all[b.last]; return { file: 'lines', s, d, text };
+    const file = (i) => 'lines-' + all[i][3], heard = (l) => l.filter((i) => this.voice.has(file(i))); let from = heard(b.left); // while some recordings are missing, use the ones that are here
+    if (!from.length) from = heard(all.map((_, i) => i)); if (!from.length) from = b.left;
+    b.last = from[(Math.random() * from.length) | 0]; b.left = b.left.filter((i) => i !== b.last); const [s, d, text] = all[b.last]; return { file: file(b.last), s, d, text };
   }
   team(side, kind) { const id = this.teams[side].id, c = this.voice.teams[id]?.team[kind]; return c && { file: id, s: c[0], d: c[1], text: c[2] }; }
   name(p, loud) {
