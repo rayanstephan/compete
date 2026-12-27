@@ -54,7 +54,7 @@ class App {
   async init() {
     this.teams = await Promise.all([findTeam(this.opts.mine), findTeam(this.opts.theirs)]);
     if (!this.teams[0]) this.teams[0] = await findTeam(DEFAULTS.mine); if (!this.teams[1]) this.teams[1] = await findTeam(DEFAULTS.theirs);
-    this.dress(); this.resize(); await this.go('home'); this.followLink();
+    this.dress(); this.resize(); await this.go('home'); this.followLink(); this.talk.voice.load(this.teams.map((t) => t.id)); // early, so that the commentator is ready at kick-off
     $('loading').remove(); this.prev = performance.now(); if (!new URLSearchParams(location.search).has('still')) requestAnimationFrame((t) => this.frame(t)); document.title = 'ComPete';
   }
 
