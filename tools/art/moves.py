@@ -181,6 +181,10 @@ k=tilt('fly',list(range(24,41)));V,P=make('fly',cut=(33,min(43,len(load('fly')[0
 V,P=make('sad',cut=(0,14));C.append(('sad','sad',V,P,dict(type='react')))
 k=tilt('wait',list(range(0,26)));V,P=make('wait',face=0,**k);C.append(('wait','wait',V,P,dict(type='react')))
 V,P=make('sit',runs=[(0,.35)]);C.append(('sit','sit',V,P,dict(type='party')))
+for c in C: # a goalkeeper dives along the goal line, not back into the goal: no part of the body ends more than 30 cm behind where they stood
+    if c[4]['type']!='dive':continue
+    V,P=c[2],c[3];T=np.arange(len(P))/30;J=fkg(V,P);back=np.maximum(0,J[0,0,2]-.3-np.minimum(J[:,:,2].min(1),pts(V,P)[:,:,2].min(1)));print(c[0],'back',back[::6].round(2))
+    push=np.maximum.accumulate(gf(np.maximum.accumulate(back),3,mode='nearest'));a,b=c[4]['push'],c[4]['land']+.25;u=np.clip((T-a)/(b-a),0,1);P[:,2]+=np.maximum(push,push.max()*u*u*(3-2*u)) # most of it in the air
 for c in C: # which way a celebration has turned by the end
     if c[4]['type']=='party':f=c[2][-1,0]@[0,0,1.];c[4]['face']=round(float(np.arctan2(f[0],f[2])),2);c[4]['go']=round(float(np.hypot(*(c[3][-1]-c[3][0])[[0,2]])),1);print(c[0],c[4])
 write(os.path.join(HERE,'../../assets/moves.bin'),C)

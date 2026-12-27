@@ -176,9 +176,10 @@ export class MatchView {
   }
   toCamera(party) { const f = CLIPS[party.clip].face, off = (g) => Math.abs(wrap(party.aim + f * g)); if (f > 1) party.mirror = off(-1) < off(1); return party; } // one who ends up sideways turns towards the main camera
   dive(i, at, dz, y) {
+    const X = this.m.pitch.length / 2; if (X - Math.abs(at.x) < 2.5) at = { ...at, turn: at.yaw, yaw: -Math.sign(at.x) * Math.PI / 2 }; // along the goal line, however they stood: not into the goal
     const side = -Math.sin(at.yaw) * dz || 0.01, size = this.players[i].mesh.size, far = Math.abs(side) / size; // the recording that has to be stretched least
     const off = (k) => Math.abs(Math.log(clamp((far - CLIPS[k].hand[0]) / CLIPS[k].hip, 0.1, 4))), clip = DIVES.reduce((a, k) => (off(k) < off(a) ? k : a));
-    return new Dive(at, { clip, to: { side, y }, size });
+    return new Dive(at, { clip, to: { side, y }, size, out: clamp(1 - X + Math.abs(at.x), 0, 0.6) }); // and landing in front of the posts
   }
   // Where a player's hips really are, which in a dive or a celebration is not where the match has them.
   hips(i, o) { const v = this.players[i], g = v.mesh.group, h = v.mesh.bones.hips.position, k = v.mesh.size, c = Math.cos(g.rotation.y), s = Math.sin(g.rotation.y); o.x = g.position.x + (h.x * c + h.z * s) * k; o.y = h.y * k; o.z = g.position.z + (h.z * c - h.x * s) * k; return o; }

@@ -37,19 +37,21 @@ export class Party extends Move {
 // A dive. to: where the hands go, { side: metres to their left, y: metres up }. size: of the player. The recording is stretched sideways
 // so that at the moment the match says, the hands are there; the arms make up the rest.
 export class Dive extends Move {
+  // out: metres further forward once they have landed
   // linger: seconds a beaten goalkeeper stays down
-  constructor(at, { clip, to, size, up = 1 }) {
-    super(at); this.linger = 0; const c = (this.c = CLIPS[clip]); this.clip = clip; this.up = up; this.mirror = Math.sign(to.side) !== Math.sign(c.side); this.tau = c.push;
+  constructor(at, { clip, to, size, up = 1, out = 0 }) {
+    super(at); this.from = { x: at.x, z: at.z }; this.out = out; this.line = at.yaw; this.yaw = at.yaw + (this.off = wrap((at.turn ?? at.yaw) - at.yaw)); this.linger = 0; const c = (this.c = CLIPS[clip]); this.clip = clip; this.up = up; this.mirror = Math.sign(to.side) !== Math.sign(c.side); this.tau = c.push;
     const reach = abs(to.side) / size, y = to.y / size; this.wide = clamp((reach - c.hand[0]) / c.hip, 0.2, 2.1);
     const dy = y - c.hand[1]; this.lift = clamp(dy * 0.55, 0, 0.5); this.roll = -Math.sign(to.side) * clamp(dy * -0.42, -0.42, 0.12);
-    const s = to.side, a = this.yaw; this.to = { x: at.x + s * cos(a) + 0.25 * sin(a), y: to.y, z: at.z - s * sin(a) + 0.25 * cos(a) }; // a little in front of them
+    const s = to.side, a = this.line; this.to = { x: at.x + s * cos(a) + 0.25 * sin(a), y: to.y, z: at.z - s * sin(a) + 0.25 * cos(a) }; // a little in front of them
     this.top = hipsAt(clip, c.hit) + this.lift; this.down = 0; this.fall = min(1, (c.land - c.hit) / (0.6 * sqrt((2 * max(0.05, this.top - hipsAt(clip, c.land))) / 9.8))); // the way down takes as long as a real fall
   }
   step(dt, act) {
-    const c = this.c; this.t += dt;
+    const c = this.c; this.t += dt; this.yaw = this.line + this.off * (1 - ss(0, 0.22, this.t));
     if (act?.type === 'dive' && act.t < 0.3 && this.tau < c.hit) this.tau = max(this.tau, lerp(c.push, c.hit, act.t / 0.3)); else this.tau = max(this.tau + dt * (this.tau < c.hit ? 1 : this.tau < c.land ? this.fall : this.up * (this.tau > c.land + 0.2 && this.linger > 0 ? 0.12 : 1)), c.push);
     if (this.tau > c.land + 0.2) this.linger -= dt;
     const T = this.tau; let lift = this.lift * max(0, 1 - ((T - c.hit) / (c.hit - c.off)) ** 2); if (T > c.hit) { this.down += dt; lift = max(0, this.top - 4.9 * this.down ** 2 - hipsAt(this.clip, T)); }
+    const out = this.out * ss(c.hit, c.land + 0.3, T); this.x = this.from.x + sin(this.line) * out; this.z = this.from.z + cos(this.line) * out;
     this.reach = ss(c.hit - 0.17, c.hit - 0.02, T) * (1 - ss(c.hit + 0.03, c.land, T));
     return { type: 'dive', rest: 0.12, clip: this.clip, mirror: this.mirror, t: T, wide: this.wide, lift, roll: this.roll * ss(c.push, c.hit, T) * (1 - ss(c.hit, c.land + 0.1, T)) };
   }
@@ -76,7 +78,9 @@ export class Strike extends Move {
 export class Stay extends Move {
   constructor(at, { clip, mirror = false, wait = 0, loop = false, from = 0 }) { super(at); this.speed = 0; Object.assign(this, { clip, mirror, wait, loop, from, len: (CLIPS[clip].n - 3) / 30 }); }
   step(dt) {
-    this.t += dt; const t = this.t - this.wait; if (t < 0) return null;
+    // Whoever was still running, after a kick say, first comes to a stop on their own feet.
+    if (this.speed > 0.35) { this.speed = max(0, this.speed - dt * (1.2 + this.speed * 1.3)); this.x += this.vx * dt; this.z += this.vz * dt; return null; }
+    this.speed = 0; this.t += dt; const t = this.t - this.wait; if (t < 0) return null;
     return { type: 'stay', clip: this.clip, mirror: this.mirror, t: this.loop ? 0.05 + this.len * (0.5 - 0.5 * cos((t * PI * 0.75) / this.len + this.from)) : t, loop: this.loop };
   }
 }

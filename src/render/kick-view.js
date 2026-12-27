@@ -62,10 +62,12 @@ export class KickMarks {
 
 // --- how they stand, added on top of the normal pose
 // Goalkeepers wait on bent knees with their hands ready, and block low balls. k: how much, 0..1.
-export function stance({ bones: b, dims }, k, low, i) {
+export function stance({ bones: b, dims, size }, k, low, i) {
   const t = performance.now() / 1000, bob = Math.sin(t * 5 + i) * 0.03, c = k * (0.42 + bob + low * 0.75);
   for (const [S, z] of [['L', 1], ['R', -1]]) { b['leg' + S].rotation.x -= c; b['shin' + S].rotation.x += c * 2; b['foot' + S].rotation.x -= c; b['leg' + S].rotation.z += z * 0.2 * k; b['arm' + S].rotation.x -= k * (0.5 + low * 0.3); b['arm' + S].rotation.z += z * 0.5 * k; b['fore' + S].rotation.x -= 0.75 * k; }
   b.hips.position.y -= (dims.thigh + dims.shin) * (1 - Math.cos(c)) + 0.01 * k; b.spine.rotation.x += (0.28 + low * 0.4) * k; b.head.rotation.x -= 0.25 * k;
+  // The knees were bent already: down until the boots are on the grass.
+  b.hips.updateWorldMatrix(true, true); let sole = 9; for (const S of ['L', 'R']) for (const z of [-0.05, 0.13]) sole = Math.min(sole, _v.set(0, -dims.ankle, z).applyMatrix4(b['foot' + S].matrixWorld).y); b.hips.position.y -= (sole / size) * k;
 }
 // The wall: hands together in front.
 export function guard(b) { for (const [S, z] of [['L', 1], ['R', -1]]) { b['arm' + S].rotation.x -= 0.32; b['arm' + S].rotation.z -= z * 0.12; b['fore' + S].rotation.x -= 0.5; b['fore' + S].rotation.z -= z * 0.35; } }
