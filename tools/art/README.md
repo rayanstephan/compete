@@ -31,3 +31,7 @@ Face shapes and long hair come from MakeHuman and its community hair packs (CC0)
 6. `python3 looks.py measured.json`: writes `data/faces/`.
 
 Hair styles are in `STYLES` in `src/render/looks.js`. Check faces side by side with `tools/dev/faces.html?p=arsenal/Bukayo Saka,barcelona/Pedri`, and try other hair on them with `&as=quiff,curls`.
+
+## Adverts in the shootout
+
+`ads/ads.html` draws them and `ads/save.cjs` saves `assets/family-ads.webp`. Peter's picture is `photos/star/peter.webp`, used as it is: save again after changing it. Super Cooked Man is a picture of the game model in Cooked Flight. Lettering: Anton and Barlow Condensed, both under the SIL Open Font License (`fonts/OFL.txt`).

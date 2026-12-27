@@ -2,6 +2,7 @@
 // The cameras, marks and trail are in kick-view.js, shared with matches. Like the match view it only reads the state.
 import { MatchView } from './view.js';
 import { aimCamera, behindBall, behindGoal, guard, stance, wideEnough } from './kick-view.js';
+import { showFamilyAds } from './family-ads.js';
 import { SQUAD } from '../sim/index.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -10,7 +11,7 @@ export class ShootoutView extends MatchView {
   constructor(renderer, o) {
     super(renderer, o); this.team = o.team ?? 0; const X = (this.X = this.m.pitch.length / 2);
     // Seen from behind the goal, the side a match leaves open needs its stand, and it stays when the free camera closes.
-    this.stadium.fourthSide(true); this.stadium.fourthSide = () => {};
+    this.stadium.fourthSide(true); this.stadium.fourthSide = () => {}; this.ads = showFamilyAds(this.stadium.screens);
     this.players.forEach((v, i) => { const u = v.anim.update.bind(v.anim); v.anim.update = (dt, s) => { u(dt, s); if (i % SQUAD === 0) this.crouch(this.m.players[i], dt, i); else if (this.m.wall.includes(i) && !this.m.players[i].act) guard(v.mesh.bones); }; });
     this.set = {};
   }
@@ -20,6 +21,7 @@ export class ShootoutView extends MatchView {
   }
 
   explode(team) { this.boomNear(team, this.keeping); }
+  dispose() { this.ads.dispose(); super.dispose(); }
   get keeping() { return this.m.turn !== this.team; }
   resize(w, h) { this.cam.aspect = w / h; this.w = w; this.h = h; this.dist = 10; this.lens = null; }
 
