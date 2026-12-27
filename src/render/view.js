@@ -38,7 +38,7 @@ export class MatchView {
     sun.shadow.mapSize.setScalar(quality === 'low' ? 1024 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; s.add(sun, sun.target);
     const rim = new T.DirectionalLight('#bcd4ff', 1.1); rim.position.set(-20, 24, -30); s.add(rim);
     this.stadium = makeStadium(P, teams[0], teams[1], quality); s.add(this.stadium.group); this.kits = kits; this.keeperKits = KEEPER_KITS.map((k, i) => ({ ...k, club: kits[i].club }));
-    if (match.arcade) { this.arcade = new Arcade(s, P); this.sign = new GoalSign(s, teams); }
+    if (match.arcade) { this.film.mat.uniforms.vivid.value = 1; this.arcade = new Arcade(s, P); this.sign = new GoalSign(s, teams); }
     this.blast = new Blast(s, P, { low: quality === 'low', arcade: match.arcade, seats: this.stadium.seats }); this.colours = kits.map((k) => [k.shirt, k.shirt2, k.number]);
 
     this.players = match.players.map((p, i) => {

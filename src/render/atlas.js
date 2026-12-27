@@ -75,7 +75,7 @@ function paintFace(g, box, look) {
   const bald = look.style === 'bald', sc = tinted(PIC['hairline-peter'], look.hair, 256, 256); if (look.young) { g.globalAlpha = bald ? 0.12 : 0.88; g.drawImage(sc, x, y, w, h); g.globalAlpha = 1; }
   if (look.young) for (const k of [-1, 1]) blot(0.498 + k * 0.13, 0.63, 0.1, 0.1, 'rgba(214,84,48,.17)');
   // Brows, hair by hair
-  const [thick, dense] = look.brows ?? [1, 1], bc = look.brow ?? look.hair, n = Math.round(230 * (0.6 + 0.4 * thick)), hair = mix(mix(bc, '#000000', lum(bc) > 0.4 ? 0.4 : 0.1), look.skin, 0.12);
+  const [thick, dense] = look.brows ?? [1, 1], bc = look.brow && lum(look.hair) > 0.4 && lum(look.skin) > 0.6 ? mix(look.brow, look.hair, 0.75) : look.brow ?? look.hair, n = Math.round(230 * (0.6 + 0.4 * thick)), hair = mix(mix(bc, '#000000', lum(bc) > 0.4 ? 0.4 : 0.1), look.skin, 0.12);
   if (!look.young) { // Peter's are in his own face picture
     const curve = (us, vs, u) => { let i = 1; while (i < us.length - 1 && u > us[i]) i++; const t = (u - us[i - 1]) / (us[i] - us[i - 1]), q = Math.min(1, Math.max(0, t)), m = (j) => j <= 0 || j >= us.length - 1 ? (vs[Math.min(us.length - 1, j + (j ? 0 : 1))] - vs[j ? j - 1 : 0]) / (us[Math.min(us.length - 1, j + (j ? 0 : 1))] - us[j ? j - 1 : 0]) : (vs[j + 1] - vs[j - 1]) / (us[j + 1] - us[j - 1]), h = us[i] - us[i - 1]; return (2 * q ** 3 - 3 * q * q + 1) * vs[i - 1] + (q ** 3 - 2 * q * q + q) * h * m(i - 1) + (3 * q * q - 2 * q ** 3) * vs[i] + (q ** 3 - q * q) * h * m(i); };
     const BU = [0.027, 0.056, 0.079, 0.099, 0.117], BV = look.arch ?? [0.449, 0.435, 0.4335, 0.441, 0.4545]; // how far from the middle, and how high, the brow runs

@@ -42,9 +42,9 @@ export function makeCrowd(people, { pictures, dye, home, away, u, fog }) {
       }`,
     fragmentShader: `uniform sampler2D people, dye; varying vec2 vU; varying float vL, vH; varying vec3 vC, vA, vB, vG;
       #include <fog_pars_fragment>
-      void main() { vec4 t = texture2D(people, vU, 0.8); // the lens is on the players: the fans are a little out of focus
+      void main() { vec4 t = texture2D(people, vU, 1.4); // the lens is on the players: the fans are a little out of focus
         float a = clamp((t.a - 0.42) / max(fwidth(t.a), 0.08) + 0.5, 0.0, 1.0); if (a < 0.1) discard;
-        vec3 m = texture2D(dye, vU, 0.8).rgb, c = t.rgb * mix(vec3(0.9), mix(mix(vC, vA, m.g), vB, m.b) * 1.7, clamp(m.r + m.g + m.b, 0.0, 1.0));
+        vec3 m = texture2D(dye, vU, 1.4).rgb, c = t.rgb * mix(vec3(0.9), mix(mix(vC, vA, m.g), vB, m.b) * 1.7, clamp(m.r + m.g + m.b, 0.0, 1.0));
         c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.72) * 0.74; gl_FragColor = vec4(c * (vL * mix(0.16, 1.0, smoothstep(0.12, 0.85, vH)) + vG), a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

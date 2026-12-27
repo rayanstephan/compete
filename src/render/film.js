@@ -5,7 +5,7 @@
 import * as T from '../../vendor/three.js';
 
 const VERTEX = 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
-const FRAGMENT = `varying vec2 v; uniform sampler2D scene; uniform vec2 px; uniform mat4 back, was; uniform vec3 eye; uniform float smear, seed, stand;
+const FRAGMENT = `varying vec2 v; uniform sampler2D scene; uniform vec2 px; uniform mat4 back, was; uniform vec3 eye; uniform float smear, seed, stand, vivid;
   vec3 at(vec2 p) { return min(textureLod(scene, p, 0.0).rgb, vec3(6.0)); }
   float chance(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031 + seed); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   // Where this spot of the picture was one picture ago, taking it to lie on the grass or, above that, on the far stand.
@@ -27,16 +27,16 @@ const FRAGMENT = `varying vec2 v; uniform sampler2D scene; uniform vec2 px; unif
     vec3 glow = (textureLod(scene, v, 3.5).rgb + textureLod(scene, v + px * 9.0, 4.5).rgb + textureLod(scene, v - px * 9.0, 4.5).rgb + textureLod(scene, v + px * vec2(-20.0, 20.0), 5.5).rgb + textureLod(scene, v + px * vec2(20.0, -20.0), 5.5).rgb) / 5.0;
     vec3 g = curve(c + max(glow, 0.0) * 0.045), h = curve(soft + max(glow, 0.0) * 0.045);
     g = pow(g, vec3(1.0 / 2.2)); h = pow(h, vec3(1.0 / 2.2)); float y = dot(g, vec3(0.299, 0.587, 0.114)), z = dot(h, vec3(0.299, 0.587, 0.114));
-    vec3 tint = (h - z) * 0.86; // television carries colour more coarsely than light
-    y += clamp((y - z) * 0.55, -0.07, 0.07);
-    y += (chance(gl_FragCoord.xy + 7.0) + chance(gl_FragCoord.yx + 91.0) - 1.0) * 0.020 * (1.0 - 0.6 * y); vec2 o = v - 0.5; y *= 1.0 - dot(o, o) * 0.16;
+    vec3 tint = (h - z) * mix(0.98, 1.22, vivid); // television carries colour more coarsely than light
+    y += clamp((y - z) * 0.5, -0.03, 0.07);
+    y += (chance(gl_FragCoord.xy + 7.0) + chance(gl_FragCoord.yx + 91.0) - 1.0) * 0.020 * (1.0 - 0.6 * y); y -= vivid * 0.09 * (1.0 - y); vec2 o = v - 0.5; y *= 1.0 - dot(o, o) * 0.16;
     gl_FragColor = vec4(clamp(y + tint, 0.0, 1.0), 1.0);
   }`;
 
 export class Film {
   constructor(renderer) {
     this.r = renderer; this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.size = new T.Vector2(); this.on = Film.can(renderer);
-    this.mat = new T.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { scene: { value: null }, px: { value: new T.Vector2() }, back: { value: new T.Matrix4() }, was: { value: new T.Matrix4() }, eye: { value: new T.Vector3() }, smear: { value: 0 }, seed: { value: 0 }, stand: { value: 90 } } });
+    this.mat = new T.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { scene: { value: null }, px: { value: new T.Vector2() }, back: { value: new T.Matrix4() }, was: { value: new T.Matrix4() }, eye: { value: new T.Vector3() }, smear: { value: 0 }, seed: { value: 0 }, stand: { value: 90 }, vivid: { value: 0 } } });
     this.quad = new T.Mesh(new T.PlaneGeometry(2, 2), this.mat); this.quad.frustumCulled = false; this.page = new T.Scene(); this.page.add(this.quad); this.now = new T.Matrix4(); this.last = new T.Matrix4(); this.cut = true;
   }
   // Pictures with real brightness, smoothed edges and smaller copies of themselves: not every device has them.

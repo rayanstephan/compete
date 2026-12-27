@@ -49,7 +49,7 @@ export function playerMaterial(map, { keeper = false, seed = 0 } = {}) {
           tile = texture2D(pores, vMapUv * (head ? 9.0 : 7.0)).rgb; float blotch = texture2D(pores, vMapUv * 2.3 + own.xy, 1.0).b - 0.5;
           diffuseColor.rgb *= 1.0 + blotch * vec3(0.16, 0.30, 0.34) + (tile.b - 0.5) * vec3(0.10, 0.16, 0.18); // never one even colour
           diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.86);
-          if (!gl_FrontFacing) { diffuseColor.rgb = vec3(0.045, 0.012, 0.010); skinPart = 0.001; } // into the open mouth
+          if (!gl_FrontFacing) diffuseColor.rgb *= 0.6; // deep in a crease
         } else if (cloth) {
           vec2 fu = vMapUv * vec2(3.0, 2.6) + own.xy; float sway = 0.5 + 0.5 * sin(mood.x * 9.0 + own.x); // the creases change as he breathes and runs
           tile = mix(texture2D(folds, fu).rgb, texture2D(folds, fu * vec2(1.27, 0.83) + 0.37).rgb, 0.25 + 0.5 * sway); diffuseColor.rgb *= 0.90 + 0.34 * tile.b; if (!gl_FrontFacing) diffuseColor.rgb *= 0.45; // the inside of a collar or a sleeve
