@@ -52,7 +52,7 @@ function specks(n, time, fade) {
           p.x += sin(t * 1.7 + h * 40.0) * 0.35 * air; p.z += cos(t * 1.3 + h * 70.0) * 0.35 * air; bool down = p.y < 0.03; p.y = max(p.y, 0.03);
           float a = down ? h * 6.0 : t * s + h * 9.0, b = down ? 1.5708 : t * s * 0.7 + h * 5.0;
           vec3 u = vec3(cos(a), 0.0, sin(a)), n = vec3(-sin(a) * sin(b), cos(b), cos(a) * sin(b)); if (down) n = vec3(-sin(a), 0.0, cos(a));
-          p += (u * position.x + n * position.y * 0.6) * kind.y; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+          p += (u * position.x + n * position.y * 0.6) * kind.y * smoothstep(1.0, 8.0, distance(p, cameraPosition)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
           float shine = 0.55 + 0.6 * abs(sin(b + a * 0.3)), o = min(1.0, (1.0 - f) * 5.0) * uF; vC = vec4(tint.rgb * shine * o, o);
         }
       }`,

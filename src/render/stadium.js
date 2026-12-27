@@ -102,11 +102,12 @@ export function makeStadium(P, home, away, quality) {
         vec3 g1 = texture2D(blades, vG / 0.8).rgb, g2 = texture2D(blades, mat2(0.8, 0.6, -0.6, 0.8) * vG / 5.3, 3.2).rgb, g3 = texture2D(blades, mat2(0.28, -0.96, 0.96, 0.28) * vG / 31.0, 4.6).rgb; // the last two blurred: tufts and patches
         vec3 m = texture2D(marks, vec2(vG.x / sz.x + 0.5, 0.5 - vG.y / sz.y)).rgb;
         float fine = dot(g1, vec3(0.3, 0.6, 0.1)) / 0.12, mid = dot(g2, vec3(0.3, 0.6, 0.1)) / 0.12, big = dot(g3, vec3(0.3, 0.6, 0.1)) / 0.12;
-        float edge = (mid - 1.0) * 0.05, band = smoothstep(-0.05, 0.05, sin((vG.x + sz.w) / sz.z * 3.14159) + edge) * 2.0 - 1.0; // rolled towards us, then away, with a clean edge
+        float edge = (mid - 1.0) * 0.12, band = smoothstep(-0.05, 0.05, sin((vG.x + sz.w) / sz.z * 3.14159) + edge) * 2.0 - 1.0; // rolled towards us, then away, with a clean edge
         if (mow.x > 0.0) band = band * 0.5 + (smoothstep(-0.05, 0.05, sin((vG.y + mow.y) / mow.x * 3.14159) + edge) - 0.5);
         if (abs(vG.x) > sz.w) band *= 0.4;
-        vec3 grain = mix(MEAN, g1, 0.95) / MEAN * mix(1.0, mid, 0.14) * mix(1.0, big, 0.07) * (1.0 + (m.g - 0.5) * 0.22); // hardly any clouds: real turf is even, with fine grain
-        vec3 turf = vec3(0.158, 0.15, 0.142) * mix(vec3(dot(grain, vec3(0.3, 0.6, 0.1))), grain, 0.35) * mix(turfs[1], turfs[0], 0.5 + 0.62 * band);
+        float trail = dot(texture2D(blades, vG * vec2(0.30, 0.017), 3.4).rgb, vec3(0.3, 0.6, 0.1)) / 0.12; // the mower's tracks
+        vec3 grain = mix(MEAN, g1, 0.95) / MEAN * mix(1.0, mid, 0.26) * mix(1.0, big, 0.20) * mix(1.0, trail, 0.15) * (1.0 + (m.g - 0.5) * 0.34);
+        vec3 turf = vec3(0.158, 0.15, 0.142) * mix(vec3(dot(grain, vec3(0.3, 0.6, 0.1))), grain, 0.35) * mix(turfs[1], turfs[0], 0.5 + 0.5 * band);
         turf = mix(turf, vec3(0.17, 0.135, 0.07) * (0.5 + 0.5 * fine), clamp(m.b * (0.75 + 0.6 * (mid - 1.0)), 0.0, 0.65));
         float line = smoothstep(0.28, 0.62, m.r + (fine - 1.0) * 0.10); turf = mix(turf, vec3(0.74, 0.78, 0.66) * (0.45 + 0.55 * min(fine, 1.5)), line * 0.86);
         diffuseColor.rgb = turf * 0.54;`)

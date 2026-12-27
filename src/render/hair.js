@@ -19,6 +19,9 @@ const STYLES = {
   bun: { layers: 5, top: 0.01, side: 0.007, dense: 1, locks: 160, len: [0.05, 0.04], comb: 3, wide: 0.012, bun: 1 },
 };
 
+// Hair shines far less than skin, and in its own warm colour, or black hair turns blue under the lamps.
+export const dull = (compile) => (s) => { compile(s); s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= vec3(0.42, 0.34, 0.28); material.specularColorBlended *= vec3(0.42, 0.34, 0.28);'); };
+
 let NOISE;
 function noise() { // red: single hairs seen end on; green: strands seen from the side; blue: each hair a little lighter or darker
   if (NOISE) return NOISE;
@@ -50,7 +53,7 @@ function material(color, warm, tufts = 0, even = false) { // warm: browner where
       ${warm ? 'if (vS.x < 0.0) shade = pow(shade, 1.6) * 1.7; diffuseColor.rgb *= vec3(1.1, 0.94, 0.76);' : ''} diffuseColor.rgb *= shade * lit;`);
     if (even) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); // long locks: both sides catch the light alike
   };
-  m.customProgramCacheKey = () => (warm ? 'hair-warm' : even ? 'hair-long' : tufts ? 'hair-combed' : 'hair');
+  m.onBeforeCompile = dull(m.onBeforeCompile); m.customProgramCacheKey = () => (warm ? 'hair-warm' : even ? 'hair-long' : tufts ? 'hair-combed' : 'hair');
   return m;
 }
 

@@ -139,6 +139,7 @@ class App {
     if (dt > 0.25 || !dt) return; const boom = this.view?.blast; if (boom?.time.value < 1.6) return boom.pace(dt); // a short explosion must not blur the whole match
     this.time += dt; if (++this.frames < 50) return;
     const fps = this.frames / this.time; this.frames = this.time = 0; let r = this.ratio;
+    if (fps < 45 && r <= 1 && this.view && this.r.film) { this.r.film = false; return; } // too much for this device: without the camera effects (render/film.js)
     if (fps < 48) r = Math.max(0.7, r * 0.87); else if (fps > 57 && ++this.slow > 6 && r < this.maxRatio && !this.dropped) { r = Math.min(this.maxRatio, r * 1.12); this.slow = 0; }
     if (r < this.ratio) this.dropped = true;
     if (Math.abs(r - this.ratio) > 0.02) { this.ratio = r; this.resize(); }

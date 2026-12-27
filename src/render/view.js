@@ -13,6 +13,7 @@ import { Blast } from './blast.js';
 import { GoalSign, SIGN } from './goal-sign.js';
 import { LampShadows } from './lamp-shadows.js';
 import { Officials } from './officials.js';
+import { Film } from './film.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // The side camera, as television has it: far back with a long lens, so the stand fills the top and near and far players are
@@ -26,7 +27,7 @@ export const KEEPER_KITS = [
 
 export class MatchView {
   constructor(renderer, { match, lineups, kits, teams, quality }) {
-    this.r = renderer; this.m = match; this.quality = quality;
+    this.r = renderer; this.film = new Film(renderer); this.m = match; this.quality = quality;
     const s = (this.scene = new T.Scene()), P = match.pitch;
     this.cam = new T.PerspectiveCamera(30, 1, 0.5, 400);
     const { sky, map } = makeSky(renderer); s.add(sky); s.environment = map; s.environmentIntensity = 0.8; this.env = map;
@@ -273,7 +274,7 @@ export class MatchView {
     const hit = m.net && m.tick - m.net.t < 200 ? { ...m.net, age: (m.tick - m.net.t) / 60 } : null;
     this.blast.update(dt); this.sign?.update(dt, this.cam); this.stadium.update(dt, this.joy, hit, this.blast); if (m.score) this.stadium.score(m.score, m.period && !m.practice ? `${clockMinute(m)}'` : '');
     this.arcade?.update(dt, m, this.ball.position, this.r.domElement.height, this.cam.fov);
-    this.r.render(this.scene, this.cam); this.tape?.record(dt);
+    this.film.render(this.scene, this.cam, dt, jump || turn || !!spot !== this.wasSpot); this.wasSpot = !!spot; this.tape?.record(dt);
   }
 
   moveCamera(dt, bx, by, bz, jump) {
@@ -322,6 +323,6 @@ export class MatchView {
     this.near = i; this.players[i]?.mesh.closeUp(true);
   }
 
-  dispose() { this.players.forEach((p) => p.mesh.dispose()); this.officials?.dispose(); this.lamps.dispose(); this.stadium.dispose(); this.arcade?.dispose(); this.blast.dispose(); this.kick.dispose(); this.sign?.dispose(); this.env.dispose(); this.sun.shadow.dispose?.(); this.scene.clear(); }
+  dispose() { this.film.dispose(); this.players.forEach((p) => p.mesh.dispose()); this.officials?.dispose(); this.lamps.dispose(); this.stadium.dispose(); this.arcade?.dispose(); this.blast.dispose(); this.kick.dispose(); this.sign?.dispose(); this.env.dispose(); this.sun.shadow.dispose?.(); this.scene.clear(); }
 }
 const _a = new T.Vector3(), _b = new T.Vector3(), _c = new T.Vector3(); const _h = { x: 0, y: 0, z: 0 };

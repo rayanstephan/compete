@@ -1,7 +1,7 @@
 // What makes a player look like himself: his face shape, hair and beard, on top of the average body in body.js.
 // Shapes come from assets/faces.bin and hair.bin (tools/art/faces.py and hair.py). Who looks like what is in data/faces.
 import * as T from '../../vendor/three.js';
-import { makeHair } from './hair.js';
+import { dull, makeHair } from './hair.js';
 
 const { max, min, abs, hypot, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const asset = (f) => new URL('../../assets/' + f, import.meta.url), TYPES = { int16: Int16Array, uint16: Uint16Array, uint8: Uint8Array, int8: Int8Array };
@@ -68,7 +68,7 @@ function hairMaterial(name, color, fade) {
       diffuseColor.a = hs.g * cut; diffuseColor.rgb = (diffuseColor.rgb * (0.25 + 1.5 * hs.r * hs.r) + vec3(0.03, 0.027, 0.024) * pow(hs.r, 4.0)) * mix(0.5, 1.0, vHigh.y);`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   };
-  m.customProgramCacheKey = () => 'hair-shape'; return m;
+  m.onBeforeCompile = dull(m.onBeforeCompile); m.customProgramCacheKey = () => 'hair-shape'; return m;
 }
 
 const BROWN = new T.Color('#6a4a38'); // beards are a little lighter than the hair

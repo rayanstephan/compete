@@ -107,6 +107,6 @@ export class Tape {
     if (this.sign) { this.sign.again(f.sign); v.sign.t = f.st + this.t - f.t; v.sign.update(0, c); if (v.free) v.sign.mesh.visible = false; }
     v.stadium.update(dt, f.joy, f.hit && { ...f.hit, age: f.hit.age + this.t - f.t }, B);
     if (v.arcade) { if (dt > 0) for (let i = this.find(this.at) + 1; i <= n; i++) if (this.frames[i].events) v.arcade.onEvents(this.frames[i].events, this.frames[i].arcade); v.arcade.update(dt, f.arcade, v.ball.position, v.r.domElement.height, c.fov); }
-    this.at = this.t; v.r.render(v.scene, c);
+    this.at = this.t; v.film.render(v.scene, c, this.running ? real : 0, f.cut);
   }
 }
