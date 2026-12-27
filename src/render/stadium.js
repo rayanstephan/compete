@@ -144,13 +144,13 @@ export function makeStadium(P, home, away, quality) {
   }
 
   // Screens round three sides, with a gap for the tunnel, and their light on the grass in front of them.
-  const badges = [], [bc] = canvas(2048, ROW * ROWS), [sc] = canvas(1024, 512), [fc] = canvas(1024, 512), [lc] = canvas(8, ROWS * 8), gt = tex(lc, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.NearestFilter, minFilter: T.NearestFilter, generateMipmaps: false }), bt = tex(bc, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }), st = tex(sc), ft = tex(fc), boards = [], shell = new T.MeshBasicMaterial({ color: '#0c0e12' });
+  const badges = [], [bc] = canvas(2048, ROW * ROWS), [sc] = canvas(1024, 512), [fc] = canvas(1024, 512), [lc] = canvas(8, ROWS * 8), gt = tex(lc, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.NearestFilter, minFilter: T.NearestFilter, generateMipmaps: false }), bt = tex(bc, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }), st = tex(sc), ft = tex(fc), boards = [], screens = [], shell = new T.MeshBasicMaterial({ color: '#0c0e12' });
   let said = '', gone = false; const score = (s = [0, 0], minute = "0'") => { const now = s.join() + minute; if (now === said) return; said = now; paintScore(sc, home, away, badges, s, minute); st.needsUpdate = true; };
   const paint = () => { paintBoards(bc, lc.getContext('2d'), home, away, badges); paintFlags(fc, home, badges[0]); const was = said; said = ''; if (was) paintScore(sc, home, away, badges, ...last); else score(); said = was || said; for (const t of [st, ft, ...boards]) t.needsUpdate = true; }; let last = [[0, 0], "0'"];
-  const board = (len, x, z, ry, y = 0.5, h = 0.95, m = 16, bright = 1.05, into = group) => {
+  const board = (len, x, z, ry, y = 0.5, h = 0.95, m = 16, bright = 1.05, into = group) => { // end: behind which goal, see family-ads.js
     const t = bt.clone(); t.repeat.set(len / m, 1 / ROWS); const b = new T.Mesh(new T.BoxGeometry(len, h, 0.14), [shell, shell, shell, shell, new T.MeshBasicMaterial({ map: t, color: new T.Color(bright, bright, bright) }), shell]); b.position.set(x, y, z); b.rotation.y = ry; into.add(b); boards.push(t);
     const g = new T.PlaneGeometry(len, 2.6, 1, 4), p = g.attributes.position, c = [], uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const d = 0.5 - p.getY(i) / 2.6, l = 0.07 * (1 - d) ** 2.4; c.push(l, l, l); uv.setY(i, 0.5); } g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
-    const glow = new T.Group(), f = new T.Mesh(g.rotateX(-Math.PI / 2).translate(0, 0, 1.37), new T.MeshBasicMaterial({ map: gt.clone(), vertexColors: true, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));  f.material.map.repeat.set(1, 1 / ROWS); boards.push(f.material.map); f.position.y = 0.018; glow.add(f); glow.position.set(x, 0, z); glow.rotation.y = ry; into.add(glow);
+    const glow = new T.Group(), f = new T.Mesh(g.rotateX(-Math.PI / 2).translate(0, 0, 1.37), new T.MeshBasicMaterial({ map: gt.clone(), vertexColors: true, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));  f.material.map.repeat.set(1, 1 / ROWS); boards.push(f.material.map); f.position.y = 0.018; glow.add(f); glow.position.set(x, 0, z); glow.rotation.y = ry; into.add(glow); screens.push({ mesh: b, glow: f, len, h, end: Math.abs(Math.sin(ry)) > 0.5 ? Math.sign(x) : 0 });
   };
   const arcade = !!P.corner, open = arcade ? 0 : 3.4, half = (W - 1) / 2 - open; if (open) for (const e of [-1, 1]) board(half, e * (open + half / 2), -H / 2 + 0.4, 0); else board(W - 1, 0, -H / 2 + 0.4, 0); board(H - 6, -W / 2 + 0.4, -1, Math.PI / 2); board(H - 6, W / 2 - 0.4, -1, -Math.PI / 2);
 
@@ -187,7 +187,7 @@ export function makeStadium(P, home, away, quality) {
   const main = bowl(false); u.time.value = Math.random() * 60; let fourth = null; paint(); [home, away].forEach((t, i) => badgeImage(t).then((p) => { badges[i] = p; if (!gone) paint(); }).catch(() => {}));
 
   return {
-    group, stats: { crowd: main.crowd }, seats: main.fans, score(s, minute) { last = [[...s], minute]; score(s, minute); },
+    group, screens, stats: { crowd: main.crowd }, seats: main.fans, score(s, minute) { last = [[...s], minute]; score(s, minute); },
     // Where the stands are, for a camera that must stay out of them: front line, corner sizes, rows and roof.
     shape: { x: x0, far: H / 2 + 3, farR: 9, near: sideEnd + closeR, nearR: closeR, tiers: main.tiers, edge: main.edge, back: main.back, roof: main.roof },
     empty() { main.people.visible = false; this.nobody = true; if (fourth) fourth.people.visible = false; }, // practice: nobody is watching
