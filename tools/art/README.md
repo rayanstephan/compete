@@ -14,6 +14,7 @@ Run in this order:
 6. `python3 fans.py draw 0 32`, then `python3 fans.py sheet`: the spectators, in real clothes. Takes a minute or two; ranges can run side by side.
 7. `python3 backdrop.py picture.png`: the blurred stadium behind the menus, from a picture of `tools/dev/match.html` without its players.
 8. `python3 motion.py`: how players stand, run, turn, stop, kick, jump and tumble, from recordings of real people in the CMU motion capture library (free to use with the credit in the main README). `MOCAP` is the folder of BVH files, named like `16_04.bvh` (a copy of the library in that form: github.com/una-dinosauria/cmu-mocap). The lists in the script say which recordings are used for what: running about, standing at ease, standing ready, and whole movements such as the jump for a header. Writes `motion.bin`, which `src/render/motion.js` plays. Check it with `tools/dev/run.html`.
+9. `python3 moves.py`: goalkeepers' dives, penalty kicks and celebrations, played whole by `src/render/moves.js`. Writes `moves.bin`. `moves.npz` holds the turns of the bones, measured with SAM 3D Body from short stretches of match film; there are no pictures in it. To add a movement, add its measured turns there and a line at the end of the script saying what it is (`party`, `dive`, `pen` or `react`): the game picks from all there are.
 
 Peter's face shape (`peter-face.npz`), hairline and face picture were measured from a photo, with his parent's permission. The photo itself is not in this repository. Delete `peter-face.npz` to go back to the sliders in `PETER`.
 

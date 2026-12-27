@@ -230,21 +230,13 @@ class Poser {
         return 30;
       }
       case 'ready': { set('armL', -2.75, 0, 0.0); set('armR', -2.75, 0, 0.0); W.foreL[0] = W.foreR[0] = -0.75; return 12; }
-      case 'celebrate': {
-        const k = ss(0, 0.35, t), jump = t > 2 ? max(0, sin((t - 2) * 6.5)) : 0, up = ss(1.85, 2.2, t);
-        // Arms out like a plane on the run, then leaping with fists up.
-        for (const [Q, zz] of [['L', 1], ['R', -1]]) { set('arm' + Q, lerp(-0.1, -2.5, up), 0, zz * lerp(1.45, 0.35, up) * k); W['fore' + Q][0] = lerp(-0.12, -0.5 - jump * 0.3, up); }
-        W.head[0] = -0.3; W.spine[0] = -0.06; this.wantOff[1] = jump * 0.36;
-        if (jump > 0) W.shinL[0] = W.shinR[0] = 0.75 * jump;
-        return 14;
-      }
     }
   }
 }
 
 // Which joints a hand-made movement takes over; the rest keep moving as recorded. No list: all of them.
 const ARMS = ['clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR'];
-const PARTS = { hold: ARMS, ready: ARMS, throw: [...ARMS, 'spine', 'chest'], celebrate: ARMS, smash: [...ARMS, 'spine', 'chest', 'head'] };
+const PARTS = { hold: ARMS, ready: ARMS, throw: [...ARMS, 'spine', 'chest'], smash: [...ARMS, 'spine', 'chest', 'head'] };
 const ORDER = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR'];
 const euler = (o, k, [x, y, z]) => { const a = cos(x / 2), b = cos(y / 2), c = cos(z / 2), d = sin(x / 2), e = sin(y / 2), f = sin(z / 2); o[k] = d * b * c + a * e * f; o[k + 1] = a * e * c - d * b * f; o[k + 2] = a * b * f + d * e * c; o[k + 3] = a * b * c - d * e * f; };
 
@@ -254,6 +246,8 @@ const WHOLE = {
   header: (a) => ({ kind: 'jump', t: a.hit != null ? Math.max(0, 0.65 + (a.t - a.hit) * 1.3) : 0.28 + (a.t / a.dur) * 0.74 }),
   down: (a) => a.fall ? { kind: 'roll', t: (a.t / a.dur) * 1.62, travel: 0.35 } : null, // fouled at a run: over the shoulder and back onto the feet
 };
+// A recording comes to rest over its last half second and then moves a little to and fro, instead of freezing.
+const tail = (t, end, k = 0.5) => { const x = t - end + k * 2; return x < 0 ? t : end - k * 2 + k * 1.9 * (1 - Math.exp(-x / (k * 1.9))) - k * 0.12 * (1 - cos(x * 1.7)) * min(1, x / 2); };
 const mulL = (q, j, x, y, z, tmp) => { euler(tmp, 0, [x, y, z]); qmul(q, j * 4, tmp, 0, q, j * 4); };
 
 export class Animator {
@@ -263,13 +257,20 @@ export class Animator {
     this.tilt = [0, 0]; this.acc = [0, 0]; this.wv = null; this.sit = 0; this.still = true; this.carry = [0, 0]; this.from = null; this.stag = 0; this.pump = this.loose = 0; this.aim = null; this.aimW = 0; this.push = [0, 0, 0];
   }
 
+  // A whole movement has carried the body away from where it began, and turned it: from now on it stands here. Returns how far, to its
+  // left and ahead, and the turn. The caller moves the group by as much.
+  land() {
+    const q = this.q, x = 2 * (q[0] * q[2] + q[3] * q[1]), z = 1 - 2 * (q[0] ** 2 + q[1] ** 2), a = Math.hypot(x, z) > 0.3 ? Math.atan2(x, z) : 0, out = { x: this.carry[0] + this.h[0], z: this.carry[1] + this.h[2], a };
+    this.blend.hip && (this.blend.hip[0] = this.blend.hip[2] = 0); this.blend.turn(a); this.carry = [0, 0]; this.from = null; this.src = ''; this.yaw += a; this.feet.yaw += a; return out;
+  }
+
   // s: { speed, forward, side, lean, act, holding, stamina, lookAt, idle, ready, left, diveSide } all in the player's own frame.
   // ball: where the ball is while he has it at his feet, [to his left, up, ahead] in the body's own units, or null.
   // idle: play has stopped. ready: play is on and the ball is near, or he keeps goal.
   update(dt, s) {
     const size = this.m.size, u = size * this.leg, yaw = this.m.group.rotation.y, d = yaw - (this.yaw ?? yaw), w = dt > 0 ? clamp((d - 2 * PI * Math.round(d / (2 * PI))) / dt, -14, 14) : 0; this.yaw = yaw;
-    const type = s.act?.type, whole = type && WHOLE[type] ? WHOLE[type](s.act) : null, lunge = type === 'tackle', kick = type === 'shot' || type === 'pass' || type === 'clear' || lunge, stumble = type === 'down' && !whole;
-    const part = s.act ? PARTS[type] : s.holding ? PARTS.hold : null, full = s.act && !part && !kick && !whole && !stumble, M = this.move, q = this.q, h = this.h, tmp = this.tmp;
+    const type = s.act?.type, whole = s.act?.clip ? { ...s.act, kind: s.act.clip, t: s.act.loop ? s.act.t : tail(s.act.t, LENGTH[s.act.clip], s.act.rest), travel: 1 } : type && WHOLE[type] ? WHOLE[type](s.act) : null, lunge = type === 'tackle', kick = type === 'shot' || type === 'pass' || type === 'clear' || lunge, stumble = type === 'down' && !whole;
+    const part = whole ? null : s.act ? PARTS[type] : s.holding ? PARTS.hold : null, full = s.act && !part && !kick && !whole && !stumble, M = this.move, q = this.q, h = this.h, tmp = this.tmp;
     this.feet.move(dt, s.side / size, s.forward / size, w);
     // Weight: a body leans the way it is being pushed. Into the run when it speeds up, back when it brakes, into
     // the bend when it turns, and further forward the faster it goes.
@@ -288,15 +289,16 @@ export class Animator {
     const strike = lunge ? { t: s.act.t, hit: s.act.dur * 0.42, dur: s.act.dur } : kick ? s.act : null;
     M.update(dt, s.side / u, s.forward / u, w, { stand, kick: strike, left: !!s.left, whole });
     let jump = M.jumped, half = kick ? 0.05 : whole ? 0.07 : 0.085; q.set(M.q); h[0] = M.o[0] * this.leg; h[1] = M.o[1] * this.leg; h[2] = M.o[2] * this.leg;
-    const src = full || part ? type ?? 'hold' : whole ? whole.kind : 'real', again = s.act && type === this.last && s.act.t < this.when - 0.08; // online, the time may step back a little
+    const src = full || part ? type ?? 'hold' : whole ? whole.kind : 'real', again = s.act && !s.act.clip && type === this.last && s.act.t < this.when - 0.08; // online, the time may step back a little
     this.last = type; this.when = s.act?.t ?? 0;
     if (src !== this.src || again) { jump = true; half = full ? 0.065 : 0.09; if (full || part) this.hand.high = null; if (whole) this.from = [this.feet.x, this.feet.z, this.feet.yaw]; }
     if (full || part) {
       this.hand.update(dt, { ...s, lookAt: full ? s.lookAt : null }, again); const c = this.hand.cur;
       for (const j of part ?? ORDER) euler(q, ORDER.indexOf(j) * 4, c[j]);
-      if (full) for (let i = 0; i < 3; i++) h[i] = this.hand.at[i]; else if (type === 'celebrate') { h[1] += this.hand.off[1]; if (this.hand.off[1] > 0.01) for (const j of ['shinL', 'shinR']) euler(q, ORDER.indexOf(j) * 4, c[j]); }
+      if (full) for (let i = 0; i < 3; i++) h[i] = this.hand.at[i];
     } else this.look = this.hand.look;
     this.src = src;
+    if (whole?.wide) h[0] *= whole.wide; if (whole?.lift) h[1] += whole.lift; if (whole?.roll) mulL(q, 0, 0, 0, whole.roll, tmp); // a dive fitted to where the ball goes
     // A tumble covers ground the match does not give it. It is shown part of the way; what is left stays until he runs on.
     if (whole?.travel && this.from) {
       const F = this.feet, dx = F.x - this.from[0], dz = F.z - this.from[1], a = F.yaw, c0 = cos(this.from[2]), s0 = sin(this.from[2]), k = whole.travel;
@@ -325,8 +327,8 @@ export class Animator {
     // Knees: a little bent whenever play is on and he is waiting, more for a low tackle or a stagger.
     const sit = (this.still && s.ready === 1 ? 0.035 : 0) + (lunge ? 0.09 * key(s.act.t / s.act.dur, [[0, 0], [0.42, 1], [1, 0]]) : 0) + 0.13 * this.stag;
     this.sit += (sit - this.sit) * min(1, dt * (lunge ? 14 : 6));
-    if (!full && !(whole && whole.kind === 'roll')) {
-      const sp = s.speed || 1, air = (type === 'celebrate' && this.hand.off[1] > 0.01) || whole, lean = [this.tilt[0] * (kick ? 0.4 : 1) + (this.still && s.ready === 1 ? 0.05 : 0) + (lunge ? 0.16 * this.sit / 0.09 : 0) + 0.3 * this.stag, this.tilt[1] * (kick ? 0.4 : 1)];
+    if (!full && !(whole && (whole.kind === 'roll' || whole.travel === 1))) {
+      const sp = s.speed || 1, air = !!whole, lean = [this.tilt[0] * (kick ? 0.4 : 1) + (this.still && s.ready === 1 ? 0.05 : 0) + (lunge ? 0.16 * this.sit / 0.09 : 0) + 0.3 * this.stag, this.tilt[1] * (kick ? 0.4 : 1)];
       this.feet.fix(dt, q, h, air ? 0 : M.down, whole ? 1 : M.stride, s.speed > 0.3 ? s.side / sp : 0, s.speed > 0.3 ? s.forward / sp : 1, s.speed < 0.6, whole ? null : lean, whole ? 0 : this.sit * size);
     } else this.feet.s.L.on = this.feet.s.R.on = false;
     // The boot meets the ball. Whatever the swing, in the last moments the striking foot goes to where the ball really is,

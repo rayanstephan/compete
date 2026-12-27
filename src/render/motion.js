@@ -27,12 +27,19 @@ const between = (o, ax, ay, az, bx, by, bz) => { // the shortest turn from one d
 const J = 19, B = { hips: 0, spine: 1, chest: 2, neck: 3, head: 4, legL: 13, shinL: 14, footL: 15, legR: 16, shinR: 17, footR: 18 };
 const SWAP = [0, 1, 2, 3, 4, 9, 10, 11, 12, 5, 6, 7, 8, 16, 17, 18, 13, 14, 15];
 const A = { thigh: 0.4335, shin: 0.457, ankle: 0.0886, half: 0.1117, drop: 0.04 }, LEG = A.thigh + A.shin; // the body they were fitted to
-async function load() {
-  const r = await fetch(new URL('../../assets/motion.bin', import.meta.url)); if (!r.ok) throw new Error('motion.bin: ' + r.status);
+async function load(name) {
+  const r = await fetch(new URL(`../../assets/${name}.bin`, import.meta.url)); if (!r.ok) throw new Error(name + '.bin: ' + r.status);
   const buf = await r.arrayBuffer(), n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), F = h.frames, at = 4 + n;
   return { ...h, Q: new Int16Array(buf, at, F * J * 3), R: new Int16Array(buf, at + F * J * 6, F * 6), C: new Uint8Array(buf, at + F * J * 6 + F * 12, F) };
 }
-const D = await load(), FPS = D.fps;
+const D = await load('motion'), MOVES = await load('moves'), FPS = D.fps, N = D.frames; // N: moments the search may use
+// Goalkeepers' and scorers' movements, measured from real players: only ever played whole, so they go behind the others.
+const EXTRA = MOVES.clips.map((c) => ({ ...c, at: c.at + N })), join = (a, b) => { const o = new a.constructor(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+export const CLIPS = Object.fromEntries(EXTRA.map((c) => [c.kind, c]));
+for (const k of ['Q', 'R', 'C']) D[k] = join(D[k], MOVES[k]);
+
+// How high the hips are, t seconds into a whole movement.
+export const hipsAt = (kind, t) => { const c = CLIPS[kind], f = clamp(t * FPS, 0, c.n - 1), i = min(floor(f), c.n - 2), y = (k) => D.R[(c.at + k) * 6 + 1] / 2000; return y(i) + (y(i + 1) - y(i)) * (f - i); };
 
 // One recorded frame, or its mirror image, into q (all joints) and o (hips x y z, speed x z, turn).
 function frame(q, o, f, mir) {
@@ -44,7 +51,7 @@ const contact = (f, mir) => { const c = D.C[f]; return mir ? ((c & 1) << 1) | ((
 
 const KIND = { move: 1, stand: 2, ready: 3 }; // what a moment can be used for: running about, standing at ease, standing ready on bent knees
 // What each moment looks like to the search: path and facing 0.2, 0.4 and 0.6 s ahead, both feet and how they move.
-const NF = 24, AHEAD = [6, 12, 18], N = D.frames, FEAT = new Float32Array(N * 2 * NF), CLIP = new Uint16Array(N), OK = new Uint8Array(N); // OK: a number from KIND, or 0: too near the end, a kick or another whole movement
+const NF = 24, AHEAD = [6, 12, 18], FEAT = new Float32Array(N * 2 * NF), CLIP = new Uint16Array(N), OK = new Uint8Array(N); // OK: a number from KIND, or 0: too near the end, a kick or another whole movement
 const SCALE = new Float32Array(NF), BIAS = new Float32Array(N); // BIAS: how odd a moment looks on a player: head bowed or leaning off the feet when slow, bent double, crouching, or about to run out of recording at any pace
 {
   const q = new Float32Array(J * 4), o = new Float32Array(6), t = new Float32Array(4), u = new Float32Array(4), p = [0, 0, 0], feet = new Float32Array(N * 6);
@@ -76,7 +83,7 @@ const PACE = new Float32Array(N);
 for (const c of D.clips) { let sum = 0; const v = (i) => hypot(D.R[(c.at + i) * 6 + 3], D.R[(c.at + i) * 6 + 4]) / 2000, w = 10; for (let i = 0; i < min(w, c.n); i++) sum += v(i); let n = min(w, c.n);
   for (let i = 0; i < c.n; i++) { if (i + w < c.n) { sum += v(i + w); n++; } if (i - w - 1 >= 0) { sum -= v(i - w - 1); n--; } PACE[c.at + i] = Math.log(max(sum / n, 0.35)); } }
 const LISTS = [[], [], [], []]; for (let f = 0; f < N; f += 2) LISTS[OK[f]].push(f);
-const LIST = { move: Int32Array.from(LISTS[1]), stand: Int32Array.from(LISTS[2]), ready: Int32Array.from(LISTS[3]) }, WHOLE = Object.fromEntries(D.clips.filter((c) => !KIND[c.kind] && c.kind !== 'kick').map((c) => [c.kind, c])), KICKS = D.clips.filter((c) => c.kind === 'kick').map((c) => ({ ...c, v: hypot(D.R[(c.at + c.hit - 8) * 6 + 3], D.R[(c.at + c.hit - 8) * 6 + 4]) / 2000 }));
+const LIST = { move: Int32Array.from(LISTS[1]), stand: Int32Array.from(LISTS[2]), ready: Int32Array.from(LISTS[3]) }, WHOLE = Object.fromEntries([...D.clips, ...EXTRA].filter((c) => !KIND[c.kind] && c.kind !== 'kick').map((c) => [c.kind, c])), KICKS = D.clips.filter((c) => c.kind === 'kick').map((c) => ({ ...c, v: hypot(D.R[(c.at + c.hit - 8) * 6 + 3], D.R[(c.at + c.hit - 8) * 6 + 4]) / 2000 }));
 export const LEGS = { ...A, leg: LEG }, LENGTH = Object.fromEntries(Object.entries(WHOLE).map(([k, c]) => [k, (c.n - 2) / FPS])); // seconds of each whole movement
 const CALM = 0.08, STAY = 0.62, GAIT = 30; // a new moment must fit this much better than carrying on: movement keeps its rhythm instead of being chopped up
 
@@ -84,9 +91,11 @@ const q1 = new Float32Array(J * 4), q2 = new Float32Array(J * 4), o1 = new Float
 
 export class Mover {
   constructor(seed = 0) {
-    this.seed = seed; this.f = LIST.stand[floor(seed * LIST.stand.length) % LIST.stand.length]; // everyone starts at a different moment of standing about this.mir = seed * 7 % 1 > 0.5; this.wait = seed * 0.15; this.kick = null;
+    this.seed = seed; this.stand(seed);
     this.q = new Float32Array(J * 4); this.o = new Float32Array(6); this.vx = this.vz = this.ax = this.az = this.w = 0; this.rate = 1; this.stride = 1; this.steer = 0; this.jumped = false; this.pace = 0;
   }
+  // Everyone starts at a different moment of standing about, and at another one in every new scene. at: 0..1
+  stand(at) { this.f = LIST.stand[floor(at * LIST.stand.length) % LIST.stand.length]; this.mir = (at * 7) % 1 > 0.5; this.wait = at * 0.15; this.kick = null; }
   // vx, vz: speed to his left and forward, w: turn rate, all for a body the size of the recordings. Fills q, o. jumped: went to another moment.
   // stand: 'stand' at ease or 'ready' on bent knees, when he is not going anywhere. whole: { kind, t } plays a whole recorded movement, t seconds in.
   update(dt, vx, vz, w, { stand = false, kick = null, left = false, whole = null } = {}) {
@@ -101,7 +110,7 @@ export class Mover {
     }
     const speed = hypot(vx, vz), slow = (v) => v < 4.6 ? v : 4.6 + (v - 4.6) * 0.6; this.pace = speed; // few recordings are faster than 5 m/s: a sprint is a fast run played a little quicker with longer steps
     if (kick) return this.playKick(dt, kick, left, speed);
-    if (whole && WHOLE[whole.kind]) { const c = WHOLE[whole.kind]; if (this.kick !== c) { this.kick = c; this.jumped = true; this.mir = !!whole.mirror; } this.f = clamp(c.at + whole.t * FPS, c.at, c.at + c.n - 2); this.sample(this.f, this.mir); this.rate = this.stride = 1; this.steer *= exp(-dt * 10); return; }
+    if (whole && WHOLE[whole.kind]) { const c = WHOLE[whole.kind]; if (this.kick !== c) { this.kick = c; this.jumped = true; this.mir = !!whole.mirror; } this.f = clamp(c.at + whole.t * FPS, c.at, c.at + c.n - 2); this.sample(this.f, this.mir, c); this.rate = this.stride = 1; this.steer *= exp(-dt * 10); return; }
     const was = this.kick; this.kick = null;
     // Along the recording, a little faster or slower and with longer or shorter steps to fit the real speed.
     this.f += dt * FPS * this.rate; this.wait -= dt;
@@ -134,8 +143,8 @@ export class Mover {
     const c = this.clip; this.f = clamp(c.at + c.hit + (a.t - a.hit) * FPS, c.at, c.at + c.n - 2); this.sample(this.f, this.mir);
     const cv = hypot(this.o[3], this.o[4]); this.rate = 1; this.stride += (clamp(speed / max(cv, 0.6), 0.6, 1.5) - this.stride) * min(1, dt * 12); this.steer *= exp(-dt * 10);
   }
-  sample(f, mir) {
-    const c = D.clips[CLIP[min(floor(f), N - 1)]], a = clamp(floor(f), 0, N - 1), b = min(a + 1, c.at + c.n - 1), t = f - a; frame(q1, o1, a, mir); frame(q2, o2, b, mir); const q = this.q;
+  sample(f, mir, whole) {
+    const c = whole ?? D.clips[CLIP[min(floor(f), N - 1)]], a = clamp(floor(f), 0, (whole ? c.at + c.n : N) - 1), b = min(a + 1, c.at + c.n - 1), t = f - a; frame(q1, o1, a, mir); frame(q2, o2, b, mir); const q = this.q;
     for (let j = 0; j < J * 4; j += 4) { const g = q1[j] * q2[j] + q1[j + 1] * q2[j + 1] + q1[j + 2] * q2[j + 2] + q1[j + 3] * q2[j + 3] < 0 ? -t : t, x = q1[j] * (1 - t) + q2[j] * g, y = q1[j + 1] * (1 - t) + q2[j + 1] * g, z = q1[j + 2] * (1 - t) + q2[j + 2] * g, w = q1[j + 3] * (1 - t) + q2[j + 3] * g, l = hypot(x, y, z, w) || 1; q[j] = x / l; q[j + 1] = y / l; q[j + 2] = z / l; q[j + 3] = w / l; }
     for (let i = 0; i < 6; i++) this.o[i] = o1[i] * (1 - t) + o2[i] * t; this.down = contact(a, mir);
   }
@@ -144,6 +153,11 @@ export class Mover {
 // Turns a jump between two movements into a smooth hand-over that keeps the speed each joint had.
 export class Blend {
   constructor() { this.x = new Float32Array(J * 3 + 3); this.v = new Float32Array(J * 3 + 3); this.last = null; this.vel = new Float32Array(J * 3 + 3); this.raw = null; this.half = 0.1; this.t = new Float32Array(4); this.r = [0, 0, 0]; }
+  // The frame everything is measured in turns by a, though the body stays as it is.
+  turn(a) {
+    if (!this.last) return; const { t, vel, hip } = this, c = cos(a), s = sin(a), n = J * 3; qexp(t, 0, 0, -a, 0); qmul(this.last, 0, t, 0, this.last, 0);
+    for (const [v, i] of [[vel, 0], [vel, n], [hip, 0]]) { const x = v[i]; v[i] = x * c - v[i + 2] * s; v[i + 2] = x * s + v[i + 2] * c; }
+  }
   // q, h: the pose wanted now, changed in place to the pose shown. jump: it comes from somewhere new.
   apply(dt, q, h, jump, half) {
     const { x, v, t, r } = this, n = J * 3;

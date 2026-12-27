@@ -190,7 +190,7 @@ export function startDive(s, to, mine) {
   const g = s.players[s.keeper], lv = LEVELS[s.difficulty], z = clamp(to.z, -3.75, 3.75), y = clamp(to.y, 0.12, 2.5), d = z - g.z, D = Math.abs(d), dir = Math.sign(d) || 1;
   const T = Math.max(0.17, mine ? diveTime(yours(s), D) : diveTime(lv, D, isFree(s))), stand = D < 0.6;
   s.dive = { t: 0, T, z0: g.z, z, y, dir, stand, move: stand ? d : dir * Math.max(0, D - ARMS), mine };
-  g.act = stand ? { type: y > 1.35 ? 'ready' : 'block', t: 0, dur: 1.3, lock: true, low: y < 0.8 } : { type: 'dive', t: 0, dur: 1.25, lock: true, dir, high: clamp((y - 0.3) / 1.7, 0, 1) };
+  g.act = stand ? { type: y > 1.35 ? 'ready' : 'block', t: 0, dur: 1.3, lock: true, low: y < 0.8 } : { type: 'dive', t: 0, dur: 1.25, lock: true, dir, high: clamp((y - 0.3) / 1.7, 0, 1), reach: D, y };
 }
 
 // The goalkeeper's body as a line from the trailing leg to the hands.
@@ -308,7 +308,7 @@ export function stepShootout(s, inputs = []) {
   // Aftermath: a goalkeeper who saved it gets up and celebrates.
   if (s.shot.how === 'save' && s.phaseT > 1.15 && !s.shot.up) { s.shot.up = true; g.act = b.held ? null : { type: 'celebrate', t: 0, dur: 4, lock: false }; s.dive = null; g.vz = 0; } // or stands there holding it
   if (g.act?.type === 'celebrate') g.act.t += DT;
-  if (s.phaseT > (s.winner >= 0 ? 3.4 : s.practice ? 2 : 2.9)) {
+  if (s.phaseT > (s.practice ? 2 : s.phase === 'goal' ? 3.9 : s.winner >= 0 ? 3.4 : 2.9)) {
     if (s.winner >= 0) { s.phase = 'full'; s.phaseT = 0; s.events.push({ type: 'full', score: [...s.score], winner: s.winner }); return s; }
     s.turn = !s.practice && s.kicks[0].length > s.kicks[1].length ? 1 : 0; setUp(s);
   }
