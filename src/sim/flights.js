@@ -8,7 +8,7 @@ export const FLIGHT = {
   rocket: { start: 13, push: 46 },    // m/s off the foot, and m/s^2 after that
   super: { speed: 36, past: 11, rise: 0.3 }, // past: metres it goes on behind the line, through the net. rise: how steeply
   banana: { speed: 21, wide: 0.42, least: 3.5, most: 10, high: 1.3 }, // wide: how far out it swings, as a share of the distance
-  moon: { up: 0.95, round: 1.5, down: 0.95, at: { x: 10, y: 112, z: -60 }, size: 14, orbit: 22 },
+  moon: { up: 0.95, round: 1.5, down: 1.5, at: { x: 10, y: 112, z: -60 }, size: 14, orbit: 22 },
   meteor: { time: 0.62 },
 };
 const M = FLIGHT.moon, mix = (a, b, u) => ({ x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: lerp(a.z, b.z, u) });
@@ -28,7 +28,8 @@ export function flightAt(f, t) {
     case 'moon': {
       if (t < M.up) { const k = t / M.up, a = orbit(f, 0); return arc(from, { x: from.x, y: a.y * 0.6, z: from.z }, a, k * k * 0.7 + k * 0.3); }
       if (t < M.up + M.round) return orbit(f, (t - M.up) / M.round);
-      return arc(orbit(f, 1), { x: to.x - f.dir * 7, y: to.y + 11, z: to.z * 0.6 }, to, clamp((t - M.up - M.round) / M.down, 0, 1));
+      const k = clamp((t - M.up - M.round) / M.down, 0, 1); // slower near the end, so that you see it go in
+      return arc(orbit(f, 1), { x: to.x - f.dir * 7, y: to.y + 11, z: to.z * 0.6 }, to, 0.3 * k + 0.7 * (1 - (1 - k) ** 3));
     }
   }
 }
