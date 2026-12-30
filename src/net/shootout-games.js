@@ -2,7 +2,7 @@
 // What a guest sees depends on their part in the kick, so that distance never costs anyone a goal or a save:
 //   in goal    we play ahead, so a dive reaches the host at the very moment of the kick it was made for
 //   otherwise  we follow the host closely, so the goalkeeper's dive is seen as soon as it is known
-import { SPINS, emptyInput, seatShootout, stepShootout } from '../sim/index.js';
+import { POWER_NAMES, SPINS, emptyInput, seatShootout, stepShootout } from '../sim/index.js';
 import { FRAME } from './protocol.js';
 import { GuestGame, HostGame } from './games.js';
 
@@ -12,20 +12,21 @@ const SOON = 180;          // ticks to wait for others in the same room before t
 const AHEAD = 45, INPUT_EVERY = 4, SLACK = 3;
 const id = (n) => 'p' + n;
 
-// --- controls: one byte a tick when nothing is asked, else a kick (1) or a dive (2) with its numbers in thousandths, or calling a kick off (3)
+// --- controls: one byte a tick when nothing is asked, else a kick (1) or a dive (2) with its numbers in thousandths, calling a kick off (3) or growing eight arms (4)
 const SPIN_IDS = SPINS.map((s) => s.id);
+const WILD_IDS = Object.keys(POWER_NAMES); // in the top bits of the spin
 const near = (v, m) => Math.max(-m, Math.min(m, Number.isFinite(v) ? v : 0));
 export function packAsk(i) {
-  const a = i.kick ?? i.dive; if (!a) return [i.cancel ? 3 : 0];
+  const a = i.kick ?? i.dive; if (!a) return [i.cancel ? 3 : i.arms ? 4 : 0];
   const b = new DataView(new ArrayBuffer(i.kick ? 10 : 5)); b.setUint8(0, i.kick ? 1 : 2); b.setInt16(1, near(a.z, 8) * 1000); b.setInt16(3, near(a.y, 8) * 1000);
-  if (i.kick) { b.setInt16(5, near(a.power, 1) * 1000); b.setInt16(7, near(a.curl, 1) * 1000); b.setUint8(9, Math.max(0, SPIN_IDS.indexOf(a.spin))); }
+  if (i.kick) { b.setInt16(5, near(a.power, 1) * 1000); b.setInt16(7, near(a.curl, 1) * 1000); b.setUint8(9, Math.max(0, SPIN_IDS.indexOf(a.spin)) | (WILD_IDS.indexOf(a.wild) + 1) << 5); }
   return [...new Uint8Array(b.buffer)];
 }
 export function unpackAsks(b, at) { // every tick in a message; what does not make sense ends it
   const out = [], v = new DataView(b.buffer, b.byteOffset, b.byteLength), n = (k) => v.getInt16(k) / 1000;
   while (at < b.length) {
-    const t = b[at], size = [1, 10, 5, 1][t]; if (!size || at + size > b.length) break;
-    out.push(t === 0 ? {} : t === 3 ? { set: 1, cancel: true } : t === 1 ? { set: 1, kick: { z: n(at + 1), y: n(at + 3), power: n(at + 5), curl: n(at + 7), spin: SPIN_IDS[b[at + 9]] ?? 'straight' } } : { set: 1, dive: { z: n(at + 1), y: n(at + 3) } }); at += size;
+    const t = b[at], size = [1, 10, 5, 1, 1][t]; if (!size || at + size > b.length) break;
+    out.push(t === 0 ? {} : t === 3 ? { set: 1, cancel: true } : t === 4 ? { set: 1, arms: true } : t === 1 ? { set: 1, kick: { z: n(at + 1), y: n(at + 3), power: n(at + 5), curl: n(at + 7), spin: SPIN_IDS[b[at + 9] & 31] ?? 'straight', ...(b[at + 9] >> 5 ? { wild: WILD_IDS[(b[at + 9] >> 5) - 1] ?? null } : {}) } } : { set: 1, dive: { z: n(at + 1), y: n(at + 3) } }); at += size;
   }
   return out;
 }
@@ -94,7 +95,7 @@ export class GuestShootout extends GuestGame {
   }
   step(input) {
     this.align(); const m = this.pred, ev = [], strike = (e) => { if (e.type === 'shot') { if (this.struck === m.cut) return; this.struck = m.cut; } ev.push({ ...e }); };
-    if (input.kick || input.dive || input.cancel) { if (input.kick) this.kicked = m.cut; if (input.cancel) { this.undone = m.cut; this.run(input); } this.asks.push(input); }
+    if (input.kick || input.dive || input.cancel || input.arms) { if (input.kick) this.kicked = m.cut; if (input.cancel) { this.undone = m.cut; this.run(input); } this.asks.push(input); }
     if (this.synced && this.pending.length < AHEAD) {
       const b = packAsk(this.asks.shift() ?? {}), i = unpackAsks(Uint8Array.from(b), 0)[0]; this.pending.push({ n: ++this.seq, i, b });
       this.run(this.keeping ? i : {}); for (const e of m.events) if (e.type === 'shot') strike(e); // the thump of the kick comes with the picture, the rest when the host says so

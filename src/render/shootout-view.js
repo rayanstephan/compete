@@ -27,6 +27,7 @@ export class ShootoutView extends MatchView {
   cast(p, i, v, at, dt) {
     const m = this.m, now = v.show;
     const t = m.shot ? m.shot.t : -9, n = m.kicks[0].length + m.kicks[1].length, over = m.phase === 'goal' || m.phase === 'dead', won = (m.phase === 'goal') === (p.team === m.turn);
+    if (p.act?.type === 'flung') return null;
     if (m.phase === 'full') return super.cast(p, i, v, at, dt);
     if (i === m.kicker) {
       if (m.phase === 'goal' && t > 1.38) return now instanceof Party ? now : this.party(i, at, n, p.left ? -0.35 : Math.PI + 0.35, 0.25); // on round the way the kick turned them
@@ -34,6 +35,7 @@ export class ShootoutView extends MatchView {
       const s = now instanceof Strike && now.cut === m.cut ? now : Object.assign(new Strike({ ball: m.spot, dir: Math.atan2(this.X - m.spot.x, -m.spot.z), size: v.mesh.size, left: p.left, clip: KICKS[(n + (n >> 1) + (m.seed >>> 0)) % KICKS.length] }), { cut: m.cut }); s.time = t; return s;
     }
     if (i === m.keeper) {
+      if (p.octo) return p.octo.got ? null : this.stay(now, at, 'wait', this.sway());
       if (now instanceof Dive && now.cut === m.cut && m.phase === 'goal' && !now.beaten) { now.beaten = true; now.linger = ((n * 3 + i) % 4) * 0.3; }
       if (now instanceof Dive && now.cut === m.cut) return !now.done || !over ? now : m.ball.held ? null : this.stay(now, at, won ? 'roar' : 'sad');
       if (m.ball.held && this.dived === m.cut) return null; // up again, ball in hand

@@ -7,13 +7,14 @@ import { integrate, movePlayer, newPlayer, separate, turnTo } from './players.js
 import { aimAt, dirOf, laneClear, pickReceiver } from './kicks.js';
 import { FORMATIONS } from './formations.js';
 import { levelOf, readBall, runBrains, shapeSpot, meetPass, steer } from './ai.js';
-import { runKeeper, tryStop } from './keeper.js';
+import { incoming, runKeeper, tryStop } from './keeper.js';
 import { meetBall, orderKick, runAction, startTackle, takeBall } from './actions.js';
 import { aimed, clearKeeper, keepLegal, legalSpot, makeSubs, penaltySpot, placeFreeKick, sendOff, stopPlay } from './rules.js';
 import { attach } from './state.js';
 import { duelStop, keepGoal, openDuel, tickDuel } from './duel.js';
 import { LEVELS, kickerIdea } from './shootout.js';
 import { practiceOut } from './practice.js';
+import { burnNet, carryMega, flying, octopus, plough, startMega, watching } from './powers.js';
 import { autoSwitch, holding, newController, readController } from './control.js';
 
 /**
@@ -24,6 +25,7 @@ import { autoSwitch, holding, newController, readController } from './control.js
  * @param {number} o.seed
  * @param {object[][]} o.lineups   two arrays of players in formation order: { id, ratings, height, foot, star }
  * @param {object[][]} o.benches   two arrays of substitutes, same shape as lineups plus pos and overall. Optional
+ * @param {boolean} o.wild         Ridiculous Mode: the people playing have powers, see powers.js
  * @param {object[]} o.humans      [{ team: 0|1, name }], one per person playing. Empty means computer v computer
  */
 export function createMatch(o) {
@@ -45,6 +47,7 @@ export function createMatch(o) {
     human: [false, false], steered: {}, events: [], useBuffer: null, tick: 0,
     once: -1, indirect: false, // who took the restart and may not touch the ball again yet, and whether it may go straight in
   };
+  if (o.wild) Object.assign(m, { wild: true, octo: [1, 1], hole: null }); // octo: saves left with eight arms
   for (const team of [0, 1]) slots.forEach((s, k) => m.players.push(newPlayer(m.players.length, team, s, o.lineups[team][k])));
   for (const p of m.players) p.arcade = m.arcade;
   for (const c of m.controllers) m.human[c.team] = true;
@@ -67,6 +70,7 @@ function snapPlayers(m, spotOf) {
 function kickOff(m, team) {
   sendOff(m); makeSubs(m);
   Object.assign(m.ball, newBall());
+  if (m.wild) for (const p of m.players) p.octo = null;
   m.kickTeam = team; m.assist = -1; m.predT = 0;
   const P = m.pitch, up = m.players.filter((p) => p.team === team && !p.gk && !p.off), fw = up.filter((p) => p.pos === 'FW').pop() ?? up[up.length - 1];
   const mid = up.find((p) => p.pos === 'MF' && p !== fw);
@@ -100,6 +104,7 @@ function ballOut(m) {
   const b = m.ball, P = m.pitch, X = P.length / 2, Z = P.width / 2;
   const past = Math.abs(b.x) > X + BALL_R, wide = Math.abs(b.z) > Z + BALL_R;
   if (!past && !wide) return;
+  if (b.fly && !(past && Math.abs(b.z) < P.goalW / 2 && b.y < P.goalH)) return; // a ridiculous shot comes back
   if (past && Math.abs(b.z) < P.goalW / 2 && b.y < P.goalH) {
     // Nobody else has touched the restart: it cannot be an own goal, and some kicks may not go straight in.
     const straight = !m.arcade && m.once >= 0, own = dirOf(m, b.lastTeam) !== Math.sign(b.x);
@@ -140,11 +145,12 @@ function goal(m, side) {
   b.owner = -1; b.shot = null; b.target = -1; m.flag = null;
   m.phase = 'goal'; m.phaseT = 0; m.kickTeam = other(team);
   m.players.forEach((p) => {
-    p.stun = p.plant = 0;
+    p.stun = p.plant = 0; if (m.wild && (p.act?.type === 'flung' || p.act?.type === 'mega')) return;
     p.act = p.i === by && !own && !(p.act?.type === 'overhead') ? { type: 'celebrate', t: 0, dur: 4.4, lock: false } : p.act?.type === 'overhead' ? p.act : null;
   });
   m.events.push({ type: 'goal', team, p: by, own, assist, score: [...m.score], over: !own && !!ls?.over, dist: own ? 0 : ls?.dist ?? 0, streak: 0 });
-  if (m.arcade) { knockBack(m, side, other(team)); feedFire(m, team, by); }
+  if (m.arcade || b.wild === 'rocket' || b.wild === 'meteor') knockBack(m, side, other(team));
+  if (m.arcade) feedFire(m, team, by);
 }
 
 // Arcade: three goals in a row and the ball burns, until the other side scores or it has burned long enough.
@@ -166,6 +172,8 @@ export const clockMinute = (m) => Math.min(90 + 5, Math.floor(((m.period - 1) + 
 // Goal frame: posts, bar and net.
 export function hitFrame(m, prev) {
   const b = m.ball, P = m.pitch, X = P.length / 2, W = P.goalW / 2, H = P.goalH, R = BALL_R + 0.06;
+  if (b.fly) return burnNet(m, prev);
+  if (b.gone) return;
   if (Math.abs(b.x) < X - 1.2) return;
   const s = Math.sign(b.x), gx = s * X;
   const bounce = (nx, ny, nz, pen) => {
@@ -206,9 +214,10 @@ export function hitFrame(m, prev) {
 
 function carryBall(m, p, dt) {
   const b = m.ball;
+  if (p.act?.type === 'mega') return carryMega(m, p);
   if (b.held) {
     const up = m.phase === 'set' ? 2.05 : 1.15, f = m.phase === 'set' ? 0.1 : 0.34;
-    b.x = p.x + Math.sin(p.face) * f; b.z = p.z + Math.cos(p.face) * f; b.y = lerp(b.y, up * (p.height / 180), 0.3);
+    const hx = p.x + Math.sin(p.face) * f, hz = p.z + Math.cos(p.face) * f; b.x = p.octo ? lerp(b.x, hx, 0.14) : hx; b.z = p.octo ? lerp(b.z, hz, 0.14) : hz; b.y = lerp(b.y, up * (p.height / 180), 0.3);
     b.vx = p.vx; b.vz = p.vz; b.vy = 0;
     return;
   }
@@ -255,7 +264,7 @@ function carryBall(m, p, dt) {
 // The ball has run ahead of the player on it: anyone from the other side who gets there first has it.
 function stealLoose(m, p) {
   const b = m.ball, gap = dist(b, p);
-  if (p.guard > 0 || p.act?.type === 'overhead') return;
+  if (p.guard > 0 || p.act?.type === 'overhead' || p.act?.type === 'mega') return;
   for (const q of m.players) {
     if (q.team === p.team || q.act?.lock || q.stun > 0) continue;
     const g = dist(q, b), hand = m.steered[q.i] ? 0.72 : 0.55;
@@ -363,12 +372,12 @@ export function step(m, inputs = []) {
     m.time += DT;
     if (b.owner >= 0) m.stats[m.players[b.owner].team].possession += DT;
     const calm = b.owner < 0 ? !b.shot && Math.abs(b.x) < P.length * 0.3 : Math.abs(b.x) < P.length * 0.3;
-    if (m.time >= m.half && (calm || m.time > m.half + 8)) {
+    if (m.time >= m.half && (calm || m.time > m.half + 8) && !flying(m)) {
       m.phase = m.period === 1 ? 'half' : 'full'; m.phaseT = 0;
       m.events.push({ type: m.phase, score: [...m.score] });
     }
   } else if (m.phase === 'half' && m.phaseT > 4.5) {
-    m.period = 2; m.time = 0; m.ends = -m.ends;
+    m.period = 2; m.time = 0; m.ends = -m.ends; if (m.wild) m.octo = [1, 1];
     kickOff(m, other(m.firstKick));
   } else if (m.phase === 'goal' && m.phaseT > (m.arcade ? 3.6 : 4.6)) kickOff(m, m.kickTeam);
   else if (m.phase === 'out' && m.phaseT > m.wait) takeRestart(m);
@@ -384,8 +393,8 @@ export function step(m, inputs = []) {
 
   // Decide.
   // Everyone stands still for a kick-off, a penalty or a shot at goal from a free kick.
-  const wait = m.phase === 'set' && (m.restart.type === 'penalty' || m.restart.type === 'kickoff' || m.restart.shot);
-  if ((m.phase === 'play' || m.phase === 'set') && !wait) {
+  const wait = m.phase === 'set' && (m.restart.type === 'penalty' || m.restart.type === 'kickoff' || m.restart.shot), watch = watching(m), still = wait || watch;
+  if ((m.phase === 'play' || m.phase === 'set') && !still) {
     runBrains(m, (p, o) => { if (m.phase === 'play') orderKick(m, p, o); }, (p, s) => { if (m.phase === 'play') startTackle(m, p, s); });
     const k = m.players[b.owner];
     // A keeper lets it go in good time, also one who is steered and holding it.
@@ -395,6 +404,8 @@ export function step(m, inputs = []) {
       orderKick(m, k, q && laneClear(m, k.team, k, q) > 0.8 ? { type: 'pass', to: q.i, err: 0.8 } : { type: 'clear' });
     }
   }
+
+  if (m.wild) octopus(m, (p) => incoming(m, p));
 
   // Move.
   for (const p of m.players) {
@@ -414,7 +425,7 @@ export function step(m, inputs = []) {
       } else if (r.ran) { p.vx *= 0.9; p.vz *= 0.9; }
       else p.vx = p.vz = 0;
       if (inp && !aimed(r) && hyp(inp.x, inp.z) > 0.3) turnTo(p, Math.atan2(inp.x, inp.z), 6);
-    } else if (wait) movePlayer(p, 0, 0, false);
+    } else if (wait || (watch && !p.act?.lock)) movePlayer(p, 0, 0, false);
     else if (p.act?.lock || p.feeder) { /* committed to a tackle, dive or fall. Practice moves whoever sets the ball up */ }
     else if (m.phase === 'goal') {
       const hero = m.scorers[m.scorers.length - 1], s = m.players[hero.by];
@@ -480,16 +491,20 @@ export function step(m, inputs = []) {
     carryBall(m, owner, DT);
     if (m.phase === 'play' && !b.held && b.owner >= 0) stealLoose(m, owner);
   } else {
-    const hit = flyBall(b, DT);
+    const flew = !!b.fly, hit = flyBall(b, DT);
     b.freeT += DT;
     if (hit > 2) m.events.push({ type: 'bounce', power: hit });
     hitFrame(m, prev);
     const wall = hitWalls(b, P);
     if (wall > 2) { m.events.push({ type: 'wall', power: wall, x: b.x, y: b.y, z: b.z }); m.predT = 0; }
     if (m.phase === 'play') {
-      if (b.shot) { b.shot.t += DT; m.lastShot = { by: b.shot.by, team: b.shot.team, tick: m.tick, over: b.over, dist: b.shot.dist }; if (b.shot.t > 3) b.shot = null; }
-      const stopped = m.players.some((p) => p.gk && !(p.act?.lock && p.act.type !== 'dive' && m.duel?.k !== p.i) && (m.duel?.k === p.i ? duelStop : tryStop)(m, p, prev));
-      if (!stopped) meetBall(m, prev, (p) => { const c = m.controllers[(m.steered[p.i] ?? 0) - 1]; return c?.buffer ?? holding(m, c); });
+      if (b.shot) { b.shot.t += DT; m.lastShot = { by: b.shot.by, team: b.shot.team, tick: m.tick, over: b.over, dist: b.shot.dist }; if (b.shot.t > 3 && !b.fly) b.shot = null; }
+      const want = (p) => { const c = m.controllers[(m.steered[p.i] ?? 0) - 1]; return c?.buffer ?? holding(m, c); };
+      if (m.wild && (flew || startMega(m, prev, want))) plough(m, prev);
+      else {
+        const stopped = m.players.some((p) => p.gk && !(p.act?.lock && p.act.type !== 'dive' && m.duel?.k !== p.i) && (m.duel?.k === p.i ? duelStop : tryStop)(m, p, prev));
+        if (!stopped) meetBall(m, prev, want);
+      }
     }
   }
   if (m.once >= 0 && b.last !== m.once) { m.once = -1; m.predT = 0; }

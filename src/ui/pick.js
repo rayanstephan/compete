@@ -23,6 +23,9 @@ const power = (team) => {
 // Your own player on the team, or the club's real squad only. The choice holds for matches, arcade, the shootout and online rooms.
 export const starChoice = (app, name, then) => seg(name, [[true, 'Plays'], [false, 'Sits out']], app.opts.star, (v) => { app.set({ star: v }); then(); });
 
+// Powers for whoever you steer (sim/powers.js). One choice for matches and the shootout, off until someone turns it on.
+export const wildChoice = (app) => seg('Ridiculous Mode', [[false, 'Off'], [true, 'On']], app.opts.ridiculous === true, (v) => app.set({ ridiculous: v }));
+
 // Two clubs facing each other, with choices underneath. here: the screen to come back to after picking a club.
 export function duel(app, el, here, title, choices) {
   app.duel = here; const side = (t, who, i, stars) => dress(h('button.club-side' + (i ? '.right' : '.left'), { onclick: () => app.go('teams', i), 'aria-label': `${who}: ${t.name}. Change team` },
@@ -42,6 +45,7 @@ export function setup(app, el) {
       o.mode === 'arcade' ? h('div.field.wide', h('label', 'Arcade rules'), h('p.note', 'Three a side plus keepers, inside walls. No fouls. Three goals in a row sets the ball on fire.')) : seg('Players a side', [[5, '5'], [7, '7'], [11, '11']], o.format, (v) => { app.set({ format: v }); setup(app, el); }),
       seg('Match length', [[60, '2 min'], [120, '4 min'], [240, '8 min']], o.half, (v) => app.set({ half: v })),
       seg('Difficulty', Object.entries(LEVEL_NAMES), o.difficulty, (v) => app.set({ difficulty: v })),
+      wildChoice(app),
       h('div.go', h('button.mid', { onclick: () => app.go('lineup') }, 'Players'), h('button.big', { onclick: () => app.play() }, 'Kick off'))]);
 }
 

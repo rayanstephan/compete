@@ -1,6 +1,6 @@
 // Free kicks at goal and penalties inside a match: the shootout's view and controls, for whoever takes it or is in goal.
 // Adds them to the App in main.js. Rules are in sim/duel.js, the picture in render/view.js and render/kick-view.js.
-import { SHOOTOUT_LEVELS, aimAt, aimed, aimedKick, canCallOffMatch, cancelInputs, dirOf, diveInputs, duelScene, emptyInput, flyBall, kickInputs, patient, tellOf } from './sim/index.js';
+import { SET_POWERS, setPower, armsInputs, SHOOTOUT_LEVELS, aimAt, aimed, aimedKick, canCallOffMatch, cancelInputs, dirOf, diveInputs, duelScene, emptyInput, flyBall, kickInputs, patient, tellOf } from './sim/index.js';
 import { KickControls } from './kick-controls.js';
 
 const SAID = { save: 'SAVED!', miss: 'MISSED!', post: 'OFF THE POST!', block: 'HITS THE WALL!' };
@@ -16,8 +16,8 @@ const extra = {
   // How things stand for the controls. Null when this person has no part in it.
   kickNow() {
     const m = this.match, r = m?.restart, D = m?.duel, me = m?.controllers?.[0]?.player, set = m?.phase === 'set' && aimed(r); if (this.mode !== 'match' || !(me >= 0)) return null;
-    if (set && r.taker === me) return { mine: true, set: !r.go && !r.ran, stop: canCallOffMatch(m), d: dirOf(m, r.team) };
-    if (D && D.k === me && (set || m.phase === 'play')) return { mine: false, set: !D.at, run: set && !!D.at, live: !!D.at || patient(m), asked: !!D.dive, picked: !!D.ask, d: dirOf(m, 1 - D.team), plane: m.players[D.k].x };
+    if (set && r.taker === me) return { mine: true, set: !r.go && !r.ran, stop: canCallOffMatch(m), powers: m.wild ? SET_POWERS[r.type === 'penalty' ? 'pens' : 'free'] : [], d: dirOf(m, r.team) };
+    if (D && D.k === me && (set || m.phase === 'play')) return { mine: false, set: !D.at, run: set && !!D.at, live: !!D.at || patient(m), asked: !!D.dive || !!D.arms, powers: m.wild && m.octo[D.team] > 0 && !D.arms && !D.dive ? ['arms'] : [], picked: !!D.ask, d: dirOf(m, 1 - D.team), plane: m.players[D.k].x };
     return null;
   },
   canPass(m) { const n = this.kickNow(); return !!n?.mine && n.set && m.restart.type !== 'penalty'; },
@@ -30,7 +30,7 @@ const extra = {
       if (role) { this.kicks.fresh(); const r = m.restart, by = this.infoOf(r.taker), pen = r.type === 'penalty'; this.last = { role, t: performance.now() }; this.hud.yell(n.mine ? (pen ? 'Your penalty' : 'Your free kick') : 'You’re in goal', n.mine ? by.name : `against ${by.name}`); }
     }
     if (!n) { if (!this.view.spot && document.body.classList.contains('shooting')) { document.body.classList.remove('shooting'); this.input.clear(); } return null; }
-    const w = this.kicks.read(); if (w.cancel) this.todo = this.todo.length ? [] : cancelInputs(); else if (!this.todo.length) { if (w.kick && n.set) this.todo = kickInputs(m, w.kick); else if (w.dive) this.todo = diveInputs(m, w.dive); }
+    const w = this.kicks.read(); if (w.cancel) this.todo = this.todo.length ? [] : cancelInputs(); else if (!this.todo.length) { if (w.kick && n.set) this.todo = kickInputs(m, w.kick); else if (w.arms) this.todo = armsInputs(); else if (w.dive) this.todo = diveInputs(m, w.dive); }
     const pass = this.kicks.short; this.kicks.short = false; return this.todo.shift() ?? { ...emptyInput(), pass };
   },
 
@@ -44,7 +44,8 @@ const extra = {
   },
   // Points along the kick as it is aimed now. share: how much of it to show.
   kickPath(m, k, share) {
-    const r = m.restart, p = m.players[r.taker], { v, spin, T } = aimedKick(m, p, { ...aimAt(m, k), bend: k.curl, spin: k.spin }, k.power || 0.55, r.shot ? r.men : null, r.wall), b = { ...m.ball, ...v, ...spin }, out = [];
+    const r = m.restart, wild = m.wild ? setPower(r.type === 'penalty' ? 'pens' : 'free', k.wild, k.power) : null; if (wild === 'moon') return [];
+    const p = m.players[r.taker], { v, spin, T } = aimedKick(m, p, { ...aimAt(m, k), bend: k.curl, spin: k.spin, wild }, k.power || 0.55, r.shot ? r.men : null, r.wall), b = { ...m.ball, ...v, ...spin }, out = [];
     for (let i = 0; i < T * 60 * share; i++) { flyBall(b, 1 / 60); out.push({ x: b.x, y: b.y, z: b.z }); }
     return out;
   },

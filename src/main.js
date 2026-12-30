@@ -30,7 +30,7 @@ const $ = (id) => document.getElementById(id);
 const screens = { ...menus, ...pick, ...onlineScreens, camera: cameraScreen.camera, ...replayScreen, ...shootoutScreens };
 const COVERS = new Set(['setup', 'teams', 'lineup', 'shootout']); // these hide the 3D view, so it is not drawn behind them
 const SAVE = 'compete.match.v1';
-const DEFAULTS = { mode: 'real', difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid', voice: 'british', camera: 'side' }; // camera: 'side' is from the stand, 'field' looks down the pitch
+const DEFAULTS = { mode: 'real', difficulty: 'easy', format: 5, half: 120, star: true, mine: 'al-nassr', theirs: 'real-madrid', voice: 'british', camera: 'side', ridiculous: false }; // camera: 'side' is from the stand, 'field' looks down the pitch
 
 class App {
   constructor() {
@@ -77,7 +77,7 @@ class App {
     const plain = (p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star, pos: p.pos, overall: p.overall });
     const bench = (i) => { const all = [...this.teams[i].squad, ...(!i && this.opts.star ? [this.starInfo()] : [])], rest = all.filter((p) => !lineups[i].some((q) => q.id === p.id)).sort((a, b) => b.overall - a.overall); return [...rest.filter((p) => p.pos === 'GK').slice(0, 1), ...rest.filter((p) => p.pos !== 'GK').slice(0, 9)]; };
     const benches = [bench(0), bench(1)];
-    const match = createMatch({ format: this.format, difficulty: this.opts.difficulty, half: this.opts.half, seed: (Math.random() * 2 ** 31) | 0, humans: [{ team: 0 }],
+    const match = createMatch({ wild: this.opts.ridiculous === true, format: this.format, difficulty: this.opts.difficulty, half: this.opts.half, seed: (Math.random() * 2 ** 31) | 0, humans: [{ team: 0 }],
       lineups: lineups.map((l) => l.map(plain)), benches: benches.map((l) => l.map(plain)) });
     this.begin({ game: new SoloGame(match), lineups, benches, teams: this.teams, kits: pickKits(this.teams[0], this.teams[1]) });
   }

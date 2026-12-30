@@ -4,6 +4,7 @@
 //   view.tape = new Tape(view)   from then on view.js calls note() and record()
 //   tape.open(); tape.seek(t); tape.running = true; tape.speed = 0.25; tape.close()
 import * as T from '../../vendor/three.js';
+import { Powers } from './powers.js';
 
 export const KEEP = 30; // seconds
 const RATE = 30, HEAD = 22; // numbers a frame before the players: ball 7, camera 9, light 6
@@ -51,6 +52,7 @@ export class Tape {
     this.frames.push({ t: this.now, d, cut: !last || last.scene !== m.cut, scene: m.cut, infos, near: v.near ?? -1, joy: v.joy, veil: !!v.veiled, stand: !!v.fourth, events: this.events.length ? this.events : null,
       boom: call, bt: B.time.value, fade: B.fade.value, rise: B.rise.value, ending: B.ending, sign: this.sign?.last ?? null, st: v.sign?.t ?? 99,
       hit: m.net && m.tick - m.net.t < 200 ? { side: m.net.side, y: m.net.y, z: m.net.z, age: (m.tick - m.net.t) / 60 } : null,
+      wild: v.powers ? Powers.look(m) : null,
       arcade: v.arcade ? { fire: m.fire, ball: { x: m.ball.x, y: m.ball.y, z: m.ball.z, vx: m.ball.vx, vz: m.ball.vz, owner: m.ball.owner, shot: !!m.ball.shot, hot: m.ball.hot, over: m.ball.over }, players: m.players.map((p) => ({ x: p.x, z: p.z, vx: p.vx, vz: p.vz, sprint: p.sprint, gk: p.gk, stamina: p.stamina, hot: p.hot })) } : null });
     this.events = [];
   }
@@ -62,7 +64,7 @@ export class Tape {
     this.kept = []; this.playing = this.running = true; this.speed = 1; this.clock = performance.now(); this.seek(goal === undefined ? this.end - 10 : goal - 6);
   }
   seek(t) { this.t = this.at = clamp(t, this.start, this.end); this.sweep(); }
-  sweep() { for (const q of this.v.arcade?.p ?? []) q.life = 0; } // sparks belong to the moment we left
+  sweep() { for (const q of this.v.arcade?.p ?? []) q.life = 0; this.v.powers?.sweep(); } // sparks belong to the moment we left
 
   close() {
     if (!this.playing) return; const v = this.v, B = v.blast, w = this.was; this.playing = this.running = false;
@@ -107,6 +109,7 @@ export class Tape {
     if (this.sign) { this.sign.again(f.sign); v.sign.t = f.st + this.t - f.t; v.sign.update(0, c); if (v.free) v.sign.mesh.visible = false; }
     v.stadium.update(dt, f.joy, f.hit && { ...f.hit, age: f.hit.age + this.t - f.t }, B);
     if (v.arcade) { if (dt > 0) for (let i = this.find(this.at) + 1; i <= n; i++) if (this.frames[i].events) v.arcade.onEvents(this.frames[i].events, this.frames[i].arcade); v.arcade.update(dt, f.arcade, v.ball.position, v.r.domElement.height, c.fov); }
+    if (v.powers) { if (dt > 0) for (let i = this.find(this.at) + 1; i <= n; i++) if (this.frames[i].events) v.powers.onEvents(this.frames[i].events); v.powers.update(dt, f.wild, v.ball, v.r.domElement.height, c.fov); }
     this.at = this.t; v.film.render(v.scene, c, this.running ? real : 0, f.cut);
   }
 }

@@ -40,8 +40,8 @@ export function room(app, el) {
     h('header', h('button.back', { onclick: () => app.leaveRoom(), 'aria-label': 'Leave the room' }, '‹'), h('h2', 'Room'), h('b.roomcode', { 'aria-label': 'Room code ' + [...r.code].join(' ') }, r.code), h('button.small.invite', { onclick: (e) => share(e.currentTarget, r.code) }, shareIcon(), h('span', 'Invite'))),
     h('div.sides', side(0), h('i', 'v'), side(1)),
     h('div.fields', host ? seg('Game', games, s.play, (v) => set({ play: v })) : say('Game', games.find(([k]) => k === s.play)[1]), h('div.field', h('label', 'Your name'), nick), starChoice(app, NICKS[me.nick], () => app.tellStar()),
-      host ? [!so && seg('Players a side', app.formats(), s.format, (v) => set({ format: v })), !so && seg('Match length', [[60, '2 min'], [120, '4 min'], [240, '8 min']], s.half, (v) => set({ half: v })), seg(so ? 'Difficulty' : 'Computer', Object.entries(diff), s.difficulty, (v) => set({ difficulty: v }))]
-        : [!so && say('Players a side', app.formats().find(([k]) => k === s.format)?.[1] ?? String(s.format)), !so && say('Match length', len[s.half]), say(so ? 'Difficulty' : 'Computer', diff[s.difficulty])]),
+      host ? [!so && seg('Players a side', app.formats(), s.format, (v) => set({ format: v })), !so && seg('Match length', [[60, '2 min'], [120, '4 min'], [240, '8 min']], s.half, (v) => set({ half: v })), seg(so ? 'Difficulty' : 'Computer', Object.entries(diff), s.difficulty, (v) => set({ difficulty: v })), seg('Ridiculous Mode', [[false, 'Off'], [true, 'On']], s.wild, (v) => set({ wild: v }))]
+        : [!so && say('Players a side', app.formats().find(([k]) => k === s.format)?.[1] ?? String(s.format)), !so && say('Match length', len[s.half]), say(so ? 'Difficulty' : 'Computer', diff[s.difficulty]), say('Ridiculous Mode', s.wild ? 'On' : 'Off')]),
     h('div.row.end', h('p.note', { role: 'status' }, wait), !host && !leader?.on && h('button.mid', { onclick: () => f.say({ t: 'nohost' }) }, 'Be the leader'),
       host && h('button.big', { disabled: over || !f.up || !clubs[0] || !clubs[1], onclick: () => app.startRoom() }, so ? 'Start' : 'Kick off'))));
 }

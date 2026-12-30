@@ -146,7 +146,13 @@ export function makeStadium(P, home, away, quality) {
       if (b < 0.72) { const t = b / 0.72; y = t * h; x = d - t * (d - top); } else { y = h; x = top * (1 - (b - 0.72) / 0.28); }
       pos.setXYZ(i, gx + e * x, y, z); rest.push(gx + e * x, y, z);
     }
-    const back = new T.Mesh(g, nm(w * 7, (h + d) * 7)); back.frustumCulled = false; group.add(back); nets[e] = { pos, rest, e, w };
+    const sheet = nm(w * 7, (h + d) * 7), hole = { value: new T.Vector4() }; // hole: y, z, radius and how hot its edge is. Only in Ridiculous Mode
+    sheet.onBeforeCompile = (s) => {
+      s.uniforms.hole = hole; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.yz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vH; uniform vec4 hole;').replace('#include <map_fragment>', `#include <map_fragment>
+        if (hole.z > 0.0) { vec2 q = vH - hole.xy; float a = atan(q.y, q.x), r = length(q) + 0.05 * sin(a * 5.0) + 0.035 * sin(a * 11.0 + 1.0) - hole.z; if (r < 0.0) discard; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03), vec3(3.0, 0.8, 0.08), hole.w), smoothstep(0.2, 0.04, r)); }`);
+    };
+    const back = new T.Mesh(g, sheet); back.frustumCulled = false; group.add(back); nets[e] = { pos, rest, e, w, hole };
     for (const z of [-1, 1]) {
       const s = new T.Shape([new T.Vector2(0, 0), new T.Vector2(d, 0), new T.Vector2(top, h), new T.Vector2(0, h)]), m = new T.Mesh(new T.ShapeGeometry(s), nm(7, 7));
       m.scale.x = e; m.position.set(gx, 0, (z * w) / 2); group.add(m);
@@ -219,6 +225,7 @@ export function makeStadium(P, home, away, quality) {
         q.pos.needsUpdate = true;
       }
     },
+    hole(h) { for (const e of [-1, 1]) { const v = nets[e].hole.value; if (h?.side === e) v.set(h.y, h.z, 0.8 * Math.min(1, 0.35 + h.age * 1.3), Math.max(0, 1 - h.age / 3.2)); else v.z = 0; } return h ? nets[h.side].hole.value.z : 0; }, // burnt in the net, or null. Returns its radius
     dispose() { gone = true; group.traverse((o) => { o.geometry?.dispose(); if (o.material) { for (const m of [o.material].flat()) { m.map?.dispose(); m.dispose(); } } }); marks.value.dispose(); group.removeFromParent(); },
   };
 }

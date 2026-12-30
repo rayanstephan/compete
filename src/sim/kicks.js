@@ -3,6 +3,8 @@ import { clamp, dist, hyp, lerp, rnd, rndN, segDist, wrap } from './util.js';
 import { flyBall, rollSpeed, solveKick } from './ball.js';
 import { noteOffside } from './rules.js';
 import { bendOf, launch, spinOf } from './spins.js';
+import { doWild, strike } from './powers.js';
+import { wildKick } from './flights.js';
 
 export const dirOf = (m, team) => (team === 0 ? 1 : -1) * m.ends; // which way a team attacks
 
@@ -15,7 +17,7 @@ export function nearestOpp(m, p, except = -1) {
 export function release(m, p, v, spin, target = -1) {
   const b = m.ball;
   noteOffside(m, p);
-  b.kn = 0; Object.assign(b, v, spin);
+  b.kn = 0; b.fly = b.wild = null; b.flyT = 0; Object.assign(b, v, spin);
   b.owner = -1; b.held = false; b.freeT = 0;
   b.last = p.i; b.lastTeam = p.team; b.block = p.i; b.blockT = 0.35;
   b.target = target; b.shot = null; b.over = false; b.hot = 0; b.foot = b.sure = b.cross = false;
@@ -122,7 +124,8 @@ export function doPass(m, p, { to, through = false, lob = false, aim = null, ben
 
 // power 0..1, aimZ -1..1 across the goal (null picks the side away from the goalkeeper).
 // style: 'chip' floats it over the keeper, 'curl' bends it round them, null is a straight strike.
-export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over = false, style = null, setPiece = null, aim = null, plan = null, first = false }) {
+export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over = false, style = null, setPiece = null, aim = null, plan = null, first = false, wild = null }) {
+  if (wild) return doWild(m, p, wild, { aimZ, power });
   if (aim) return doAimed(m, p, { aim, power, plan });
   const b = m.ball, P = m.pitch, d = dirOf(m, p.team), arc = m.arcade, fire = arc && m.fire === p.team;
   const gx = d * P.length / 2, half = P.goalW / 2, volley = first && b.y > 0.3;
@@ -170,7 +173,8 @@ export function doShot(m, p, { power, aimZ = null, err = 1, header = false, over
 // A free kick or penalty someone lined up. side, bend: -1..1 along z. up: 0..1. spin: see spins.js. Returns how the
 // ball leaves the foot. The aiming line on screen uses this too, so chance comes in from outside: `off` is how far from
 // the target it is meant to go, `luck` picks how a knuckleball wobbles.
-export function aimedKick(m, p, { side, up, bend, spin }, power, men, wall, off = { y: 0, z: 0 }, luck = null) {
+export function aimedKick(m, p, { side, up, bend, spin, wild }, power, men, wall, off = { y: 0, z: 0 }, luck = null) {
+  if (wild) return wildKick(wild, m.ball, { y: lerp(0.3, m.pitch.goalH - 0.3, up), z: side * (m.pitch.goalW / 2 - 0.35) }, dirOf(m, p.team), m.pitch);
   const b = m.ball, P = m.pitch, dir = dirOf(m, p.team), over = Math.max(0, power - 0.9) / 0.1;
   const to = { x: (dir * P.length) / 2, y: Math.max(BALL_R, lerp(0.3, P.goalH - 0.3, up) + over * 0.25 + off.y), z: side * (P.goalW / 2 - 0.35) + off.z };
   const o = { power, curl: bend, spin, dir, slow: SETKICK.slow, fast: SETKICK.fast, bend: SETKICK.curl, ease: 1 };
@@ -197,6 +201,7 @@ export function planAimed(m, p, { aim, power, err = SETKICK.err[m.difficulty], m
 }
 
 function doAimed(m, p, { aim, power, plan }) {
+  if (aim.wild) return strike(m, p, aim.wild, plan, power);
   const b = m.ball;
   const { v, spin, L } = plan, kind = spinOf(aim.spin);
   release(m, p, v, spin);

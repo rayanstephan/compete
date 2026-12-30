@@ -3,7 +3,7 @@ import { h, wipe } from './dom.js';
 import { badge } from './badge.js';
 import { Hud } from './hud.js';
 import { seg } from './menus.js';
-import { duel, starChoice } from './pick.js';
+import { duel, starChoice, wildChoice } from './pick.js';
 import { BEST_OF, LEVEL_NAMES } from '../sim/index.js';
 
 export function shootout(app, el) {
@@ -14,6 +14,7 @@ export function shootout(app, el) {
     on && seg('Who shoots', [['star', name], ['team', 'Whole team']], o.kicker, set('kicker')),
     on && seg('Who is in goal', [['star', name], ['team', 'Club keeper']], o.keeper, set('keeper')),
     seg('Difficulty', Object.entries(LEVEL_NAMES), app.opts.difficulty, (v) => app.set({ difficulty: v })),
+    wildChoice(app),
     h('div.go', app.canPlayOnline() && h('button.mid.pals', { onclick: () => app.makeRoom(o.kind), 'aria-label': 'Play with friends' }, h('i', 'With '), 'friends'), h('button.big', { onclick: () => app.playShootout() }, 'Start'))]);
 }
 

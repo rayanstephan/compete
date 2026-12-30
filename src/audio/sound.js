@@ -74,6 +74,19 @@ export class Sound {
     g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(v * 0.5, t + len * 0.3); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(f); f.connect(g); g.connect(this.pitch); o.start(t); o.stop(t + len + 0.02);
   }
 
+  // Ridiculous Mode.
+  power(kind) {
+    this.kick(1, 0.6); switch (kind) {
+      case 'rocket': this.hiss(0.9, 420, 1.4); this.sweep(90, 700, 0.9, 0.22); break;
+      case 'super': this.hiss(0.9, 800, 1.1); this.play('boom', { v: 0.45, rate: 1.4 }); break;
+      case 'banana': this.sweep(420, 1300, 0.4, 0.14); setTimeout(() => this.on && this.sweep(1300, 380, 0.5, 0.12), 380); break;
+      case 'moon': this.sweep(160, 2600, 1.1, 0.16); this.hiss(0.4, 1500, 1); break;
+      case 'mega': this.sweep(120, 1500, 0.8, 0.18); this.hiss(0.5, 700, 0.8); break;
+      case 'meteor': this.sweep(1800, 90, 0.6, 0.22); this.hiss(1, 380, 0.9); break;
+      case 'octopus': for (let i = 0; i < 3; i++) setTimeout(() => this.on && this.sweep(170 + i * 60, 420 + i * 130, 0.16, 0.2), i * 75); break;
+    }
+  }
+
   // --- the match
   level(joy) { // 0 calm to 1 wild, called every frame
     if (!this.c) return; const t = this.c.currentTime; this.murmur.gain.setTargetAtTime(0.28 + joy * 0.6, t, joy > 0.6 ? 0.2 : 1);
@@ -91,6 +104,10 @@ export class Sound {
       case 'wall': this.kick(Math.min(0.6, e.power / 36), 0.8); break;
       case 'smash': this.kick(1, 0.55); this.hiss(0.4, 500, 0.25); this.shout('ooh', 0.7, 0.15); break;
       case 'super': this.kick(1, 0.7); this.sweep(260, 1500, 0.35, 0.16); break;
+      case 'power': this.power(e.kind); break;
+      case 'bowled': this.kick(1, 0.5); if (!this.shouts.size) this.shout('ooh', 0.8, 0.1); break;
+      case 'burnt': this.hiss(0.8, 2600, 0.8); break;
+      case 'thud': this.play('boom', { v: 0.6, rate: 1.2 }); break;
       case 'overhead': if (m?.arcade) this.sweep(300, 900, 0.4, 0.1); break;
       case 'fire': this.sweep(120, 900, 0.9, 0.2); this.hiss(0.5, 900, 1.2); break;
       case 'fireout': this.hiss(0.3, 3600, 0.7); break;

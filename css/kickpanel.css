@@ -26,3 +26,10 @@
 /* Calling a kick off. In reach of the thumb that is not drawing, beside the strength bar. */
 .kickoff { display: none; position: absolute; right: calc(max(14px, env(safe-area-inset-right)) + 96px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 60px); min-width: 136px; height: 68px; padding: 2px 18px 0; border-radius: 12px; background: #c93a30; color: #fff; font: 800 24px/1 var(--narrow); text-align: center; pointer-events: auto; touch-action: none; } .kickoff.on { display: block; } .kickoff.over { background: #fff; color: #a3261d; }
 @media (max-width: 620px) { .kickoff { right: 14px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 216px); min-width: 112px; height: 60px; } }
+
+/* Ridiculous Mode: the powers, above the spins, or in their place when you are in goal. */
+.kp-wild { position: absolute; left: var(--pad); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 7px; } .kp-wild:empty { display: none; }
+.kp-wild button { width: 191px; height: 54px; padding: 2px 10px 0; border-radius: 10px; background: #7a1fa8; color: #fff; font: 800 23px/1 var(--narrow); pointer-events: auto; touch-action: none; white-space: nowrap; } .kp-wild button.on { background: #ff5a1f; box-shadow: 0 0 0 3px #ffd23c; }
+.kickpanel.on ~ .kp-wild { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 266px); }
+@media (max-height: 480px) { .kp-wild button { width: 165px; height: 44px; font-size: 20px; } .kickpanel.on ~ .kp-wild { left: calc(var(--pad) + 176px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 60px); } }
+@media (max-width: 620px) { .kp-wild { left: 8px; flex-direction: row; } .kp-wild button { width: auto; min-width: 128px; height: 48px; } .kickpanel.on ~ .kp-wild { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 216px); } }

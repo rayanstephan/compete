@@ -105,5 +105,4 @@
 @media (prefers-reduced-motion: reduce) { .preview.swap .trio { animation: none; } }
 /* Safari before 16 cannot size the pictures by the room they have: keep them clear of the names on a phone on its side. */
 @supports not (width: 1cqw) { @media (max-height: 480px) { .club-side .figure { width: 24%; margin: 0 -3%; } .club-side .figure.lead { width: 37%; } } }
-@media (max-height: 480px) and (max-width: 720px) { .options { flex-wrap: wrap; } .options .field, .options .field.wide { flex: 1 1 22%; } .options .field.many { flex: 1 1 40%; } .options .seg button { font-size: 16px; } .options .field label { white-space: nowrap; } }
-@media (max-height: 480px) and (min-width: 721px) and (max-width: 900px) { .duel .options .seg button { padding: 1px 2px 0; font-size: 16px; } }
+@media (max-height: 480px) and (max-width: 940px) { .options { flex-wrap: wrap; } .options .field, .options .field.wide { flex: 1 1 22%; } .options .field.many { flex: 1 1 40%; } .options .seg button { font-size: 16px; } .options .field label { white-space: nowrap; } }

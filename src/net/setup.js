@@ -12,6 +12,7 @@ const from = (v, list, other) => (list.includes(v) ? v : other), whole = (v, a, 
 export const cleanSettings = (s) => ({
   play: from(s?.play, PLAYS, 'match'),
   format: from(s?.format, Object.keys(FORMATS).map(Number), 5), half: from(s?.half, HALVES, 120), difficulty: from(s?.difficulty, Object.keys(DIFFICULTY), 'easy'),
+  wild: s?.wild === true, // Ridiculous Mode
   clubs: [0, 1].map((i) => String(s?.clubs?.[i] ?? '')),
 });
 // How many people fit on one side: everyone but the goalkeeper. In a shootout they take turns.
@@ -40,7 +41,7 @@ export async function buildMatch(go) {
     for (const x of stars.slice(1)) { let at = line.length - 1; while (at > 0 && line[at].star) at--; line[at] = x; }
     return line;
   });
-  const match = createMatch({ format: s.format, difficulty: s.difficulty, half: s.half, seed: whole(go.seed, 0, 2 ** 31, 1), humans: [],
+  const match = createMatch({ wild: s.wild, format: s.format, difficulty: s.difficulty, half: s.half, seed: whole(go.seed, 0, 2 ** 31, 1), humans: [],
     lineups: lineups.map((l) => l.map((p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star }))) });
   return { match, teams, lineups, kits: pickKits(teams[0], teams[1]) };
 }
@@ -53,7 +54,7 @@ function buildShootout(go, s, teams) {
     const stars = sides[side].map((p) => (p.me?.out === true ? null : unpackStar(p.me, p))), any = stars.some(Boolean); takers.push(any ? stars.length : SQUAD - 1);
     return [stars.length === 1 && any ? stars[0] : keep, ...(any ? stars.map((x) => x ?? kick.shift()) : []), ...kick].slice(0, SQUAD);
   });
-  const match = createShootout({ kind: s.play, difficulty: s.difficulty, seed: whole(go.seed, 0, 2 ** 31, 1), takers, people: sides.map((l) => l.map((p) => 'p' + p.id)),
+  const match = createShootout({ wild: s.wild, kind: s.play, difficulty: s.difficulty, seed: whole(go.seed, 0, 2 ** 31, 1), takers, people: sides.map((l) => l.map((p) => 'p' + p.id)),
     lineups: lineups.map((l) => l.map((p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star }))) });
   return { match, teams, lineups, kits: pickKits(teams[0], teams[1]) };
 }
