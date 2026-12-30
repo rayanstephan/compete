@@ -1,5 +1,6 @@
 import { BALL, BALL_R, GRAVITY, DT } from './constants.js';
 import { hyp } from './util.js';
+import { followFlight } from './flights.js';
 
 export const newBall = () => ({
   x: 0, y: BALL_R, z: 0, vx: 0, vy: 0, vz: 0,
@@ -17,11 +18,14 @@ export const newBall = () => ({
   sure: false,                // a kick-off pass: whoever it is meant for goes straight to it
   foot: false,                // a pass kicked or thrown to our own keeper, who may not handle it
   over: false, hot: 0,        // arcade: struck by an overhead kick; 2 for a super shot
+  fly: null, flyT: 0, wild: null, gone: false, // Ridiculous Mode: the flight it is on (flights.js), its kind until someone else touches it, and whether it has left the ground for good
 });
 
 // One step of free flight, bounce and roll. Used by the match and by every prediction,
 // so what the computer expects is what really happens.
 export function flyBall(b, dt) {
+  if (b.fly) { followFlight(b, dt); return 0; }
+  if (b.gone) return 0;
   const v = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
   const air = b.y > BALL_R + 0.02 || b.vy > 0.3;
   // Air drag drops away once the ball is struck hard, so a long shot flies true and then dips.
@@ -95,7 +99,7 @@ export function rollSpeed(d, v1) {
 
 // Arcade walls: rounded corners, a roof, and an opening for each goal. Returns how hard it hit.
 export function hitWalls(b, P) {
-  if (!P.arcade) return 0;
+  if (!P.arcade || b.fly) return 0;
   const X = P.length / 2 - BALL_R, Z = P.width / 2 - BALL_R, ax = Math.abs(b.x), az = Math.abs(b.z), C = P.corner;
   if (ax > X && az < P.goalW / 2 + 0.05 && b.y < P.goalH) return 0;
   let nx = 0, nz = 0, pen = 0;

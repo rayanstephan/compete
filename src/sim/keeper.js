@@ -3,9 +3,10 @@ import { clamp, dist, hyp, lerp, rnd, rndN, segDist } from './util.js';
 import { dirOf, release } from './kicks.js';
 import { firstTo, levelOf } from './ai.js';
 import { movePlayer, turnTo } from './players.js';
+import { armsReach, usedArms } from './powers.js';
 
 // Where and when the ball crosses the keeper's line, if it is coming at goal.
-function incoming(m, p) {
+export function incoming(m, p) {
   const b = m.ball, d = dirOf(m, p.team), P = m.pitch, line = (-d * P.length) / 2;
   if (b.owner >= 0 || b.vx * d > -5) return null;
   const plane = clamp(p.x * d, line * d, line * d + 6) * d;
@@ -33,6 +34,7 @@ export function runKeeper(m, p, steered) {
   if (p.act?.lock) return;
 
   if (b.owner === p.i) return holdBall(m, p, lv, steered);
+  if (p.octo) { movePlayer(p, 0, 0, false); turnTo(p, Math.atan2(b.x - p.x, b.z - p.z)); return; } // eight arms need no legs
 
   const shot = incoming(m, p);
   if (shot) {
@@ -90,6 +92,7 @@ function holdBall(m, p, lv, steered) {
 export function tryStop(m, p, prev) {
   const b = m.ball, d = dirOf(m, p.team), P = m.pitch;
   if (b.owner >= 0 || (b.block === p.i && b.blockT > 0) || m.once === p.i) return false;
+  if (p.octo && !p.octo.got && b.shot && b.lastTeam !== p.team) { if (!armsReach(p, prev, b, -d)) return false; usedArms(m, p); saved(m, p, true, 1, hyp(b.vx, b.vz)); return true; }
   const line = (-d * P.length) / 2;
   const inBox = (b.x - line) * d < P.boxDepth && (b.x - line) * d > -0.1 && Math.abs(b.z) < P.boxHalf;
   if (!inBox) return false;

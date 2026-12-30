@@ -7,6 +7,7 @@ import { bendOf } from './spins.js';
 import { turnTo } from './players.js';
 import { dirOf } from './kicks.js';
 import { saved } from './keeper.js';
+import { WILD, armsReach, growArms, usedArms } from './powers.js';
 import { LEVELS, bodyLine, gapTo, goFor, gone, keeperPlan, moveKeeper, patient, startDive } from './shootout.js';
 
 // m.duel: { team, k, kind, mine, t, at, ask, dive }   team, k: who defends and their keeper   mine: a person is in goal   t: seconds since the strike, negative before it
@@ -21,13 +22,14 @@ export const inGoal = (m, c) => !!m.duel?.mine && m.controllers.find((o) => o.te
 
 // The match as the shootout's functions want to see it.
 export const duelScene = (m) => ({ ...m.duel, players: m.players, keeper: m.duel.k, difficulty: m.difficulty, shot: { at: m.duel.at, t: m.duel.t }, phase: m.phase === 'play' ? 'play' : m.duel.at ? 'run' : 'set' });
-export const askDive = (m, to) => { const D = m.duel; if (!D.dive && (D.at || patient(m))) D.ask = to; };
+export const askArms = (m) => { const D = m.duel; if (m.wild && m.octo[D.team] > 0 && !D.dive) D.arms = true; };
+export const askDive = (m, to) => { const D = m.duel; if (!D.dive && !D.arms && (D.at || patient(m))) D.ask = to; };
 
 // The person taking it may change their mind until they swing at the ball, unless a person in goal has already gone.
 export const canCallOff = (m) => { const D = m.duel; return m.phase === 'set' && !!m.restart.go && m.phaseT < SETKICK.time && !(D && gone(duelScene(m), D.mine && D.ask)); };
 export function callOff(m) {
   const r = m.restart, D = m.duel; r.go = null; Object.assign(m.players[r.taker], r.from, { vx: 0, vz: 0 }); m.cut++;
-  if (D) { Object.assign(m.players[D.k], { z: D.home, vz: 0, act: null }); Object.assign(D, { t: -9, at: null, ask: null, dive: null }); }
+  if (D) { Object.assign(m.players[D.k], { z: D.home, vz: 0, act: null }); Object.assign(D, { t: -9, at: null, ask: null, dive: null, arms: false }); m.players[D.k].octo = null; }
 }
 
 export function tickDuel(m) {
@@ -39,6 +41,7 @@ export function tickDuel(m) {
     if (!D.at) { D.at = arrival(m, plan); if (!D.mine) D.ask = think(m, plan); }
     D.t = r.ran ? p.act.t - p.act.hit : -0.13 - Math.max(0, hyp(p.x - b.x, p.z - b.z) - 0.95) / Math.max(2, hyp(p.vx, p.vz));
   }
+  if (D.arms) { const k = m.players[D.k]; if (D.at && !k.octo && D.t > -WILD.octo.early) growArms(m, k); return; }
   if (!D.ask || D.dive || !D.at) return;
   const s = duelScene(m); if (D.mine) goFor(s, D.ask); else if (D.t >= D.ask.t) startDive(s, D.ask, false);
   D.dive = s.dive;
@@ -51,7 +54,7 @@ function think(m, { v, spin }) {
 }
 function arrival(m, { v, spin }) {
   const g = { ...m.ball, ...v, ...spin }, X = Math.abs(m.players[m.duel.k].x); let t = 0;
-  while (Math.abs(g.x) < X && t < 4) { flyBall(g, DT); t += DT; }
+  while ((Math.abs(g.x) < X || (g.fly && g.y > 5)) && t < 4) { flyBall(g, DT); t += DT; }
   return { t, z: g.z, y: g.y };
 }
 // In place of the goalkeeper's own running about.
@@ -62,6 +65,7 @@ export function keepGoal(m, p) {
 // In place of tryStop: does the ball cross the goal line's keeper within reach?
 export function duelStop(m, p, prev) {
   const b = m.ball, d = dirOf(m, 1 - m.duel.team); if (!b.shot || (p.x - prev.x) * d <= 0 || (p.x - b.x) * d > 0) return false;
+  if (p.octo && armsReach(p, prev, b, d)) { usedArms(m, p); saved(m, p, true, 1, hyp(b.vx, b.vz)); return true; }
   const u = (p.x - prev.x) / (b.x - prev.x), z = lerp(prev.z, b.z, u), y = lerp(prev.y, b.y, u), D = m.duel.dive, near = D ? LEVELS[m.difficulty][m.duel.mine ? 'hands' : 'reach'] : 0.3, gap = gapTo(z, y, bodyLine(duelScene(m)));
   if (gap >= near) return false;
   Object.assign(b, { x: p.x - d * 0.05, y: Math.max(BALL_R, y), z }); const speed = hyp(b.vx, b.vz);

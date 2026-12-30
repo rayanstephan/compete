@@ -1,8 +1,9 @@
 // Arcade mode's extras: glass walls with neon rails, a dark court, fire, trails and dust.
 // view.js makes one of these when match.arcade is true. It only reads the match.
 import * as T from '../../vendor/three.js';
+import { Specks } from './specks.js';
 
-const MAX = 700, rand = (a, b) => a + Math.random() * (b - a);
+const rand = (a, b) => a + Math.random() * (b - a);
 const HOME = new T.Color('#19d3ff'), AWAY = new T.Color('#ff3d9a');
 
 // Points round the inside of the walls, starting at the near side.
@@ -54,21 +55,13 @@ export class Arcade {
     const mouth = new T.PlaneGeometry(P.goalW, H - P.goalH).rotateY(Math.PI / 2); for (const e of [-1, 1]) { const m = new T.Mesh(mouth, new T.MeshBasicMaterial({ color: e < 0 ? HOME : AWAY, transparent: true, opacity: 0.12, side: T.DoubleSide, depthWrite: false })); m.position.set(e * P.length / 2, (H + P.goalH) / 2, 0); g.add(m); }
     scene.fog?.color.set('#221440');
 
-    // One cloud of glowing specks does the fire, sparks and dust in a single draw call.
-    const G = (this.geo = new T.BufferGeometry()); this.pos = new Float32Array(MAX * 3); this.col = new Float32Array(MAX * 4); this.size = new Float32Array(MAX);
-    G.setAttribute('position', new T.BufferAttribute(this.pos, 3)); G.setAttribute('tint', new T.BufferAttribute(this.col, 4)); G.setAttribute('size', new T.BufferAttribute(this.size, 1));
-    this.mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { px: { value: 900 } },
-      vertexShader: 'attribute vec4 tint; attribute float size; uniform float px; varying vec4 c; void main(){ c = tint; vec4 q = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * px / -q.z; gl_Position = projectionMatrix * q; }',
-      // tint.a is how solid it is: 0 only adds light, 1 covers what is behind.
-      fragmentShader: 'varying vec4 c; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float k = smoothstep(1.0, 0.05, d); gl_FragColor = vec4(c.rgb * k, c.a * k); }' });
-    const pts = new T.Points(G, this.mat); pts.frustumCulled = false; pts.renderOrder = 5; g.add(pts);
-    this.p = Array.from({ length: MAX }, () => ({ life: 0 })); this.next = 0;
+    this.specks = new Specks(g); this.p = this.specks.p; // fire, sparks and dust
     this.light = new T.PointLight('#ff8a2a', 0, 9, 1.6); g.add(this.light);
     this.waves = [0, 1, 2].map(() => { const m = new T.Mesh(new T.RingGeometry(0.8, 1, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); m.position.y = 0.05; m.userData.t = 9; g.add(m); return m; }); this.wave = 0;
     this.t = 0; this.last = new T.Vector3(); this.seen = false; this.flash = 0;
   }
 
-  add(x, y, z, vx, vy, vz, o) { const q = this.p[this.next]; this.next = (this.next + 1) % MAX; Object.assign(q, { x, y, z, vx, vy, vz, grow: 0, fall: 0, slow: 1.5, solid: 0 }, o); q.max = q.life; }
+  add(...a) { this.specks.add(...a); }
   ring(x, z, colour) { const w = this.waves[this.wave++ % 3]; w.position.x = x; w.position.z = z; w.material.color.set(colour); w.userData.t = 0; }
 
   onEvents(ev, m) {
@@ -85,7 +78,7 @@ export class Arcade {
   dust(x, z, n) { for (let i = 0; i < n; i++) this.add(x + rand(-0.4, 0.4), 0.15, z + rand(-0.4, 0.4), rand(-2.5, 2.5), rand(0.3, 1.6), rand(-2.5, 2.5), { life: rand(0.4, 0.9), r: 0.2, g: 0.19, b: 0.26, s: 0.35, grow: 1.2, solid: 0.25 }); }
 
   update(dt, m, ball, height, fov) {
-    this.t += dt; this.mat.uniforms.px.value = height / 2 / Math.tan((fov * Math.PI) / 360);
+    this.t += dt;
     const b = ball, from = this.last, burn = m.fire >= 0, fast = m.ball.owner < 0 && m.ball.shot && Math.hypot(m.ball.vx, m.ball.vz) > 14;
     if (dt > 0) {
       const gap = from.distanceTo(b), n = gap > 6 ? 0 : 1;
@@ -95,14 +88,7 @@ export class Arcade {
       for (const p of m.players) if (p.sprint && !p.gk && p.stamina > 0.02 && Math.hypot(p.vx, p.vz) > 8 && Math.random() < dt * 34) this.add(p.x, rand(0.05, 0.5), p.z, -p.vx * 0.12, rand(0, 0.6), -p.vz * 0.12, { life: 0.3, r: p.hot ? 0.9 : 0.16, g: p.hot ? 0.35 : 0.34, b: p.hot ? 0.05 : 0.5, s: 0.24, grow: 0.3 });
     }
     from.copy(b);
-    for (let i = 0; i < MAX; i++) {
-      const q = this.p[i], j = i * 3, k = i * 4;
-      if (q.life <= 0) { this.size[i] = 0; continue; }
-      q.life -= dt; const d = Math.exp(-q.slow * dt); q.vx *= d; q.vz *= d; q.vy = q.vy * d - q.fall * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.y < 0.03) { q.y = 0.03; q.vy = 0; }
-      const f = Math.max(0, q.life / q.max), a = q.solid ? Math.min(1, f * 3) : f;
-      this.pos[j] = q.x; this.pos[j + 1] = q.y; this.pos[j + 2] = q.z; this.col[k] = q.r * a; this.col[k + 1] = q.g * a; this.col[k + 2] = q.b * a; this.col[k + 3] = q.solid * a; this.size[i] = Math.max(0, q.s + q.grow * (1 - f) * q.s);
-    }
-    for (const a of ['position', 'tint', 'size']) this.geo.attributes[a].needsUpdate = true;
+    this.specks.update(dt, height, fov);
     for (const w of this.waves) { w.userData.t += dt; const t = w.userData.t / 0.45; w.visible = t < 1; if (t < 1) { w.scale.setScalar(0.4 + t * 3.2); w.material.opacity = (1 - t) * 0.9; } }
     this.flash = Math.max(0, this.flash - dt * 1.4);
     this.light.intensity = burn ? 26 + Math.sin(this.t * 31) * 6 + Math.sin(this.t * 17) * 5 : 0; this.light.position.set(b.x, b.y + 0.5, b.z);

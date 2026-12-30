@@ -4,9 +4,10 @@ import { clamp, dist, hyp, wrap } from './util.js';
 import { aimAt, dirOf, kickOffMate, pickReceiver } from './kicks.js';
 import { orderKick, startTackle } from './actions.js';
 import { aimed } from './rules.js';
-import { askDive, callOff, canCallOff, inGoal } from './duel.js';
+import { askArms, askDive, callOff, canCallOff, inGoal } from './duel.js';
 import { ahead } from './practice.js';
 import { SPINS } from './spins.js';
+import { SET, openPower, setPower } from './powers.js';
 
 // What one person's device sends each tick. Directions are pitch directions: +x is screen right,
 // +z is towards the camera. This small object is also all that online play needs to send.
@@ -68,7 +69,7 @@ export function readController(m, c, inp) {
   if (c.buffer && (c.buffer.life -= DT) <= 0) c.buffer = null;
   if (!p || (m.phase !== 'play' && m.phase !== 'set')) { c.charge = -1; c.key = null; return; }
   if (m.phase === 'set' && m.restart.taker === p.i && aimed(m.restart)) { c.charge = -1; c.key = null; return lineUp(m, p, inp, down); }
-  if (m.duel?.k === p.i && inGoal(m, c)) { c.charge = -1; c.key = null; if (inp.set === 1) askDive(m, unpoint(m, inp)); return; }
+  if (m.duel?.k === p.i && inGoal(m, c)) { c.charge = -1; c.key = null; if (inp.set === 1) askDive(m, unpoint(m, inp)); else if (inp.set === 3) askArms(m); return; }
   const has = b.owner === p.i;
   c.head = wrap(c.head + wrap(p.face - c.head) * 0.12); c.run += (hyp(p.vx, p.vz) - c.run) * 0.12;
   const attacking = m.practice || has || (b.owner < 0 && b.lastTeam === c.team) || (b.owner >= 0 && m.players[b.owner].team === c.team);
@@ -114,7 +115,7 @@ export function readController(m, c, inp) {
   if (key === 'shoot' && !(m.phase === 'set' && b.held)) {
     // From your own half a "shot" is a long clearance. A keeper kicks long too.
     const far = !m.arcade && hyp((dirOf(m, c.team) * m.pitch.length) / 2 - p.x, p.z) > m.pitch.length * 0.55;
-    return send(far || p.gk ? { type: 'clear', power: (power - HOLD.shot) / (1 - HOLD.shot) } : { type: 'shot', power, style: c.style, aimZ: aim ? clamp(aim.z * 1.5, -1, 1) || null : null, err: help.shot });
+    return send(far || p.gk ? { type: 'clear', power: (power - HOLD.shot) / (1 - HOLD.shot) } : { type: 'shot', power, ...(m.wild ? { wild: openPower(power, c.style) } : {}), style: c.style, aimZ: aim ? clamp(aim.z * 1.5, -1, 1) || null : null, err: help.shot });
   }
   // From a kick-off a pass always finds a teammate, wherever the stick points.
   if (m.phase === 'set' && m.restart.type === 'kickoff') return send({ type: 'pass', to: kickOffMate(m, p, aim, power).i, power: power * 0.5, sure: true });
@@ -126,11 +127,13 @@ export function readController(m, c, inp) {
 
 // --- Free kicks at goal and penalties. The person's device works out the whole kick, or the dive (src/kick-controls.js),
 // and sends it as a few ticks of ordinary controls with `set` on them, so it travels online like everything else.
-//   set 1: a point on the goal line    2: bend and power    3: the spin, and go.   1 during the run-up calls the kick off
+const kindOf = (m) => (m.restart?.type === 'penalty' ? 'pens' : 'free');
+//   set 1: a point on the goal line    2: bend and power    3: the spin and any power (powers.js), and go. In goal: grow eight arms.   1 during the run-up calls the kick off
 const WIDE = 0.8, HIGH = 0.75; // how far outside the goal a point can be, as shares of its width and height
 const point = (m, { z, y }) => ({ ...emptyInput(), set: 1, x: clamp(z / (m.pitch.goalW * WIDE), -1, 1), z: clamp(y / (m.pitch.goalH * HIGH) - 1, -1, 1) });
 const unpoint = (m, i) => ({ z: i.x * m.pitch.goalW * WIDE, y: (i.z + 1) * m.pitch.goalH * HIGH });
-export const kickInputs = (m, k) => [point(m, k), { ...emptyInput(), set: 2, x: k.curl, z: k.power * 2 - 1 }, { ...emptyInput(), set: 3, x: Math.max(0, SPINS.findIndex((s) => s.id === k.spin)) / 10 }];
+export const kickInputs = (m, k) => [point(m, k), { ...emptyInput(), set: 2, x: k.curl, z: k.power * 2 - 1 }, { ...emptyInput(), set: 3, x: Math.max(0, SPINS.findIndex((s) => s.id === k.spin)) / 10, z: Math.max(0, SET[kindOf(m)].indexOf(k.wild) + 1) / 10 }];
+export const armsInputs = () => [{ ...emptyInput(), set: 3 }];
 export const cancelInputs = () => [{ ...emptyInput(), set: 1 }];
 export const diveInputs = (m, to) => [point(m, to)];
 
@@ -140,6 +143,6 @@ function lineUp(m, p, inp, down) {
   if (r.go || r.ran) return;
   if (inp.set === 1) Object.assign(a, aimAt(m, unpoint(m, inp)));
   else if (inp.set === 2) { a.bend = inp.x; a.power = (inp.z + 1) / 2; }
-  else if (inp.set === 3) { a.spin = (SPINS[Math.round(inp.x * 10)] ?? SPINS[0]).id; const { power, ...aim } = a; orderKick(m, p, { type: 'shot', power, aim }); }
+  else if (inp.set === 3) { a.spin = (SPINS[Math.round(inp.x * 10)] ?? SPINS[0]).id; a.wild = m.wild ? setPower(kindOf(m), SET[kindOf(m)][Math.round(inp.z * 10) - 1], a.power) : null; const { power, ...aim } = a; orderKick(m, p, { type: 'shot', power, aim }); }
   else if (down('pass') && r.type !== 'penalty') { const q = pickReceiver(m, p, null, false); if (q) orderKick(m, p, { type: 'pass', to: q.i, err: 0.7 }); }
 }

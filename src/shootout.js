@@ -1,5 +1,5 @@
 // Joins the shootout to the game: adds it to the App in main.js. Rules are in sim/shootout.js, drawing in render/shootout-view.js.
-import { createShootout, stepShootout, tellOf, kickPath, SHOOTOUT_LEVELS, SQUAD, DT, PATIENCE, canCallOff, patient } from './sim/index.js';
+import { createShootout, stepShootout, tellOf, kickPath, SHOOTOUT_LEVELS, SQUAD, DT, PATIENCE, SET_POWERS, canCallOff, patient } from './sim/index.js';
 import { NICKS } from './net/protocol.js';
 import { pickKits } from './data/teams.js';
 import { ShootoutView } from './render/shootout-view.js';
@@ -22,7 +22,7 @@ const extra = {
       return [o.keeper === 'star' ? star : keep, star, ...kick.slice(0, 4)];
     };
     const lineups = this.teams.map(squad), plain = (p) => ({ id: p.id, ratings: p.ratings, height: p.height, foot: p.foot, star: p.star });
-    const s = createShootout({ practice: !!drill, kind: o.kind, difficulty: this.opts.difficulty, seed: (Math.random() * 2 ** 31) | 0, humans: [0], takers: [on && o.kicker === 'star' ? 1 : 5, 5], lineups: lineups.map((l) => l.map(plain)) });
+    const s = createShootout({ wild: !drill && this.opts.ridiculous === true, practice: !!drill, kind: o.kind, difficulty: this.opts.difficulty, seed: (Math.random() * 2 ** 31) | 0, humans: [0], takers: [on && o.kicker === 'star' ? 1 : 5, 5], lineups: lineups.map((l) => l.map(plain)) });
     this.beginShootout({ game: { match: s, team: 0, online: false, step: (i) => { stepShootout(s, [i]); return s.events; } }, lineups, teams: this.teams, kits: pickKits(this.teams[0], this.teams[1]), drill });
   },
   beginShootout({ game, lineups, teams, kits, drill }) { // alone or with friends
@@ -40,7 +40,7 @@ const extra = {
   myGo(s) { return !this.game.online || s.by[this.game.team] === 'p' + this.friends?.you; },
   nickOf(name) { const p = this.friends?.room?.people.find((q) => 'p' + q.id === name); return p ? NICKS[p.nick] : ''; },
   // How things stand for the controls in kick-controls.js. Null when someone else has this go.
-  shootNow() { const s = this.match; if (this.mode !== 'match' || !s?.shootout || !this.myGo(s)) return null; const run = s.phase === 'run', set = s.phase === 'set' && !s.hold, sent = set && this.game.kicked === s.cut, mine = s.turn === this.game.team; return { mine, set: set && !sent, run, stop: mine && (sent || canCallOff(s)), live: s.phase === 'play' || run || (set && patient(s)), asked: !!s.dive, d: 1, plane: s.players[s.keeper].x }; },
+  shootNow() { const s = this.match; if (this.mode !== 'match' || !s?.shootout || !this.myGo(s)) return null; const run = s.phase === 'run', set = s.phase === 'set' && !s.hold, sent = set && this.game.kicked === s.cut, mine = s.turn === this.game.team; return { mine, set: set && !sent, run, stop: mine && (sent || canCallOff(s)), live: s.phase === 'play' || run || (set && patient(s)), asked: !!s.dive || !!s.arms, powers: !s.wild ? [] : mine ? SET_POWERS[s.kind] : s.octo[1 - s.turn] > 0 && !s.arms && !s.dive && s.phase !== 'goal' && s.phase !== 'dead' ? ['arms'] : [], d: 1, plane: s.players[s.keeper].x }; },
 
   // --- every frame
   tickShootout(dt) {

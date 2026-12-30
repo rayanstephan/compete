@@ -5,6 +5,7 @@ import { flyBall, solveKick } from './ball.js';
 import { dirOf, doClear, doPass, doShot, planAimed, release } from './kicks.js';
 import { levelOf } from './ai.js';
 import { aimed, callOffside, foul, isOffside } from './rules.js';
+import { runMega } from './powers.js';
 
 const NO_SPIN = { sx: 0, sy: 0, sz: 0 };
 
@@ -90,6 +91,7 @@ export function runAction(m, p) {
   if (!a) return;
   a.t += DT;
   if (a.type === 'overhead' && a.at) return ride(m, p, a);
+  if (a.type === 'mega') return runMega(m, p, a);
   if (a.order && a.t >= a.hit) {
     if (m.ball.owner === p.i && !m.ball.held && dist(m.ball, p) > 1.15 && a.late < 0.3) { a.t -= DT; a.late += DT; } // stretch for a ball that has run ahead
     else {
@@ -288,7 +290,7 @@ function bicycle(m, buffered) {
   const b = m.ball; let q = null; if (m.arcade || b.y < 1.2 || b.freeT < 0.15 || b.held) return;
   for (const p of m.players) {
     if (p.gk || p.off || p.feeder || p.act || p.stun > 0 || m.once === p.i || p.team !== b.lastTeam || dist(p, b) > 12) continue;
-    const human = m.steered[p.i], want = human && buffered(p); if (human ? want?.type !== 'shot' : b.target !== p.i) continue;
+    const human = m.steered[p.i], want = human && buffered(p); if (human ? want?.type !== 'shot' || m.wild : b.target !== p.i) continue; // in Ridiculous Mode a person jumps higher than this
     const drill = m.practice?.feed, gx = dirOf(m, p.team) * m.pitch.length / 2 - p.x;
     if (drill ? drill !== 'bicycle' : hyp(gx, p.z) > m.pitch.boxDepth + BICYCLE.range || Math.cos(wrap(p.face - Math.atan2(gx, -p.z))) > BICYCLE.back) continue;
     if (!q) { q = { ...b }; for (let t = 0; t < BICYCLE.hang - DT / 2; t += DT) flyBall(q, DT); if (q.vy > 0 || q.y > BICYCLE.high || q.y < BICYCLE.low) return; }
@@ -340,7 +342,7 @@ export function takeBall(m, p) {
   if (was && was.team !== p.team) m.assist = -1;
   else if (was && was !== p) m.assist = was.i;
   if (!was || was.team !== p.team) m.flag = null;
-  b.owner = p.i; b.last = p.i; b.lastTeam = p.team; b.target = -1; b.shot = null; b.held = false; b.hot = 0; b.tT = 0;
+  b.owner = p.i; b.last = p.i; b.lastTeam = p.team; b.target = -1; b.shot = null; b.held = false; b.hot = 0; b.tT = 0; b.wild = null;
   p.thinkT = 0.25 + rnd(m) * 0.35; p.dirX = Math.sin(p.face); p.dirZ = Math.cos(p.face); p.runT = 0;
   if (p.gk) p.holdT = 0;
   m.events.push({ type: 'control', p: p.i });

@@ -1,7 +1,7 @@
 // The explosion at the goal: fire, sparks, shockwave, light on the grass, jets, confetti and flags in the scorers' colours.
 // It knows nothing about the match, so any mode can use it:
 //   const blast = new Blast(scene, pitch, { low, arcade, seats });
-//   blast.go({ side: 1, y: 1, z: 0, colours: ['#ffd23c', '#1c3fa8'], power: 1 });   side: sign of the goal's x. power: up to about 1.6. flags: other colours for the flags
+//   blast.go({ side: 1, y: 1, z: 0, colours: ['#ffd23c', '#1c3fa8'], power: 1 });   side: sign of the goal's x. power: up to about 1.6. flags: other colours for the flags. smoke: false leaves the goal in clear view
 //   blast.update(dt);  blast.dispose();
 // Every speck's path is worked out on the graphics chip from its start, so a running explosion costs the processor nothing.
 // The light rises once and fades: nothing here may flicker over a large part of the screen (photosensitive epilepsy).
@@ -154,14 +154,14 @@ export class Blast {
     this.show();
   }
 
-  go({ side = 1, y = 1, z = 0, colours = ['#ffffff'], flags = colours, power = 1 }) {
+  go({ side = 1, y = 1, z = 0, colours = ['#ffffff'], flags = colours, power = 1, smoke = true }) {
     this.thinOut(); const P = this.P, X = (side * P.length) / 2, cs = glowColours(colours), gold = new T.Color('#ffc25a'), hot = cs.concat(cs[0], gold), k = Math.sqrt(power), S = this.specks, C = this.clouds, many = (n) => Math.round(n * (this.low ? 0.4 : 1) * this.thin * power), papers = colours.map((c) => new T.Color(c)).concat(cs);
     y = Math.min(P.goalH, Math.max(0.5, y)); z = Math.max(-P.goalW / 2 + 0.3, Math.min(P.goalW / 2 - 0.3, z));
     this.time.value = 0; this.fade.value = 1; this.ending = false; this.power = power; this.quake = calm() ? 0.15 : k; this.colour.copy(cs[0]); this.at.set(X - side * 0.4, y, z);
     if (this.flags) { const u = this.flags.material.uniforms; u.a.value.set(flags[0]); u.b.value.set(flags.find((c) => new T.Color(c).getHex() !== u.a.value.getHex()) ?? '#ffffff'); }
 
     C.start(); // a ball of fire, then a wall of it rolling out of the goal
-    const puffs = Math.round(C.n * this.thin); for (let i = 0; i < puffs; i++) { const core = i < puffs * 0.4, a = rand(0, 6.28), s = core ? rand(0.5, 5) : rand(4, 13), up = core ? rand(1, 9) : rand(0.5, 6); C.add(X - side * 0.2, y + rand(-0.3, 0.6), z + rand(-0.8, 0.8), (Math.cos(a) * 0.6 - side * 0.55) * s * k, up * k, Math.sin(a) * s * k, core || Math.random() < 0.8 ? cs[0] : cs[1], rand(1.7, core ? 3.8 : 2.9) * k, rand(0.7, 1.7), core ? rand(0, 0.05) : rand(0.02, 0.16)); }
+    const puffs = smoke ? Math.round(C.n * this.thin) : 0; for (let i = 0; i < puffs; i++) { const core = i < puffs * 0.4, a = rand(0, 6.28), s = core ? rand(0.5, 5) : rand(4, 13), up = core ? rand(1, 9) : rand(0.5, 6); C.add(X - side * 0.2, y + rand(-0.3, 0.6), z + rand(-0.8, 0.8), (Math.cos(a) * 0.6 - side * 0.55) * s * k, up * k, Math.sin(a) * s * k, core || Math.random() < 0.8 ? cs[0] : cs[1], rand(1.7, core ? 3.8 : 2.9) * k, rand(0.7, 1.7), core ? rand(0, 0.05) : rand(0.02, 0.16)); }
     C.done();
 
     S.start();

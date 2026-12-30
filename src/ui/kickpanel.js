@@ -13,12 +13,12 @@ const WAY = {
 const icon = (id) => { const e = svg('svg', { viewBox: '0 0 32 32', 'aria-hidden': 'true' }); for (const d of WAY[id] ?? WAY.straight) e.append(svg('path', { d })); return e; };
 
 export class KickPanel {
-  constructor(parent, { onSpin = null, onPower = null } = {}) {
-    this.onSpin = onSpin; this.onPower = onPower; this.was = {};
+  constructor(parent, { onSpin = null, onPower = null, onWild = null } = {}) {
+    this.onSpin = onSpin; this.onWild = onWild; this.onPower = onPower; this.was = {};
     this.row = h('div.kp-spins', { role: 'group', 'aria-label': 'Spin' }); this.hint = h('div.kp-hint', { role: 'status' });
     this.fill = h('i'); this.knob = h('u'); this.marks = h('div.kp-marks'); this.said = h('b'); this.track = h('div.kp-track', this.fill, this.marks, this.knob);
     this.bar = h('div.kp-bar', onPower && { role: 'slider', tabIndex: -1, 'aria-label': 'Strength', 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('span', 'Strength'), this.said, this.track);
-    this.el = h('div.kickpanel', this.row, this.hint, this.bar); parent.append(this.el);
+    this.el = h('div.kickpanel', this.row, this.hint, this.bar); this.wild = h('div.kp-wild', { role: 'group', 'aria-label': 'Powers' }); parent.append(this.el, this.wild);
     if (onPower) { this.bar.classList.add('set'); this.drag(); }
   }
   drag() {
@@ -39,5 +39,11 @@ export class KickPanel {
     const c = Math.round(curl * 20); if (w.curl !== c) { w.curl = c; this.el.style.setProperty('--c', c / 20); }
     this.el.classList.add('on');
   }
+  // Ridiculous Mode: a button for each power that can be used now. on: the one chosen.
+  powers(list, on, name) {
+    const key = list.join() + '|' + on; if (this.was.wild === key) return; this.was.wild = key;
+    wipe(this.wild, list.map((id) => h('button' + (id === on ? '.on' : ''), { 'data-power': id, tabIndex: -1, 'aria-pressed': String(id === on), onpointerdown: (e) => { e.preventDefault(); e.stopPropagation(); this.onWild?.(id); } }, name(id))));
+  }
+  remove() { this.el.remove(); this.wild.remove(); }
   hide() { this.el.classList.remove('on'); }
 }

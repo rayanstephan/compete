@@ -7,6 +7,8 @@ import { flyBall, newBall } from './ball.js';
 import { SPINS, bendOf, launch, spinOf } from './spins.js';
 import { newPlayer, turnTo } from './players.js';
 import { hitFrame } from './match.js';
+import { WILD, armsReach, growArms, plough, setPower, usedArms } from './powers.js';
+import { wildKick } from './flights.js';
 
 export const SQUAD = 6;      // a goalkeeper and five kickers
 export const BEST_OF = 5;
@@ -39,6 +41,7 @@ const SIGHT = 0.3, HEAVY = 0.6; // free kicks: seconds the wall hides the ball f
  * @param {object[][]} o.lineups   for each team, the goalkeeper then five kickers in order
  * @param {number[]} o.humans      teams steered by a person, such as [0]
  * @param {boolean} o.practice    only the first team kicks, for as long as it likes, and nobody wins
+ * @param {boolean} o.wild        Ridiculous Mode: people have powers, see powers.js
  * @param {number[]} o.takers      for each team, how many of the five take turns (1: the first one takes every kick)
  * @param {string[][]} o.people    online: the names of the people on each side, who take turns. Replaces humans; see seatShootout
  */
@@ -50,6 +53,7 @@ export function createShootout(o) {
     controllers: [], pred: [], scorers: [], bench: [[], []], subsUsed: [0, 0], subQueue: [], arcade: false, restart: null, // what the match view and menus look for
   };
   for (const t of [0, 1]) o.lineups[t].forEach((p, k) => s.players.push(newPlayer(s.players.length, t, { pos: k ? 'FW' : 'GK' }, p)));
+  if (o.wild) Object.assign(s, { wild: true, octo: [1, 1], arms: false, hole: null, stats: [{ shots: 0 }, { shots: 0 }] }); // octo: saves left with eight arms
   if (o.people) seatShootout(s, o.people);
   setUp(s);
   return s;
@@ -77,7 +81,8 @@ function setUp(s) {
   if (isFree(s)) { const [out, z] = SPOTS[n % SPOTS.length]; s.spot = { x: GOAL - out, z }; } else s.spot = { x: GOAL - PITCH.spot, z: 0 };
   b.x = s.spot.x; b.z = s.spot.z; b.last = s.kicker; b.lastTeam = s.turn;
   const k = s.players[s.kicker], g = s.players[s.keeper], side = k.left ? 1 : -1, to = Math.atan2(GOAL - b.x, -b.z), a = to - side * 0.62;
-  for (const p of s.players) { p.off = true; p.vx = p.vz = 0; p.act = null; }
+  for (const p of s.players) { p.off = true; p.vx = p.vz = 0; p.act = null; if (s.wild) p.octo = null; }
+  if (s.wild) s.arms = false;
   // The run-up comes from the side of the standing foot.
   const plant = { x: b.x - Math.sin(to) * 0.42 + Math.cos(to) * side * 0.12, z: b.z - Math.cos(to) * 0.42 - Math.sin(to) * side * 0.12 };
   s.from = { x: plant.x - Math.sin(a) * 3.1, z: plant.z - Math.cos(a) * 3.1, px: plant.x, pz: plant.z, to };
@@ -102,6 +107,7 @@ function setUp(s) {
 // Works out the whole flight of a kick. kick: { z, y, power 0..1, curl -1..1, spin }. Curl bends the ball out to that
 // side (+1 is towards +z) and back to the target. spin: an id from spins.js. luck: which way a knuckleball wobbles.
 export function flightOf(s, kick, lift = 0, luck = null) {
+  if (kick.wild) return wildKick(kick.wild, { ...newBall(), x: s.spot.x, z: s.spot.z }, kick, 1, PITCH);
   const b = { ...newBall(), x: s.spot.x, z: s.spot.z }, to = { x: GOAL, y: Math.max(BALL_R, kick.y), z: kick.z }, o = { ...kick, slow: isFree(s) ? 18 : 15, fast: 31, bend: 82, ease: 1 };
   let f = launch(b, to, o); for (let i = 0; i < lift && blocked(s, { ...b, ...f.v, ...f.spin }); i++) { o.ease *= 1.07; f = launch(b, to, o); }
   return luck == null ? f : launch(b, to, { ...o, luck });
@@ -116,6 +122,7 @@ function blocked(s, b) { for (let i = 0; i < 90 && b.x < GOAL; i++) { flyBall(b,
 
 // Points along a kick, for drawing where it will go.
 export function path(s, kick, share = 1) {
+  if (s.wild) kick = { ...kick, wild: setPower(s.kind, kick.wild, kick.power) }; if (kick.wild === 'moon') return [];
   const { v, spin, T } = flightOf(s, kick, LEVELS[s.difficulty].lift), b = { ...newBall(), x: s.spot.x, z: s.spot.z, ...v, ...spin }, out = [];
   for (let i = 0; i < (T / DT) * share; i++) { flyBall(b, DT); out.push({ x: b.x, y: b.y, z: b.z }); }
   return out;
@@ -126,6 +133,7 @@ function startRun(s, kick) {
   const power = clamp(kick.power, 0, 1), past = Math.max(0, power - 0.9) / 0.1, skill = lerp(1.25, 0.8, clamp((p.r.sho - 55) / 40, 0, 1));
   const stray = (mine ? lv.aim : lv.stray) * (0.45 + 0.75 * power + past * 0.9) * (0.6 + 0.4 * L) * skill * spinOf(kick.spin).wild;
   const k = { power, spin: spinOf(kick.spin).id, curl: clamp(kick.curl ?? 0, -1, 1), z: clamp(kick.z, -7, 7) + rndN(s) * stray * 0.8, y: Math.max(BALL_R, clamp(kick.y, 0, 5) + rndN(s) * stray * 0.55 + past * 0.35 * lv.aim) };
+  if (s.wild && mine) { k.wild = setPower(s.kind, kick.wild, power); if (k.wild) Object.assign(k, { z: kick.z, y: kick.y }); }
   const lift = mine ? lv.lift : kick.mess ? 0 : 12, f = flightOf(s, k, lift, k.spin === 'knuckle' ? rnd(s) : null);
   s.shot = { ...k, ...f, spun: f.spin, spin: k.spin, bend: bendOf(k.spin, k.curl), t: -RUN };
   s.waited = s.phaseT; s.phase = 'run'; s.phaseT = 0;
@@ -237,7 +245,7 @@ export function chanceNow(s) {
 /**
  * Move on by one tick. inputs[i] belongs to s.humans[i]:
  *   Online, s.hold keeps a kick from starting while someone is away.
- *   kick: { z, y, power, curl, spin } to shoot, cancel: true to call it off again before the strike, dive: { z, y } to dive to that point.
+ *   kick: { z, y, power, curl, spin, wild } to shoot, arms: true to grow eight arms in goal, cancel: true to call it off again before the strike, dive: { z, y } to dive to that point.
  *   Each is ignored when it is not the time.
  */
 export function stepShootout(s, inputs = []) {
@@ -245,7 +253,9 @@ export function stepShootout(s, inputs = []) {
   const b = s.ball, k = s.players[s.kicker], g = s.players[s.keeper], of = (t) => inputs[s.humans.indexOf(t)] ?? {};
   for (const p of s.players) if (p !== g && p.act && (p.act.t += DT) >= p.act.dur) p.act = null;
 
-  const dive = human(s, 1 - s.turn) && of(1 - s.turn).dive;
+  if (s.wild) tumble(s);
+  if (s.wild && of(1 - s.turn).arms && s.octo[1 - s.turn] > 0 && !s.dive && s.phase !== 'goal' && s.phase !== 'dead') s.arms = true;
+  const dive = !s.arms && human(s, 1 - s.turn) && of(1 - s.turn).dive;
   if (s.phase === 'set') {
     if (dive && patient(s)) s.asked = dive;
     if (s.hold) { s.phaseT = 0; return s; }
@@ -267,31 +277,34 @@ export function stepShootout(s, inputs = []) {
       Object.assign(b, s.shot.v, s.shot.spun); s.phase = 'play'; s.phaseT = 0; b.shot = { by: k.i, team: k.team, t: 0 };
       for (const i of s.wall) s.players[i].act = { type: 'header', t: 0, dur: 0.62 };
       s.events.push({ type: 'shot', p: k.i, power: s.shot.power, header: false, dist: GOAL - b.x, style: Math.abs(s.shot.bend) > 0.4 ? 'curl' : null, spin: s.shot.spin });
+      if (s.shot.wild) s.events.push({ type: 'power', kind: s.shot.wild, p: k.i });
     }
   } else { k.vx *= 0.9; k.vz *= 0.9; k.x += k.vx * DT; k.z += k.vz * DT; }
 
   // The goalkeeper gets one dive.
-  if (!s.dive && (s.phase === 'play' || s.phase === 'run')) {
+  if (s.arms) { if (!g.octo && s.shot.t > -WILD.octo.early) growArms(s, g); }
+  else if (!s.dive && (s.phase === 'play' || s.phase === 'run') && g.act?.type !== 'flung') {
     if (human(s, 1 - s.turn)) { if (dive) s.asked = dive; if (s.asked) goFor(s, s.asked); } else if (s.plan && s.shot.t >= s.plan.t) startDive(s, s.plan, false);
   }
   moveKeeper(s);
   if (s.phase === 'run') return s;
 
-  const prev = { x: b.x, y: b.y, z: b.z };
-  if (b.held) { const l = bodyLine(s)[1]; b.x = g.x - 0.2; b.z = l.z; b.y = Math.max(BALL_R + 0.05, l.y); b.vx = b.vy = b.vz = 0; }
+  const prev = { x: b.x, y: b.y, z: b.z }, flew = !!b.fly;
+  if (b.held) { const l = bodyLine(s)[1]; if (g.octo) { b.x = lerp(b.x, g.x - 0.4, 0.14); b.z = lerp(b.z, l.z, 0.14); b.y = lerp(b.y, Math.max(BALL_R + 0.05, l.y * 0.7), 0.14); } else { b.x = g.x - 0.2; b.z = l.z; b.y = Math.max(BALL_R + 0.05, l.y); } b.vx = b.vy = b.vz = 0; }
   else {
     const hit = flyBall(b, DT); if (hit > 2) s.events.push({ type: 'bounce', power: hit });
     hitFrame(s, prev);
   }
   if (s.phase === 'play') {
-    const w = meetsWall(s, b), lv = LEVELS[s.difficulty];
+    if (flew) plough(s, prev);
+    const w = !flew && meetsWall(s, b), lv = LEVELS[s.difficulty];
     if (w) { b.kn = 0; b.vx *= -0.28; b.vz = b.vz * 0.4 + rndN(s) * 3; b.vy = 1 + rnd(s) * 2; b.sy = 0; s.events.push({ type: 'block', p: w.i }); return settle(s, 'wall'), s; }
-    if (prev.x < g.x && b.x >= g.x) {
-      const u = (g.x - prev.x) / (b.x - prev.x), z = lerp(prev.z, b.z, u), y = lerp(prev.y, b.y, u), mine = human(s, 1 - s.turn), gap = gapTo(z, y, bodyLine(s)), near = s.dive ? (mine ? lv.hands : lv.reach) : 0.3;
+    if (!flew && prev.x < g.x && b.x >= g.x) {
+      const u = (g.x - prev.x) / (b.x - prev.x), z = lerp(prev.z, b.z, u), y = lerp(prev.y, b.y, u), mine = human(s, 1 - s.turn), arms = !!g.octo && armsReach(g, prev, b, 1), gap = arms ? -1 : gapTo(z, y, bodyLine(s)), near = s.dive ? (mine ? lv.hands : lv.reach) : 0.3;
       if (gap < near) {
-        const pace = hyp(b.vx, b.vz), hold = gap < near * 0.55 && pace < 25 && rnd(s) < 0.75;
+        const pace = hyp(b.vx, b.vz), hold = arms || (gap < near * 0.55 && pace < 25 && rnd(s) < 0.75); if (arms) usedArms(s, g);
         s.events.push({ type: 'save', p: g.i, held: hold, shot: true, power: pace });
-        if (hold) { b.held = true; b.owner = g.i; b.x = g.x - 0.2; } else { const out = s.dive?.dir ?? (z < g.z ? -1 : 1); Object.assign(b, { x: g.x - 0.05, y, z, vx: -(1.5 + rnd(s) * 3), vz: out * (4.5 + rnd(s) * 4), vy: 1.5 + rnd(s) * 2.5, sx: 0, sy: 0, sz: 0, kn: 0 }); }
+        if (hold) { b.held = true; b.owner = g.i; if (!arms) b.x = g.x - 0.2; } else { const out = s.dive?.dir ?? (z < g.z ? -1 : 1); Object.assign(b, { x: g.x - 0.05, y, z, vx: -(1.5 + rnd(s) * 3), vz: out * (4.5 + rnd(s) * 4), vy: 1.5 + rnd(s) * 2.5, sx: 0, sy: 0, sz: 0, kn: 0 }); }
         s.shot.post = false; return settle(s, 'save'), s;
       }
     }
@@ -299,7 +312,7 @@ export function stepShootout(s, inputs = []) {
     if (b.x > GOAL + BALL_R && Math.abs(b.z) < PITCH.goalW / 2 && b.y < PITCH.goalH) {
       settle(s, 'goal'); k.act = { type: 'celebrate', t: 0, dur: 4.4, lock: false };
       s.events.push({ type: 'goal', team: s.turn, p: k.i, own: false, assist: -1, score: [...s.score], dist: 0 });
-    } else if (b.x > GOAL + BALL_R || (s.shot.post && s.phaseT > s.shot.T + 0.45) || s.phaseT > 3) {
+    } else if (b.x > GOAL + BALL_R || (s.shot.post && s.phaseT > s.shot.T + 0.45) || (s.phaseT > 3 && !b.fly)) {
       if (!s.shot.post) s.events.push({ type: 'miss', p: k.i, close: Math.abs(b.z) < PITCH.goalW / 2 + 1.2 && b.y < PITCH.goalH + 1 });
       settle(s, s.shot.post ? 'post' : 'miss');
     }
@@ -313,6 +326,15 @@ export function stepShootout(s, inputs = []) {
     s.turn = !s.practice && s.kicks[0].length > s.kicks[1].length ? 1 : 0; setUp(s);
   }
   return s;
+}
+// Whoever has been bowled over rolls to a stop, and the arms go back in.
+function tumble(s) {
+  for (const p of s.players) {
+    if (p.octo && (p.octo.t += DT) > WILD.octo.time) p.octo = null;
+    if (p.act?.type !== 'flung') continue;
+    if (p.i === s.keeper) { s.dive = null; if ((p.act.t += DT) >= p.act.dur) { p.act = null; p.vx = p.vz = 0; continue; } } // the others are counted with everyone's movements
+    const k = p.act.t < 0.45 ? 0.975 : 0.88; p.vx *= k; p.vz *= k; p.x = Math.min(p.x + p.vx * DT, GOAL + 1.2); p.z += p.vz * DT;
+  }
 }
 // The point the computer is aiming at, once the difficulty lets you see it. Null otherwise.
 export function tellOf(s) {
